@@ -15,12 +15,11 @@ in check/train/evaluate mode sends input.
 Setup is interactive and sends no automated input:
 
 1. Show Chrome and select the complete gameplay crop using two clicks and Enter.
-2. Play until the final game-over screen appears. Dismiss revive/continue offers.
-   Return to the terminal and follow its countdown. In the captured game image,
-   select a small, distinctive static game-over label with two clicks and Enter.
-   Exclude score numbers and animated backgrounds.
-3. Reload Chrome yourself and leave the game on its initial start menu. Follow the
-   next countdown, then click the START button position in the screenshot and Enter.
+2. Play until the revive screen appears and leave it open for capture. Select
+   a fixed label such as its title with two opposite clicks and Enter. Then
+   select the corner you normally click to dismiss revive and press Enter.
+3. Dismiss revive in Chrome using that corner. Leave the resulting menu open
+   for capture, then select its START button position and press Enter.
 4. Select a small static start-menu-only label, such as PRESS TO PLAY.
 5. Start playing and follow the next countdown. In the gameplay screenshot, select
    a static gameplay-only HUD icon such as PAUSE, excluding changing score digits.
@@ -32,8 +31,12 @@ theme, and game UI unchanged. Use `--config config/rl.local.other.json` for a ne
 configuration. macOS uses the same commands with `.venv/bin/python`; screen
 recording and accessibility permissions are required.
 
-The generated reset sequence reloads the focused tab, waits five seconds, clicks
-the configured start position, and waits half a second. Edit `reset_commands` if
+Before running check, train, or evaluate, leave Chrome on the green PLAY menu
+you captured during setup. To also start directly from PRESS TO PLAY, run
+`scripts/rl.py calibrate-opening` with the project Python and select the fixed
+MyTour logo and the PRESS TO PLAY click position. After a confirmed death, the backend
+checks that revive is still visible, clicks the selected corner once, waits
+for the calibrated menu, and clicks START. Edit `reset_commands` if
 the particular game host needs extra waits/clicks/keys (e.g. dismissal of a menu).
 Supported commands:
 

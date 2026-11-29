@@ -241,5 +241,21 @@ reset sequence with `setup`, then verify them with `check` before training.
 
 Validate player ground contact/animation and lane estimates through manual lane
 changes, then obstacle footprints and collision/action timing on a fresh recording.
+
+Record a round with `.venv/bin/python scripts/observe_live.py --duration 60`.
+Play manually and include deliberate lane changes, jumps, and rolls. Then run:
+
+```bash
+.venv/bin/python scripts/review_observation.py models/evaluation/engine_live_<ID>
+```
+
+Open `review_timeline.csv` beside `observation.mp4`. Check the estimated player
+lane, the first detection and first nearby event for each obstacle, and when
+the suggested action changes. Lane indices 0, 1, and 2 mean left, center, and
+right. Times are relative to the first logged frame. For each encounter, use
+the video to identify the actual lane and the last moment a move could work.
+The CSV records the observer's estimates and frame age; it does not measure
+ground contact or collision deadlines.
+
 The separate RL subsystem above can train on screen-space features while that
 perception validation continues; it does not depend on confirmed lane estimates.

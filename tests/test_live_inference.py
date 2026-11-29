@@ -39,6 +39,16 @@ class LiveInferenceTests(unittest.TestCase):
         state.nearby_track_ids.append(2)
         self.assertEqual(recommend(state).action, "RIGHT")
 
+    def test_blocking_train_only_allows_inward_moves_at_the_edges(self):
+        for lane, box, action in (
+            (0, (21, 50, 35, 75), "RIGHT"),
+            (2, (65, 50, 79, 75), "LEFT"),
+        ):
+            with self.subTest(lane=lane):
+                state = self.state(0, box)
+                state.player.estimated_lane = lane
+                self.assertEqual(recommend(state).action, action)
+
     def test_missing_low_confidence_and_distant_boxes_are_ignored(self):
         state = self.state()
         state.tracks[0].missed = True

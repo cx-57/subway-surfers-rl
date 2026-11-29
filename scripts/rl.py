@@ -19,8 +19,8 @@ def prompt_capture(message, delay):
     countdown(delay)
 
 
-def select_point(image):
-    title = "Click the START button position | Enter: confirm | Esc: cancel"
+def select_point(image, label="START button position"):
+    title = f"Click the {label} | Enter: confirm | Esc: cancel"
     point = []
 
     def mouse(event, x, y, flags, data):
@@ -113,10 +113,11 @@ def setup(args):
         return
     source = ScreenSource(region)
     try:
-        prompt_capture("Play until the final game-over/restart screen is visible. "
-                       "Dismiss revive offers first; keep browser position/zoom fixed.", args.countdown)
+        prompt_capture("Play until the revive screen is visible. Leave it open and "
+                       "keep the browser position and zoom fixed.", args.countdown)
         image = source().image
-        print("Select a small, distinctive STATIC game-over label: two clicks, then Enter.", flush=True)
+        print("Select a fixed label on the revive screen, such as its title. "
+              "Click two opposite corners, then Enter.", flush=True)
         patch = select_area(image)
         if patch is None:
             return
@@ -126,8 +127,9 @@ def setup(args):
                (x + width) / width_image, (y + height) / height_image]
         template = image[y:y + height, x:x + width]
         terminal_detector = GameOverDetector(template, roi)
-        prompt_capture("Reload Chrome manually and leave the game on its initial START menu. "
-                       "Dismiss any overlays, but do not start playing.", args.countdown)
+        skip_x, skip_y = select_point(image, "corner that dismisses revive")
+        prompt_capture("Click that corner in Chrome to dismiss revive. "
+                       "Leave the resulting menu visible without starting a run.", args.countdown)
         start_image = source().image
         _, menu_score = terminal_detector.update(start_image, 0.0)
         if menu_score >= terminal_detector.threshold:
@@ -136,6 +138,7 @@ def setup(args):
         config = dict(
             region=region,
             game_over=dict(template=template_path.name, roi=roi, threshold=0.94),
+            revive_dismiss=dict(type="click", x=skip_x / width_image, y=skip_y / height_image),
             reset_commands=[
                 dict(type="hotkey", keys=["command" if platform.system() == "Darwin" else "ctrl", "r"]),
                 dict(type="wait", seconds=5.0),
@@ -155,11 +158,38 @@ def setup(args):
         source.close()
 
 
+def calibrate_opening(args):
+    path = args.config.resolve()
+    config = json.loads(path.read_text())
+    source = ScreenSource(config["region"])
+    try:
+        prompt_capture("Leave Chrome on PRESS TO PLAY.", args.countdown)
+        image = source().image
+    finally:
+        source.close()
+    print("Select the fixed MyTour logo with two clicks, then press Enter.", flush=True)
+    patch = select_area(image)
+    if patch is None:
+        return
+    x, y, width, height = patch
+    h, w = image.shape[:2]
+    click_x, click_y = select_point(image, "PRESS TO PLAY text")
+    template = path.with_suffix(".opening_ui.png")
+    if not cv2.imwrite(str(template), image[y:y + height, x:x + width]):
+        raise OSError("Could not save opening screen marker")
+    config["opening_ui"] = dict(
+        template=template.name, roi=[x / w, y / h, (x + width) / w, (y + height) / h],
+        click=dict(x=click_x / w, y=click_y / h),
+    )
+    path.write_text(json.dumps(config, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("setup", "calibrate-ui", "check", "train", "evaluate"))
+    parser.add_argument("mode", choices=("setup", "calibrate-ui", "calibrate-opening", "check", "train", "evaluate"))
     parser.add_argument("--config", type=Path, default=Path("config/rl.local.json"))
-    parser.add_argument("--checkpoint", type=Path, default=Path("models/training/weights/best.pt"))
+    parser.add_argument("--checkpoint", type=Path,
+                        default=Path("models/blocking_train_audited/weights/best.pt"))
     parser.add_argument("--model", type=Path, help="DQN model for evaluation or training resume")
     parser.add_argument("--replay", type=Path, help="Replay buffer to restore with --model")
     parser.add_argument("--output", type=Path)
@@ -171,7 +201,7 @@ def main():
     parser.add_argument("--buffer-size", type=int, default=20_000)
     parser.add_argument("--action-seconds", type=float, default=0.12)
     parser.add_argument("--episode-seconds", type=float, default=120.0)
-    parser.add_argument("--countdown", type=int, default=10)
+    parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
     if args.countdown < 0 or args.episodes < 1 or args.steps < 1:
@@ -181,6 +211,9 @@ def main():
         return
     if args.mode == "calibrate-ui":
         calibrate_ui(args)
+        return
+    if args.mode == "calibrate-opening":
+        calibrate_opening(args)
         return
     if args.mode == "evaluate" and args.model is None:
         parser.error("evaluate requires --model")
@@ -197,7 +230,8 @@ def main():
     (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     backend = ChromeBackend(config, args.checkpoint)
     env = Monitor(SubwayEnv(backend, action_seconds=args.action_seconds,
-                            max_episode_seconds=args.episode_seconds), str(output / "episodes"))
+                            max_episode_seconds=args.episode_seconds, gate_actions=True),
+                  str(output / "episodes"))
     try:
         # Model load happens before binding controls to the foreground Chrome window.
         model = load_model(args.model) if args.mode == "evaluate" else None
@@ -231,5 +265,12 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("RL run stopped.")
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"stable_baselines3", "gymnasium", "pyautogui", "AppKit"}:
+            raise
+        raise SystemExit(
+            f"Missing RL dependency: {exc.name}. "
+            f"Run {sys.executable!r} -m pip install -r requirements-rl.txt"
+        ) from None
     except (OSError, ValueError, RuntimeError) as exc:
         raise SystemExit(f"RL failed: {exc}")

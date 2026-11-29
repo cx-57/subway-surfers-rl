@@ -6,7 +6,6 @@ import json
 import math
 from pathlib import Path
 import platform
-import subprocess
 from threading import Lock
 from time import monotonic, sleep
 import cv2
@@ -46,13 +45,12 @@ class ChromeController:
                 raise RuntimeError("Chrome must be focused; keyboard control stopped")
             return int(window)
         if platform.system() == "Darwin":
-            script = ('tell application "System Events" to get {name, unix id} of '
-                      'first application process whose frontmost is true')
-            result = subprocess.run(["osascript", "-e", script], capture_output=True,
-                                    text=True, check=True, timeout=3).stdout.strip()
-            if not result.startswith("Google Chrome,"):
+            from AppKit import NSWorkspace
+
+            app = NSWorkspace.sharedWorkspace().frontmostApplication()
+            if app is None or app.bundleIdentifier() != "com.google.Chrome":
                 raise RuntimeError("Chrome must be focused; keyboard control stopped")
-            return result
+            return app.processIdentifier()
         raise RuntimeError("Live RL controls currently support Windows and macOS")
 
     def check(self):
@@ -104,6 +102,14 @@ def load_config(path):
     commands = config["reset_commands"]
     if not isinstance(commands, list) or not 1 <= len(commands) <= 30:
         raise ValueError("Provide 1 to 30 reset commands")
+    dismiss = config.get("revive_dismiss")
+    if dismiss is not None:
+        if (not isinstance(dismiss, dict) or dismiss.get("type") != "click"
+                or not all(isinstance(dismiss.get(axis), (int, float))
+                           and 0 <= dismiss[axis] < 1 for axis in ("x", "y"))):
+            raise ValueError("Revive dismissal requires a click inside the gameplay crop")
+        if not any(command["type"] == "click" for command in commands):
+            raise ValueError("Revive dismissal requires a configured start click")
     for command in commands:
         kind = command["type"]
         if kind == "wait":
@@ -126,6 +132,11 @@ def load_config(path):
         if name not in config:
             raise ValueError("UI calibration required: run scripts/rl.py calibrate-ui --config " + str(path))
         config[name]["template_path"] = str(path.parent / config[name]["template"])
+    if "opening_ui" in config:
+        opening = config["opening_ui"]
+        opening["template_path"] = str(path.parent / opening["template"])
+        if not all(0 <= opening["click"][axis] < 1 for axis in ("x", "y")):
+            raise ValueError("Opening screen click must be inside the gameplay crop")
     for name, default in (("reset_timeout", 15.0), ("freeze_seconds", 5.0),
                           ("motion_threshold", 0.005), ("terminal_grace_seconds", 8.0)):
         value = config.get(name, default)
@@ -144,10 +155,20 @@ class ChromeBackend:
         self.terminal = GameOverDetector(template, terminal["roi"],
                                          terminal.get("threshold", 0.94))
         self.start_ui = self._ui_detector(config["start_ui"])
+        self.opening_ui = None
+        if "opening_ui" in config:
+            self.opening_ui = self._ui_detector(config["opening_ui"])
         self.gameplay_ui = self._ui_detector(config["gameplay_ui"])
         self.detector = Detector(checkpoint)
-        # Warm inference before the user focuses Chrome and before reset starts.
-        self.detector.detect(np.zeros((360, 640, 3), np.uint8), 0.0)
+        self.player_localizer = None
+        player_weights = Path(__file__).resolve().parents[2] / "models/player_detector/best.pt"
+        if player_weights.is_file():
+            from agent.player_vision import LearnedPlayerLocalizer
+
+            self.player_localizer = LearnedPlayerLocalizer(player_weights, self.detector.device)
+        # Warm the same input shape that live capture will use.
+        region = config["region"]
+        self.detector.detect(np.zeros((region["height"], region["width"], 3), np.uint8), 0.0)
         self.source = ScreenSource(config["region"], fps=60)
         self.controller = None
         self.locked = False
@@ -156,6 +177,7 @@ class ChromeBackend:
         self.last_image = None
         self.last_motion = None
         self.last_state_timestamp = None
+        self.revive_pending = False
 
     @staticmethod
     def _ui_detector(spec):
@@ -181,22 +203,43 @@ class ChromeBackend:
         self._open()
         deadline = monotonic() + self.config.get("reset_timeout", 90.0)
         guarded_start = False
-        for command in self.config["reset_commands"]:
+        commands = self.config["reset_commands"]
+        dismiss = self.config.get("revive_dismiss")
+        at_menu = bool(dismiss and self.engine is None)
+        if dismiss and self.revive_pending:
+            # Reconfirm the revive screen immediately before clicking the corner.
+            revive = self._wait_for_ui(self.terminal, "revive screen or PLAY menu",
+                                       deadline, alternative=self.start_ui)
+            if revive is not None:
+                self.controller.reset_game([dismiss], self.config["region"])
+            self.revive_pending = False
+            at_menu = True
+        if at_menu:
+            # The saved PLAY marker was captured on the post-death menu.
+            for index, command in enumerate(commands):
+                if command["type"] == "click":
+                    commands = commands[index:]
+                    break
+        for command in commands:
             # Reload may show an interstitial before the configured start click.
             # Never deliver that click until the actual start menu is recognized.
             if command["type"] == "click" and not guarded_start:
-                self._wait_for_ui(self.start_ui, "start menu", deadline)
+                menu = self._wait_for_ui(self.start_ui, "PLAY or opening screen",
+                                         deadline, alternative=self.opening_ui)
+                if menu is None:
+                    command = dict(type="click", **self.config["opening_ui"]["click"])
                 guarded_start = True
             self.controller.reset_game([command], self.config["region"])
         frame = self._wait_for_ui(self.gameplay_ui, "gameplay HUD", deadline, require_motion=True)
         # A new engine clears tracks, player flow, and all episode histories.
         # Ad frames were used only for UI matching, never perception or replay.
         self.engine = Engine(detector=self.detector,
-                             settings=dict(automatic_geometry=False, distance_filter=False))
+                             settings=dict(automatic_geometry=False))
+        self.engine.player.localizer = self.player_localizer
+        frame, state = self._process_fresh(frame)
         self.terminal.reset()
         self.last_image = self._small_image(frame.image)
         self.last_motion = frame.timestamp
-        state = self.engine.process(frame)
         self.controller.check()
         terminal, score = self.terminal.update(frame.image, frame.timestamp)
         if score >= self.terminal.threshold:
@@ -208,14 +251,20 @@ class ChromeBackend:
     def _small_image(image):
         return cv2.resize(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), (80, 45))
 
-    def _wait_for_ui(self, detector, label, deadline, require_motion=False):
+    def _wait_for_ui(self, detector, label, deadline, require_motion=False, alternative=None):
         print(f"RESET: waiting for {label}; ads/loading are excluded from the episode.", flush=True)
         detector.reset()
+        if alternative is not None:
+            alternative.reset()
         previous = None
         while monotonic() < deadline:
             self.controller.check()
             frame = self.source()
             matched, _ = detector.update(frame.image, frame.timestamp)
+            if alternative is not None:
+                already_at_menu, _ = alternative.update(frame.image, frame.timestamp)
+                if already_at_menu:
+                    return None
             small = self._small_image(frame.image)
             moving = False
             if previous is not None:
@@ -233,9 +282,23 @@ class ChromeBackend:
             raise RuntimeError("Source observation is stale before action; control stopped")
         return self.controller.act(action)
 
+    def _process_fresh(self, frame):
+        # Recover from an isolated capture or inference spike before returning a sample.
+        for attempt in range(3):
+            state = self.engine.process(frame)
+            if 0 <= state.observation_age <= self.engine.max_age:
+                return frame, state
+            if attempt < 2:
+                self.controller.check()
+                frame = self.source()
+        raise RuntimeError(
+            f"RL capture remained stale after three frames ({state.observation_age:.2f}s); "
+            "transition was not recorded"
+        )
+
     def _sample(self):
         self.controller.check()
-        frame = self.source()
+        frame, state = self._process_fresh(self.source())
         terminal, score = self.terminal.update(frame.image, frame.timestamp)
         small = self._small_image(frame.image)
         moving = False
@@ -245,7 +308,6 @@ class ChromeBackend:
         if moving:
             self.last_motion = frame.timestamp
         self.last_image = small
-        state = self.engine.process(frame)
         self.controller.check()
         return Sample(state, terminal, score), moving
 
@@ -271,6 +333,7 @@ class ChromeBackend:
             else:
                 raise RuntimeError("Gameplay appears frozen; no game-over detected after the revive grace period")
         self.last_state_timestamp = sample.state.timestamp
+        self.revive_pending = sample.terminal
         return sample
 
     def close(self):

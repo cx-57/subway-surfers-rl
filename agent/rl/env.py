@@ -7,6 +7,7 @@ import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 from agent.state import ACTIONS, GameState
+from agent.live_inference import recommend
 from .observation import FIELDS, ObservationEncoder
 
 
@@ -30,7 +31,8 @@ class SubwayEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, backend: Backend, action_seconds=0.12, max_episode_seconds=120.0,
-                 death_penalty=1.0, max_observation_age=0.5, max_transition_seconds=2.0):
+                 death_penalty=1.0, max_observation_age=0.5, max_transition_seconds=2.0,
+                 gate_actions=False):
         super().__init__()
         for value in (action_seconds, max_episode_seconds, max_observation_age,
                       max_transition_seconds):
@@ -47,6 +49,7 @@ class SubwayEnv(gym.Env):
         self.action_space = spaces.Discrete(len(ACTIONS))
         self.observation_space = spaces.Box(-1.0, 1.0, shape=(len(FIELDS),), dtype=np.float32)
         self.encoder = ObservationEncoder()
+        self.gate_actions = gate_actions
         self.finished = True
 
     def _validate(self, sample):
@@ -64,6 +67,8 @@ class SubwayEnv(gym.Env):
             raise RuntimeError("Reset returned a game-over screen")
         self.start_timestamp = sample.state.timestamp
         self.last_timestamp = self.start_timestamp
+        self.last_state = sample.state
+        self.acted_tracks = set()
         self.episode_reward = 0.0
         self.survival_seconds = 0.0
         self.steps = 0
@@ -72,8 +77,17 @@ class SubwayEnv(gym.Env):
         return observation, self._info(sample)
 
     def _info(self, sample):
+        visible_obstacles = 0
+        nearby_obstacles = 0
+        nearby_ids = set(sample.state.nearby_track_ids or [])
+        for track in sample.state.tracks:
+            if not track.missed:
+                visible_obstacles += 1
+                if track.id in nearby_ids:
+                    nearby_obstacles += 1
         return dict(observation_timestamp=sample.state.timestamp,
                     observation_age=sample.state.observation_age,
+                    visible_obstacles=visible_obstacles, nearby_obstacles=nearby_obstacles,
                     survival_seconds=self.survival_seconds,
                     episode_wall_seconds=sample.state.timestamp - self.start_timestamp,
                     game_over_score=sample.terminal_score,
@@ -84,9 +98,22 @@ class SubwayEnv(gym.Env):
             raise RuntimeError("Call reset() before stepping a finished episode")
         if not self.action_space.contains(action):
             raise ValueError("Action must be an integer from 0 to 4")
+        requested = ACTIONS[int(action)]
+        executed = int(action)
+        suggestion = None
+        if self.gate_actions and executed:
+            suggestion = recommend(self.last_state)
+            # The policy chooses when to try a move; vision chooses which move fits.
+            if (suggestion.action not in ACTIONS or suggestion.track_id is None
+                    or suggestion.track_id in self.acted_tracks):
+                executed = 0
+            else:
+                executed = ACTIONS.index(suggestion.action)
         # Backend returns actual key issue/completion times in the capture clock domain.
         try:
-            issued_at, finished_at = self.backend.act(int(action))
+            issued_at, finished_at = self.backend.act(executed)
+            if suggestion is not None and executed:
+                self.acted_tracks.add(suggestion.track_id)
             if not self.last_timestamp <= issued_at <= finished_at:
                 raise RuntimeError("Action clock precedes its source observation")
             sample = self.backend.observe(finished_at + self.action_seconds)
@@ -109,17 +136,18 @@ class SubwayEnv(gym.Env):
             reward = survival - self.survival_seconds - (self.death_penalty if sample.terminal else 0.0)
             terminated = bool(sample.terminal)
             truncated = bool(not terminated and timestamp - self.start_timestamp >= self.max_episode_seconds)
-            observation = self.encoder.encode(sample.state, int(action))
+            observation = self.encoder.encode(sample.state, executed)
         except Exception:
             self.finished = True
             raise
         self.last_timestamp = timestamp
+        self.last_state = sample.state
         self.survival_seconds = survival
         self.steps += 1
         self.episode_reward += reward
         self.finished = terminated or truncated
         info = self._info(sample)
-        info.update(action=ACTIONS[int(action)], action_issued_at=issued_at,
+        info.update(action=ACTIONS[executed], requested_action=requested, action_issued_at=issued_at,
                     action_finished_at=finished_at, transition_seconds=dt,
                     terminal_at=sample.terminal_at, terminal_wait_seconds=waited,
                     termination_reason="game_over" if terminated else "time_limit" if truncated else None)

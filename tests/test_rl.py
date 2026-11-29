@@ -170,6 +170,35 @@ class EnvironmentTests(unittest.TestCase):
         self.assertFalse(terminated)
         self.assertTrue(truncated)
 
+    def test_live_gate_suppresses_movement_without_a_recommendation(self):
+        backend = FakeBackend()
+        env = SubwayEnv(backend, gate_actions=True)
+        env.reset()
+        _, _, _, _, info = env.step(1)
+        self.assertEqual(backend.actions, [0])
+        self.assertEqual(info["requested_action"], "LEFT")
+        self.assertEqual(info["action"], "NO_OP")
+
+    def test_live_gate_sends_only_jump_for_ground_barrier_in_front(self):
+        for box, action, expected in (
+            ((43, 50, 57, 75), 3, 3),
+            ((43, 50, 57, 75), 1, 3),
+            ((65, 50, 79, 75), 3, 0),
+            ((43, 85, 57, 99), 3, 0),
+        ):
+            with self.subTest(box=box, action=action):
+                backend = FakeBackend()
+                initial = state(10)
+                initial.player.estimated_lane = 1
+                initial.player.bbox_kind = "fullbody"
+                initial.tracks = [Track(1, 1, box, .9, 10, 10)]
+                initial.nearby_track_ids = [1]
+                with patch.object(backend, "reset", return_value=Sample(initial)):
+                    env = SubwayEnv(backend, gate_actions=True)
+                    env.reset()
+                    env.step(action)
+                self.assertEqual(backend.actions, [expected])
+
     def test_stale_pre_action_and_post_action_frames_are_rejected(self):
         backend = FakeBackend()
         env = SubwayEnv(backend)
@@ -247,7 +276,10 @@ class ChromeContractTests(unittest.TestCase):
         backend._open = Mock()
         frame = Frame(np.zeros((100, 100, 3), np.uint8), 1.6, 1.6)
         backend._wait_for_ui = Mock(return_value=frame)
+        backend.opening_ui = None
+        backend.player_localizer = None
         with patch("agent.rl.chrome.Engine") as engine:
+            engine.return_value.max_age = 0.5
             engine.return_value.process.return_value = state(1.6)
             sample = backend.reset()
         self.assertEqual(sample.state.timestamp, 1.6)
@@ -258,6 +290,19 @@ class ChromeContractTests(unittest.TestCase):
         engine.assert_called_once()
         self.assertEqual(backend.terminal.reset.call_count, 1)
         self.assertEqual(backend.controller.reset_game.call_count, 2)
+
+    def test_capture_retries_stale_inference_with_a_new_frame(self):
+        from agent.rl.chrome import ChromeBackend
+
+        backend = ChromeBackend.__new__(ChromeBackend)
+        stale, fresh = state(1), state(1.2)
+        stale.observation_age = 0.9
+        backend.engine = Mock(max_age=0.5)
+        backend.engine.process.side_effect = [stale, fresh]
+        backend.controller = Mock()
+        backend.source = Mock(return_value="new frame")
+        self.assertEqual(backend._process_fresh("old frame"), ("new frame", fresh))
+        backend.source.assert_called_once_with()
 
     def test_animated_ads_do_not_satisfy_gameplay_ui_gate(self):
         from agent.capture import Frame

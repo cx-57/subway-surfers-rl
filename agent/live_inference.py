@@ -48,6 +48,10 @@ def recommend(state):
     for track in state.tracks:
         if track.missed or track.confidence < CONFIDENCE or track.id not in nearby:
             continue
+        # Ignore small obstacles clearly below the runner's feet in screen space.
+        if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"
+                and track.bbox[3] > player.bbox[3] + 0.08 * state.image_shape[0]):
+            continue
         obstacle_lane = screen_lane(track.bbox, state.image_shape)
         obstacles.append((track, obstacle_lane))
         if obstacle_lane is None:
@@ -69,6 +73,16 @@ def recommend(state):
     elif threat.class_id == 6:
         reason = "Continue onto the ramp"
     elif threat.class_id in (0, 5):
+        height, width = state.image_shape
+        left, top, right, bottom = threat.bbox
+        player_x = (player.bbox[0] + player.bbox[2]) / 2
+        # A train extending below the screen may be underneath the player.
+        if (threat.class_id == 0 and bottom >= height - 2
+                and left <= player_x <= right and player.bbox[1] <= top):
+            return Recommendation(reason="Train may be under the player", track_id=threat.id)
+        # Oversized pillar boxes can include scenery across several lanes.
+        if threat.class_id == 5 and right - left > width * 0.35:
+            return Recommendation(reason="Pillar lane uncertain", track_id=threat.id)
         for direction, target in (("LEFT", lane - 1), ("RIGHT", lane + 1)):
             if target not in (0, 1, 2):
                 continue
