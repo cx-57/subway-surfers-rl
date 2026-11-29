@@ -101,13 +101,19 @@ class SubwayEnv(gym.Env):
         requested = ACTIONS[int(action)]
         executed = int(action)
         suggestion = None
-        if self.gate_actions and executed:
-            suggestion = recommend(self.last_state)
-            # The policy chooses when to try a move; vision chooses which move fits.
+        trigger_class = None
+        if self.gate_actions:
+            suggestion = recommend(self.last_state, train_lookahead=True)
+            for track in self.last_state.tracks:
+                if track.id == suggestion.track_id:
+                    trigger_class = track.class_id
+                    break
+            # Any recommended lane change takes priority over waiting in a blocked lane.
+            lane_change = suggestion.action in ("LEFT", "RIGHT")
             if (suggestion.action not in ACTIONS or suggestion.track_id is None
                     or suggestion.track_id in self.acted_tracks):
                 executed = 0
-            else:
+            elif executed or lane_change:
                 executed = ACTIONS.index(suggestion.action)
         # Backend returns actual key issue/completion times in the capture clock domain.
         try:
@@ -151,6 +157,9 @@ class SubwayEnv(gym.Env):
                     action_finished_at=finished_at, transition_seconds=dt,
                     terminal_at=sample.terminal_at, terminal_wait_seconds=waited,
                     termination_reason="game_over" if terminated else "time_limit" if truncated else None)
+        if suggestion is not None:
+            info.update(suggested_action=suggestion.action, obstacle_class_id=trigger_class,
+                        suggestion_reason=suggestion.reason)
         return observation, float(reward), terminated, truncated, info
 
     def close(self):

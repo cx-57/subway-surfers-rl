@@ -145,7 +145,7 @@ def setup(args):
                 dict(type="click", x=start_x / width_image, y=start_y / height_image),
                 dict(type="wait", seconds=0.5),
             ],
-            reset_timeout=90.0, freeze_seconds=5.0, terminal_grace_seconds=8.0,
+            reset_timeout=90.0, freeze_seconds=5.0, freeze_timeout_seconds=60.0,
             motion_threshold=0.005,
         )
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -230,7 +230,8 @@ def main():
     (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     backend = ChromeBackend(config, args.checkpoint)
     env = Monitor(SubwayEnv(backend, action_seconds=args.action_seconds,
-                            max_episode_seconds=args.episode_seconds, gate_actions=True),
+                            max_episode_seconds=args.episode_seconds,
+                            gate_actions=args.mode != "check"),
                   str(output / "episodes"))
     try:
         # Model load happens before binding controls to the foreground Chrome window.

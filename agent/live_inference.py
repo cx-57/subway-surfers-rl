@@ -10,24 +10,29 @@ from .state import GameState, LaneEstimate, Recommendation
 from .tracking import ObstacleTracker
 
 
-def screen_lane(box, shape):
-    """Approximate perspective columns; these are screen estimates, not calibrated lanes."""
+def screen_lane_candidates(box, shape):
+    """Approximate which screen lanes could contain the obstacle."""
     height, width = shape
     center = (box[0] + box[2]) / (2 * width)
     # Columns converge toward the middle of the image near the horizon.
     spread = 0.20 * max(0.20, min(1.25, (box[3] / height - 0.20) / 0.65))
     if abs(center - (0.5 - spread / 2)) < 0.012:
-        return None
+        return (0, 1)
     if abs(center - (0.5 + spread / 2)) < 0.012:
-        return None
+        return (1, 2)
     if center < 0.5 - spread / 2:
-        return 0
+        return (0,)
     if center > 0.5 + spread / 2:
-        return 2
-    return 1
+        return (2,)
+    return (1,)
 
 
-def recommend(state):
+def screen_lane(box, shape):
+    candidates = screen_lane_candidates(box, shape)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def recommend(state, train_lookahead=False):
     """Suggest an action, without pressing keys or inventing collision times."""
     player = state.player
     lane = player.lane if player.lane is not None else player.estimated_lane
@@ -43,20 +48,31 @@ def recommend(state):
     ):
         return Recommendation(reason="Waiting for a fresh, stable player position")
     nearby = set(state.nearby_track_ids or [])
+    height, width = state.image_shape
     obstacles = []
     threats = []
     for track in state.tracks:
-        if track.missed or track.confidence < CONFIDENCE or track.id not in nearby:
+        if track.missed or track.confidence < CONFIDENCE:
+            continue
+        # Give approaching trains more lead time for a lane change.
+        early_train = (
+            train_lookahead and track.class_id == 0
+            and not track.association_ambiguous
+            and track.velocity_y is not None and track.velocity_y > 0
+            and track.bbox[3] >= 0.53 * height
+            and track.bbox[2] - track.bbox[0] >= 0.08 * width
+        )
+        if track.id not in nearby and not early_train:
             continue
         # Ignore small obstacles clearly below the runner's feet in screen space.
         if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"
                 and track.bbox[3] > player.bbox[3] + 0.08 * state.image_shape[0]):
             continue
-        obstacle_lane = screen_lane(track.bbox, state.image_shape)
-        obstacles.append((track, obstacle_lane))
-        if obstacle_lane is None:
+        candidates = screen_lane_candidates(track.bbox, state.image_shape)
+        obstacles.append((track, candidates))
+        if len(candidates) > 1 and lane in candidates:
             return Recommendation(reason="Obstacle between screen lanes; position uncertain")
-        if obstacle_lane == lane:
+        if lane in candidates:
             threats.append(track)
     if not threats:
         return Recommendation("NO_OP", "No nearby obstacle in your estimated lane")
@@ -87,9 +103,9 @@ def recommend(state):
             if target not in (0, 1, 2):
                 continue
             blocked = False
-            for other, other_lane in obstacles:
+            for other, candidates in obstacles:
                 # A ramp can be entered, but a nearer barrier in that lane cannot.
-                if other_lane == target and other.class_id != 6:
+                if target in candidates and (other.class_id != 6 or len(candidates) > 1):
                     blocked = True
                     break
             if not blocked:

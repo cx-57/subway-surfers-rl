@@ -78,8 +78,8 @@ Older configurations without these UI markers now require this calibration.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/rl.py check --episode-seconds 60
-.\.venv\Scripts\python.exe scripts/rl.py train --steps 10000 --output models/rl/first_run
-.\.venv\Scripts\python.exe scripts/rl.py evaluate --model models/rl/first_run/dqn_final.zip --episodes 5
+.\.venv\Scripts\python.exe scripts/rl.py train --steps 10000
+.\.venv\Scripts\python.exe scripts/rl.py evaluate --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --episodes 5
 ```
 
 Every command prints a countdown. Focus the intended Chrome game tab during it
@@ -94,15 +94,14 @@ rendering in Chrome, and DQN updates add real time. `--episode-seconds 120` boun
 each episode. At the limit the environment returns `truncated=True`, then reloads
 for the next episode. Game over returns `terminated=True`. The terminal patch
 must match twice over at least 0.1 seconds. Missing player boxes never mean death.
-After five seconds without visible motion, the watchdog waits up to eight more
-seconds for the configured game-over patch. This allows a five-second revive/ad
-offer to expire. No keys are sent during that grace period; no ad is accepted.
+After five seconds without visible motion, the watchdog waits for the game-over
+marker. The timeout is 60 seconds total from the last visible motion. It sends
+no keys while waiting.
 If game over is confirmed, the last visible-motion timestamp becomes an inferred
 episode end, and earlier provisional reward for the stationary interval is
 retracted. It is a visual timing heuristic, not a calibrated death timestamp.
 If no death UI appears, the run still stops as frozen. Change
-`terminal_grace_seconds` in the local config for a longer offer; existing configs
-default to eight seconds. This is not a substitute for configuring the death patch.
+`freeze_timeout_seconds` in the local config if you need a different limit.
 
 Training uses SB3 `DQN("MlpPolicy")`, a 64/64 MLP, 20,000-transition replay buffer,
 32-sample batches, learning after 500 transitions, one gradient update per four
@@ -114,7 +113,7 @@ detector and the small DQN. Useful flags include `--learning-starts`,
 Resume weights, optimizer, counters and replay using:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/rl.py train --model models/rl/first_run/dqn_final.zip --replay models/rl/first_run/dqn_final.replay.pkl --steps 10000
+.\.venv\Scripts\python.exe scripts/rl.py train --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --replay models/rl/first_run/dqn_final.replay.pkl --steps 10000
 ```
 
 Resume starts a new browser episode, not the exact previous game state. Without
@@ -143,7 +142,10 @@ IDs are used only to break sorting ties; they are not numerical policy inputs.
 The complete ordered schema is saved with every model and checked on load.
 
 Actions are `0=no-op, 1=left, 2=right, 3=jump/up, 4=roll/down`. A tap is immediately
-released. All five actions remain available even with unknown lanes/hazards.
+released. Live RL automatically changes lanes for a nearby blocker when vision
+identifies an open adjacent lane. A policy movement request can trigger the
+recommended jump or roll. Each tracked obstacle can trigger one tap. Logs
+record the requested, recommended, and executed actions.
 
 Capture timestamps and action issue/completion times use `time.monotonic()`.
 The backend captures a new frame only after the action completes plus the action
@@ -179,7 +181,7 @@ Evaluation alternates the order of random and deterministic DQN episodes on the
 same instance. It writes individual rows to `evaluation_episodes.jsonl` and means,
 standard deviations, truncation counts, and the DQN-minus-random survival
 difference to `evaluation.json`. Both policies use identical timing/reward limits.
-Random actions are uniform over all five actions. Python seeds do not seed the
+Random proposals are uniform over all five actions and use the same movement rules as DQN. Python seeds do not seed the
 external Chrome game, so these are repeated live trials, not matched seeded game
 states. An inaccurate death template can inflate survival for either policy.
 Review the check run and truncation counts before interpreting improvements.

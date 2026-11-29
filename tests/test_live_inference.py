@@ -33,6 +33,13 @@ class LiveInferenceTests(unittest.TestCase):
         self.assertEqual(recommend(self.state(2)).action, "ROLL")
         self.assertEqual(recommend(self.state(6)).action, "NO_OP")
 
+    def test_uncertain_obstacle_in_other_lanes_does_not_block_a_jump(self):
+        state = self.state(box=(65, 50, 79, 75))
+        state.player.estimated_lane = 2
+        state.tracks.append(Track(2, 0, (34, 50, 49, 75), 0.9, 0, 1))
+        state.nearby_track_ids.append(2)
+        self.assertEqual(recommend(state).action, "JUMP")
+
     def test_blocking_train_avoids_occupied_adjacent_lane(self):
         state = self.state(0)
         state.tracks.append(Track(2, 5, (21, 50, 35, 75), 0.9, 0, 1))

@@ -44,7 +44,7 @@ missing tracks and calibration diagnostics are omitted from the live overlay.
 
 The terminal prints **CAPTURING**, **OBSERVING**, and **VIDEO ON** with the output
 path. A normal run lasts about 30 seconds. Q/Esc, closing the observer, or Ctrl+C
-stops it. B/L/P/H/S toggle boxes, lanes, player, hazards and status overlays.
+stops it. B/P/S toggle boxes, player, and status.
 
 Video saves by default. Each new `models/evaluation/engine_live_<run ID>/` contains:
 
@@ -99,18 +99,18 @@ press **F5 → Record gameplay**, or run:
 
 Bring Chrome forward during the first countdown. Select two corners, press Enter,
 then return to Chrome during the 10-second countdown. R redoes selection; Esc
-cancels. Recording stops after 60 seconds; Ctrl+C stops early. Every run creates a
-new `data/raw/session_<ID>/` with original JPEGs and metadata. Target FPS is 10;
+cancels. Recording stops after 120 seconds; Ctrl+C stops early. Every run creates a
+new `"data/raw/session_YOUR_ID"/` with original JPEGs and metadata. Target FPS is 10;
 metadata reports actual rate, dimensions and completion status. Recorder settings
 are at the top of `scripts/gameplay.py`; it has no CLI options.
 
 Replay existing footage without Chrome:
 
 ```bash
-.venv/bin/python scripts/replay_gameplay.py data/raw/session_<ID> --start 1 --limit 20
+.venv/bin/python scripts/replay_gameplay.py "data/raw/session_YOUR_ID" --start 1 --limit 20
 ```
 
-Replay uses the same engine. `--headless` suppresses display, `--video` enables
+Replay uses the detailed geometry engine for offline review. `--headless` suppresses display, `--video` enables
 video (opt-in for replay), and `--preview-every 5` saves separate overlay PNGs.
 Existing recordings have approximate source timestamps derived from measured FPS;
 exact timestamp files can be supplied. Run scripts with `--help` for other options.
@@ -131,58 +131,17 @@ The distance filter is code, not another trained model. Shared settings live in
 | Ground/overhead barrier | 55% down from top | 6% |
 | Train | 65% down from top | 12% |
 
-These are proximity estimates, not meters or collision deadlines. Live/replay
-hazards use nearby tracks. Overlays/video show all retained detections above the
-confidence cutoff: distant tracks are muted and marked UPCOMING; nearby tracks
-are bright cyan and marked NEARBY. All tracks remain logged for lane lookahead.
-`nearby_track_ids` identifies the subset and the overlay shows its count.
-Use an engine settings JSON with `distance_filter: false` to disable proximity
-filtering for hazard checks too. UPCOMING is not a collision-time estimate.
+The live view shows confident detections with distant boxes muted. The shared
+proximity filter selects which obstacles can lead to an action. These thresholds
+approximate screen distance. Player YOLO provides the green full-body box when
+its checkpoint is installed. Screen-column estimates use the framing in
+`config/player_templates.json`. Logs store the provisional lane separately from a
+confirmed lane, in the 141-value v3 observation schema.
 
-The green box follows the player's upper body using the original color-template
-matcher and optical flow in `agent/player_vision.py` (unchanged). A lightweight
-postprocessor in `agent/player.py` now estimates LEFT/CENTER/RIGHT from those same
-boxes when the player is near the reviewed screen-column anchors, with two
-consecutive matching observations required for a stable provisional estimate.
-The preview prints **ESTIMATED**, and `states.jsonl` records
-`player.estimated_lane` and `player.localization.screen_lane`. The provisional boundaries are 46.8% and 52.3% of gameplay crop width
-(`config/player_templates.json`). They were approximately inspected in
-`session_1795724241854738000` and apply only to comparable camera framing.
-This PLAYER lane estimate is independent of rail geometry. The observer displays
-the result and the normalized x coordinate in its bottom overlay.
-A visible candidate lane is reported from the first accepted player box;
-the overlay distinguishes `SCREEN CANDIDATE` from `STABLE SCREEN ESTIMATE`
-(after two consecutive observations). Mid-lane transitions, missing matches,
-or incompatible viewports still return unknown. The lane remains provisional,
-even when stable; no autonomous keyboard actions are enabled.
+The observer defaults to the seven-class detector above. Use `--checkpoint` to
+test a different detector. For annotation rules and dataset counts, see the
+[data README](data/README.md).
 
-**Estimated does not mean confirmed**: `player.lane` remains null unless
-independent reviewed ground-contact evidence exists. The 141-value v3 observation appends the three provisional screen-lane flags
-and a separate availability mask; the confirmed lane mask stays unchanged. Running/jumping/rolling/train-roof
-states remain UNKNOWN, and no automatic actions are enabled. Compare the
-**estimated lane** shown in the original observer video with the actual lane
-during deliberate lane changes before using it for control. Templates and rail
-heuristics are appearance-specific. The automatic geometry now fits a
-perspective-constrained six-rail pattern from at least four independent visible
-material-matched rails, allowing some train occlusion; ambiguous rail phases,
-curves and unsupported themes still yield UNKNOWN. This is not verified lane
-accuracy. Boxes do not directly identify occupied obstacle lanes.
-
-After training, evaluate the new six-class checkpoint printed by the training script.
-For example (the run directory may have a numeric suffix):
-
-```bash
-.venv/bin/python scripts/evaluate.py models/training/weights/best.pt data/training/dataset.yaml val
-```
-
-The dataset now includes bush, small-obstacle and central-pillar classes. See
-[data counts and annotation rules](data/README.md).
-The default observer uses the seven-class `models/blocking_train_audited/weights/best.pt`.
-For a legacy three-class comparison, specify
-`--checkpoint models/barriers_640/weights/best.pt`.
-Class IDs are validated at model load. The 137-value v2 observation schema is
-not interchangeable with older 113-value v1 logs. Neither checkpoint establishes
-confirmed lane occupancy or calibrated collision timing.
 Report distance-filtered mAP50 as the primary detection metric. Run
 `.venv/bin/python scripts/distance_map.py CHECKPOINT DATASET_YAML` to apply
 the same class-specific proximity geometry as live observation to labels and
@@ -223,19 +182,36 @@ versions; current measurements do not assume a future Mac's performance.
 
 ## Reinforcement learning
 
-A minimal live Gymnasium/SB3 DQN subsystem is available. It uses screen-space
-player/obstacle boxes and approach velocities without requiring confirmed lanes.
-See [setup, training and random-baseline evaluation](docs/reinforcement_learning.md).
+RL reads gameplay through the same obstacle and player detectors as the live
+observer. It sends a move only for a nearby obstacle in the estimated player
+lane. Vision handles lane changes automatically when it identifies an open
+adjacent lane. The policy decides when to attempt a jump or roll.
+Ground barriers, bushes and small obstacles use jump. Overhead barriers use
+roll. Blocking trains and pillars can trigger a move to an adjacent lane, within
+the lane bounds. Ramps and uncertain positions keep the runner idle.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-rl.txt
-.\.venv\Scripts\python.exe scripts/rl.py setup
-.\.venv\Scripts\python.exe scripts/rl.py check
-.\.venv\Scripts\python.exe scripts/rl.py train --steps 10000 --output models/rl/first_run
+On macOS, install the RL dependencies and run setup once for each game framing:
+
+```bash
+.venv/bin/python -m pip install -r requirements-rl.txt
+.venv/bin/python scripts/rl.py setup
 ```
 
-The RL commands enable automated controls. Configure the game-over image and
-reset sequence with `setup`, then verify them with `check` before training.
+Leave Chrome on the **green PLAY button on the post-run score screen**. Use the
+five-second countdown to return to Chrome. Run the reset check, then return to
+the green PLAY screen before starting training:
+
+```bash
+.venv/bin/python scripts/rl.py check
+.venv/bin/python scripts/rl.py train --steps 10000
+```
+
+Training creates a timestamped folder under `models/rl/`. Each step is one
+decision, including waiting. The transition log records requested actions,
+executed actions, obstacle counts and timing. Use the saved `dqn_final.zip`
+with `scripts/rl.py evaluate --model PATH --episodes 5`. See the
+[RL guide](docs/reinforcement_learning.md) for opening-screen setup, platform
+commands, and evaluation details.
 
 ## Perception validation follow-up
 
@@ -246,7 +222,7 @@ Record a round with `.venv/bin/python scripts/observe_live.py --duration 60`.
 Play manually and include deliberate lane changes, jumps, and rolls. Then run:
 
 ```bash
-.venv/bin/python scripts/review_observation.py models/evaluation/engine_live_<ID>
+.venv/bin/python scripts/review_observation.py "models/evaluation/engine_live_YOUR_ID"
 ```
 
 Open `review_timeline.csv` beside `observation.mp4`. Check the estimated player

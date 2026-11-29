@@ -199,6 +199,31 @@ class EnvironmentTests(unittest.TestCase):
                     env.step(action)
                 self.assertEqual(backend.actions, [expected])
 
+    def test_live_gate_dodges_blocking_train_even_when_policy_waits(self):
+        backend = FakeBackend()
+        initial = state(10)
+        initial.player.estimated_lane = 2
+        initial.tracks = [Track(1, 0, (65, 50, 79, 75), .9, 10, 10)]
+        initial.nearby_track_ids = [1]
+        with patch.object(backend, "reset", return_value=Sample(initial)):
+            env = SubwayEnv(backend, gate_actions=True)
+            env.reset()
+            _, _, _, _, info = env.step(0)
+        self.assertEqual(backend.actions, [1])
+        self.assertEqual(info["obstacle_class_id"], 0)
+
+    def test_live_gate_dodges_an_approaching_train_before_nearby_threshold(self):
+        backend = FakeBackend()
+        initial = state(10)
+        initial.player.estimated_lane = 1
+        initial.tracks = [Track(1, 0, (45, 40, 55, 55), .50, 9.8, 10, velocity_y=20)]
+        initial.nearby_track_ids = []
+        with patch.object(backend, "reset", return_value=Sample(initial)):
+            env = SubwayEnv(backend, gate_actions=True)
+            env.reset()
+            env.step(0)
+        self.assertEqual(backend.actions, [1])
+
     def test_stale_pre_action_and_post_action_frames_are_rejected(self):
         backend = FakeBackend()
         env = SubwayEnv(backend)
@@ -254,10 +279,11 @@ class ChromeContractTests(unittest.TestCase):
         backend.controller = Mock()
         backend.last_motion = 10.0
         backend._sample = Mock(return_value=(Sample(state(15.1)), False))
-        with patch("agent.rl.chrome.monotonic", side_effect=[15.1, 15.1, 24.0]), redirect_stdout(io.StringIO()):
+        with patch("agent.rl.chrome.monotonic", side_effect=[15.1, 15.1, 24.0, 69.9, 70.0]), redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(RuntimeError, "revive grace period"):
                 backend.observe(15.0)
         backend.controller.act.assert_not_called()
+        self.assertEqual(backend._sample.call_count, 3)
 
     def test_reset_guards_start_click_then_waits_for_gameplay_before_creating_engine(self):
         from agent.capture import Frame

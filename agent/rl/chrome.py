@@ -138,7 +138,7 @@ def load_config(path):
         if not all(0 <= opening["click"][axis] < 1 for axis in ("x", "y")):
             raise ValueError("Opening screen click must be inside the gameplay crop")
     for name, default in (("reset_timeout", 15.0), ("freeze_seconds", 5.0),
-                          ("motion_threshold", 0.005), ("terminal_grace_seconds", 8.0)):
+                          ("motion_threshold", 0.005), ("freeze_timeout_seconds", 60.0)):
         value = config.get(name, default)
         if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be positive and finite")
@@ -321,7 +321,8 @@ class ChromeBackend:
             # Send no keys while waiting, and require the configured death evidence.
             wait_started = monotonic()
             last_motion = self.last_motion
-            deadline = wait_started + self.config.get("terminal_grace_seconds", 8.0)
+            # Count from the last motion, including the initial freeze detection delay.
+            deadline = last_motion + self.config.get("freeze_timeout_seconds", 60.0)
             print("Gameplay stopped moving; waiting for the revive offer/game-over screen.", flush=True)
             while monotonic() < deadline:
                 self.controller.wait(0.1)
