@@ -9,6 +9,12 @@ data/labeling/*/review/
 data/cleanup.json
 # Share actual checkpoint bytes, not Git LFS pointers.
 models/*
+!models/train_split/
+models/train_split/*
+!models/train_split/best.pt
+!models/train_split/reviewed.json
+!models/train_split/results.csv
+!models/train_split/evaluation.json
 !models/player_detector/
 models/player_detector/*
 !models/player_detector/best.pt

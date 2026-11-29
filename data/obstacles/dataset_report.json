@@ -1,0 +1,20 @@
+{
+  "train": {
+    "blocking_train": 167,
+    "ground_barrier": 33,
+    "overhead_barrier": 19,
+    "ramp_train": 12,
+    "pillar": 10,
+    "bush": 3,
+    "small_obstacle": 3
+  },
+  "val": {
+    "blocking_train": 51,
+    "ground_barrier": 18,
+    "bush": 5,
+    "small_obstacle": 1,
+    "ramp_train": 5,
+    "overhead_barrier": 8,
+    "pillar": 4
+  }
+}

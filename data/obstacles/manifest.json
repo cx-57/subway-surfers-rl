@@ -1,0 +1,1719 @@
+{
+  "frames": [
+    {
+      "image": "session_1795832063139588000_frame_000001.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000001.jpg",
+      "sha256": "c5cba752a531181c869090aa9d2df5cf51ddaf81e9136809217b766d3e9c8a03",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000050.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000050.jpg",
+      "sha256": "dc0669ba3402c447c44a4385e6bbab2042cc3594b8925d774b9c1c518a4f0d4e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000099.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000099.jpg",
+      "sha256": "b2e5f425cbdd93783272a0f737d6cc37538ac648517c5a3adadbf1cc1ec75408",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000148.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000148.jpg",
+      "sha256": "d78e38b484e3d1b2f1e7ddb7d266d532dfa5a6467b927d9d5a6916fdb4295cbe",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000150.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000150.jpg",
+      "sha256": "fbd831cbaaa6d10424f49ba8f26896dc9faaab439ecaeb1c50bcdb539bd8c7d0",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000158.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000158.jpg",
+      "sha256": "ead3a1a1602a44627b7abea8542001ea6ce6724ece92a50d120af033f7802532",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000197.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000197.jpg",
+      "sha256": "2c18d181e96b38316ae0e642b995b5a6f800b830121663714ef82309c1b9b862",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000246.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000246.jpg",
+      "sha256": "842d0b223129585a6fbc7d040274be7509f614378eeec505bfb19552c097ed5a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000285.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000285.jpg",
+      "sha256": "038b7b44a03a381378b09ae5731f92e15cf489cbd4c9103ab1a8046d759db99b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000288.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000288.jpg",
+      "sha256": "3e086726f5035bed5009f07ea5988c87e12b34ea9d6fa5ad19038aa03f5ad2f6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000295.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000295.jpg",
+      "sha256": "20e9ff2d64514e190f233434303ba67f279a550026498a9acd76c1052f45a3b5",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000344.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000344.jpg",
+      "sha256": "f3b178d93f6db1e2a22876a1ead1832ca709cec6973aa3855f6654dfb1425148",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000350.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000350.jpg",
+      "sha256": "0b546a7ea5c909234662bcee3083b5fbfa89ce96f5ba441c64d64481a8b099a1",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000358.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000358.jpg",
+      "sha256": "82b00c6cdc1d7aa79eba5ec407fbe59432dbf604edd874e3d5c3b129e35e686a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000375.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000375.jpg",
+      "sha256": "50a6cd80185d1a1a25d27fc4794be048cb09c9d260dfcc04c352fd4f6e7f91f8",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000378.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000378.jpg",
+      "sha256": "c66de92373b2e0c3b49780a33105677cffca34cb51da107218b9099a846aa562",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000393.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000393.jpg",
+      "sha256": "147141a1b9a2e4a4678a9d15e81b866e8951549c8afe22b71ef5b794c8736a91",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000442.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000442.jpg",
+      "sha256": "a1fd624716f4792244c86c0249e35ebd9326de575f981ee739793af4c6836169",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000540.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000540.jpg",
+      "sha256": "b5d96443513ad704228d19c400f0d006ab842ccb0c049dd921d010f6206d02fd",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000589.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000589.jpg",
+      "sha256": "f7d0306477f2fcef6667d5017508d897d0fe45c339e601fbde5bdf3622afbf9c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000638.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000638.jpg",
+      "sha256": "eb502f0a4ed16cb7cf58d73f11c1831055e174dbc6e1247b30c0a789b591a834",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000678.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000678.jpg",
+      "sha256": "95a6b09f5087b9fd767c1aea390b9e034f062782fce7b4a2d2bcb6bd2629b3f9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000687.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000687.jpg",
+      "sha256": "e2d3e6235515bd82108d5c11004fab13b103eb46b256ffbe2221be50a80d4bad",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000736.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000736.jpg",
+      "sha256": "dca7229767762c373106858b84dfe48fe8045b32eb13d46d37c381e3c627bdf2",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000760.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000760.jpg",
+      "sha256": "fd9531ab139a8611c937e21d87c4cc5a93d2a69d4a60aab8484a82850d9c8551",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000785.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000785.jpg",
+      "sha256": "b6516d36c9d1a5e0ade9174c49bde7949d8b61feb902449d8ea3a483b6b18d3b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000834.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000834.jpg",
+      "sha256": "7a579259b61e126730c3d72b50452a251de98eb73ab42679ea325f585e599862",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000883.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000883.jpg",
+      "sha256": "d85c982346844899ad39b1a1f1bdb21b6c1af159f82e0e3dff0895c06d97bebb",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000898.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000898.jpg",
+      "sha256": "c706b77acc422749101e8a3cd306a63e36bbb7f3b3737ed51a860f42b7552d8a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000932.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000932.jpg",
+      "sha256": "9b46536350880513114fd2dafddf70c4edc80fd39497d4bbc262ce6f475f366b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_000981.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_000981.jpg",
+      "sha256": "517a1ec7c63659478ef8aa9cce39cc14946aa56559846974853d238d8a41ce6a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_001079.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_001079.jpg",
+      "sha256": "0fe117f6a50ff3ca58ed1b2c4a42ea97e4347206d6f809894c966d51d3c3cb11",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832063139588000_frame_001128.jpg",
+      "source": "data/raw/session_1795832063139588000/frame_001128.jpg",
+      "sha256": "be17ed17690aa1fa4d6da8565c3b68e8e982683a504ad1e4e870a96870536936",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832063139588000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000050.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000050.jpg",
+      "sha256": "b2a96bea76b09109ae95d48c43bfd15201c509f5cbc48e62bbb48863765a133e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000075.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000075.jpg",
+      "sha256": "8293b6771cc58ad08ef5c5bfaa2e52d0da1310c020fe2b5debbeb3a0df8e173f",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000081.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000081.jpg",
+      "sha256": "6f109e447bf1239450037e50ef8fa0f0edf52d6335df9dafb5ec3e803f01e613",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000086.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000086.jpg",
+      "sha256": "1880940cb88064f94405ead579307c9bb988894f3528e14aef7d7ce2f9e25228",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000099.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000099.jpg",
+      "sha256": "282eaa5b3f0793e15dc553a61de4688104b181bdf33060924ac2d88ef04dbf89",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000125.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000125.jpg",
+      "sha256": "56877da67b30b4c28c73484c8cec733a8f1bfdeff2fc143a1ea16320321e69a0",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000148.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000148.jpg",
+      "sha256": "2f910f2034cf02b91d90f5ef61f2cdfdbd414dac4696de10a52f1690f55c2d5e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000197.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000197.jpg",
+      "sha256": "842fec17f7af69dc3a1d026c55451198515f1ab740b7f695a3da234f08626dab",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000221.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000221.jpg",
+      "sha256": "90782e6532e2c7f1881b4aab0022b0ab6a53298f0076e378de40f33d4279ac65",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000225.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000225.jpg",
+      "sha256": "cfbea1bf7c927b55680b9d1b8b092391dabd7c7409c29ae580b46959b93aa5a9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000235.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000235.jpg",
+      "sha256": "42421e3ac83ac0714941b06bc99ba2f0a11b1a8bf8ef6ef424102d2a9b642813",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000241.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000241.jpg",
+      "sha256": "512f0edd148e447c824a9454f1ef0fdf75441c1f768685eeee37a258becfdd50",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000246.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000246.jpg",
+      "sha256": "a2851fa1408be4fbfcb870c5e582c2739467bb31dc9f67c37c1ff96ad101e4df",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000255.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000255.jpg",
+      "sha256": "3a9ad7c4b965b543249a9dc7a2fc8704d04fb78c41f0378dea1c2032807f6e3e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000261.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000261.jpg",
+      "sha256": "9b7d57ea0e7d918f02364f0456996611bde0da3e6a63a3f23c7989ab12156fdc",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000275.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000275.jpg",
+      "sha256": "ed9631aba94fc4b110cf31e5529583a8c9e59d9a958b9115efc5c8e59bb37197",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000281.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000281.jpg",
+      "sha256": "000faf0a22104677cb4d9e06cb745586387168dd063808336629cad6f35224f0",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000295.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000295.jpg",
+      "sha256": "6014d2356d44b329a4c8273b7b1e40eb90943aa208711af9243c4bf42bc9bccc",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000344.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000344.jpg",
+      "sha256": "0ccf36c5d0ada12ef8be4c22d3beb81486a80881f750893b215c749f792f0129",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000393.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000393.jpg",
+      "sha256": "f7ab324cd472b6b6817526b6c21a3f8dc2ded0665d37b76d0bea3b4871109a57",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000442.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000442.jpg",
+      "sha256": "8ab55645b49c74f8e7d7c30e9c0a52ee8c78e429f809ddd737fe9b8dbfa694e8",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000491.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000491.jpg",
+      "sha256": "2a0d6c5473762e9e58a582a1d3f3522b1a4ac05905fca48f25c9dc0e9d1aa16b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000540.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000540.jpg",
+      "sha256": "4b53c577a2ca8e587cadb3ff451d5803675d0487e67aedec9f7089daa3b78709",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000555.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000555.jpg",
+      "sha256": "56bbf0b23f79448d07d133fb55c998ae702bb8b9f8d459af241707a2a8df269c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000589.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000589.jpg",
+      "sha256": "e67537b8887d5586c47af9abf0ffe6e1803dc5eb1cc8e9fd1dcf8c3c4b9bb200",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000615.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000615.jpg",
+      "sha256": "ad6ae966196fd5e992f8967b99cd728c9764104f6b1680d9613e20e70fa3b89d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000638.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000638.jpg",
+      "sha256": "43b4a028c557afe88be8898673f7166d791f37f5befee593f349e9435d3c5acb",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000665.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000665.jpg",
+      "sha256": "928310e2dc5a7fb6fb7b1524ea572402809f4d6ec52a81d643309a0ece31f508",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000680.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000680.jpg",
+      "sha256": "71c42f57cd59ecf0fc504b544672555dda10ee7e0403607c0e0e8188f23e8f35",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000687.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000687.jpg",
+      "sha256": "72a8532ae963ba14f1ae6b5c8d15d036b12db3198a59efefb65883754b3f807f",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000710.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000710.jpg",
+      "sha256": "24e27bb6472e8c36e8b2aa2395c8955af405551feebe9f5559850754621613a6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000720.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000720.jpg",
+      "sha256": "49f7eb14177ed89c32f4e2de06b1b444d311f770aa43b5ead9fcd6ca44ffeb6b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000736.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000736.jpg",
+      "sha256": "e1a7aaf9488302c6a893c6ab37ba809b4cd99990c0d7f46d5f004eb3661be411",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000785.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000785.jpg",
+      "sha256": "da07b6e88229833a72af0af28ced71f83046decefc856c32f297cd05f6adf499",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000850.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000850.jpg",
+      "sha256": "061ef28183aa3a1baa63d6022c112ea14a5f3557ca12852f1a80be1a4e48a3ef",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000860.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000860.jpg",
+      "sha256": "2357b5bea2c231e9184d89b060ea0a1e796d1e183e3d4384343c83258d4ca863",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000870.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000870.jpg",
+      "sha256": "090bd3c0ca878b86a8306624649caf99a0ad453f5d274607e2be19df3965f6d3",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795832782324380000_frame_000883.jpg",
+      "source": "data/raw/session_1795832782324380000/frame_000883.jpg",
+      "sha256": "4148d1579b79469d1b87fc62a4139159f7ab8ca3e93a0916da3ea7caad9089d9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795832782324380000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000050.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000050.jpg",
+      "sha256": "1da8f49ca5b2d815431c9658beb99c9f74f5857cbb46ee3077d6540525979ac9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000099.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000099.jpg",
+      "sha256": "c5dafad4623b255a1675b244f1949d651f97e2ade6baedd6e1fb328d7e0a04aa",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000148.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000148.jpg",
+      "sha256": "a67a01ec5bd59888fbef0c8acee49743a357a0b965ba707e6c8de7929de2f8bc",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000197.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000197.jpg",
+      "sha256": "5d8f6b983167885d3b32b91627f5e438fe9f91d553a58283a55bfc8458cbfff4",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000242.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000242.jpg",
+      "sha256": "5c1f140ac4e50fd3aea2a5d50a6a66fb14e504f7dd8983794a67c998b4a98449",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000244.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000244.jpg",
+      "sha256": "6d2ac75ce3ac57dad196794f8918f48ff36c96445724fe31bdabb5699693e57c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000246.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000246.jpg",
+      "sha256": "c38e26e1a21186ba828620ff7fd37d5c04f1fd84273c27bcd2239fe920ec835e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000248.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000248.jpg",
+      "sha256": "6bfecece8fb59bb50615704a51bd920ba84fd78e7f52c2ebc309b16b16e794f9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000250.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000250.jpg",
+      "sha256": "ab993543385116b58ff837f708e0c14b30b002a8a1d3f2d215eae55e41059456",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000252.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000252.jpg",
+      "sha256": "93d5ae9d32960cf20c0c22f7f671526d3151a1d04b761cd8b468718ff5f76036",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000254.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000254.jpg",
+      "sha256": "702b5d9a5cfd15ea9f334fc9686f57b7cf6ebf291081b1abdb3f85b7e4be9129",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000295.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000295.jpg",
+      "sha256": "18240d9fcb29357c68651f816cb7d0af46db9211932e594015d24768fa82899c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000344.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000344.jpg",
+      "sha256": "76bdf9a732438fbf1b5ee292dfc88ddcdfcf62e7f4a10cdb72c34e959b23e6d9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000393.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000393.jpg",
+      "sha256": "6853269692a6cba1ce54163baa2a2e695fe53fa7fa53bfe0982643fdf740e990",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000442.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000442.jpg",
+      "sha256": "f8c3125eb50816389d5b695989781959cb8fba0e1eb6d116709847e25731bfc7",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000491.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000491.jpg",
+      "sha256": "18309ea7ed985267fae43841b679bf01e550777ca969119e0e3a168f4b2a78f1",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000540.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000540.jpg",
+      "sha256": "4e7574cda43d8b01e305b89e6904f03500964f29098d00d34a8ae5bf0e1d1307",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000589.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000589.jpg",
+      "sha256": "284f2df43a63c4b67f8f3e7156873c74f40d5705a452bf17f224cdba413e4525",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000638.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000638.jpg",
+      "sha256": "7483480cec3b60d62f4453500d54d9e5320321152a8f2c08a9626bff71ac18f7",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000772.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000772.jpg",
+      "sha256": "27374b0a7ac79f347886b3fc34ee2c4e2f9efbe9d2ddbd407b8e619379cfe39b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000776.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000776.jpg",
+      "sha256": "2e20d044acbc30baaddf9297faa2bd9a65ff8559811849f976e0abf847e16d40",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000780.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000780.jpg",
+      "sha256": "1e45f2b1841bb98a9212791b4eeb11efbebd9fb4c627e703990decbafa358b57",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000782.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000782.jpg",
+      "sha256": "fa872c73529fd99e572697df15d8e620db33def269c41dd18204c9e86efa6ccd",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000785.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000785.jpg",
+      "sha256": "71dfd89954b8c87b6928d2b073915faf60ce88fb150e963c80c5abdd80703f7c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000786.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000786.jpg",
+      "sha256": "631fa21d3160b43c74447621aa3bcfc1a452da0ab2e8ef4e95473deb05fce0c6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000834.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000834.jpg",
+      "sha256": "894aa5ccc96b68a7c6dfc64af399534451360c791ea7ef9fb704225a0a994c9e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000883.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000883.jpg",
+      "sha256": "204298d93fa2bc65b9689cded790cadebdf7b07163adaf7dfe319712f22ddf66",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000932.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000932.jpg",
+      "sha256": "1e6a9ad1499f01a6943bff8d8fbce885bb9eced963f82e98d9fc9f6fdc76520c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_000981.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_000981.jpg",
+      "sha256": "52d8ea9dd91144731ee0d24e9b4f95dabd399e9365554b41a9238d1ad225c58a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001018.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001018.jpg",
+      "sha256": "2db68d9a239e8825f3758c57c5c009bf5ce7158e31c8ff5452b075b34043e1af",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001022.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001022.jpg",
+      "sha256": "18acfb467c97a1c8ec3c9493baecb5fa5a38e190c5f4084a0355467882723e5d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001026.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001026.jpg",
+      "sha256": "b144e7a9fad438f4a697ece09d70b163f65310d99c26deb7f0b610fc453e5d0d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001030.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001030.jpg",
+      "sha256": "a9d98e08048f67f060082bd75b4d63cb0bc4b92b2e7b8fe85c4a539eebe810b5",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001034.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001034.jpg",
+      "sha256": "a70a6a31aa3ee909f5545061b82925156087cafdf75d58e9bda8863351ff127e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001038.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001038.jpg",
+      "sha256": "92f096d384858eedda6972fb4f4add13294d2a53a515868bf8139f3e0ba66025",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001042.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001042.jpg",
+      "sha256": "2e34cd8c0089b0c7afc91a780edaa83aebace4e9053291660ea5f8669dcc80ee",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001079.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001079.jpg",
+      "sha256": "6e77bd7a6202873df29d56d0f0e73f7b6e262d86fb6950fe6b31faa0120ca699",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833067397644000_frame_001128.jpg",
+      "source": "data/raw/session_1795833067397644000/frame_001128.jpg",
+      "sha256": "4e445c4b9915887534312d8f7442073b74b411c2a9f1317b87a107db26e368f4",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833067397644000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000050.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000050.jpg",
+      "sha256": "4e80fcecd4a3129d49d39f5cd827feabd4251c7778b040f7251256562116e92f",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000099.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000099.jpg",
+      "sha256": "675bfa89fae4621a6056a442444a1095dd20b60011e476fa13fdc8ac967088c6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000148.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000148.jpg",
+      "sha256": "43c3da0c3f6d4134ed35f0e333f07a83f743a33f18ed890e823e8ddd8fda9822",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000197.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000197.jpg",
+      "sha256": "87bff2c02045712d56d951086b874a8adf59c4af869a7799e2eb365befb0a5e6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000246.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000246.jpg",
+      "sha256": "a6181c44d84b9fe8c09576efea9d19ac06c6640d1efde8d47c782b8a0bcde918",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000295.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000295.jpg",
+      "sha256": "f1f3ccf082cbb5f59500ec7d513fd3e4fb16cdfaf29a29151c7931398e457681",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000442.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000442.jpg",
+      "sha256": "9b7072fd13ec2f1e6c6c3b4c9553d2aef28ac019c9135b2aaa82fd277ebbc673",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000491.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000491.jpg",
+      "sha256": "9c88ebc0c0fc31199322cd85b4a6fe7f592abff437dc0f555707c8b0c2808ebe",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000540.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000540.jpg",
+      "sha256": "d443ba6fe64a2190ff78ef76ac7c3879a687f4931dff0eff7f9b07f8eac18595",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000638.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000638.jpg",
+      "sha256": "80453e9370a511e92b6991d3ad955e883b242ba7529476720c39fb83b6fdaf62",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000687.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000687.jpg",
+      "sha256": "9183a1b645bb84164445a4cd59d1f78314a4ca48b45588a06a6866bf5a7e9fff",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000736.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000736.jpg",
+      "sha256": "a686d1d6f6c1d3e24122c60cb6338cc093f2c4fa0bfd2d78188744e62d72a135",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000785.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000785.jpg",
+      "sha256": "d07d3d4bd6092b75a9a2b737133c92c5b9c1c5d58b6086675e32c80c9450abd5",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000834.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000834.jpg",
+      "sha256": "42905c7b28673ceaaddbee61d58bb98a2c3d2733274c2cfc8d2e84bc4c56954e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000883.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000883.jpg",
+      "sha256": "5742135ec27030cc74e0784ad7f2816cd79814d56526b43c01f02eb6b7d405ae",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000932.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000932.jpg",
+      "sha256": "586020ab6b54eaab50858af36d5203734c0a50ae217efda023229cc3cfefcdc4",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_000981.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_000981.jpg",
+      "sha256": "1b409ea56abf7ab00f3d54f135f2eb939d3bdefc8c00b4013b33b183a500a581",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_001030.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_001030.jpg",
+      "sha256": "b1ea6c8727e157b1cf96ed09aae1bcedac5861770204101032e44242ec9a710e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_001079.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_001079.jpg",
+      "sha256": "12007c59ff7efe56e7082f6df362bb7e49f7f582da2e38a23f7d1f5c32defe8e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833296975918000_frame_001128.jpg",
+      "source": "data/raw/session_1795833296975918000/frame_001128.jpg",
+      "sha256": "c919865bc9a9338db5f3706843742f44a06862cd25cf2c57b1e39cdd4e8bb2fe",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833296975918000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000001.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000001.jpg",
+      "sha256": "29d1c4b159b7fac870308e4f3d0c97c597771c9e207f0caeeca29598398c95ce",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000033.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000033.jpg",
+      "sha256": "69ecc38a5ae15b8b9172efe8eb0fc466b120eb51dcbc42cc2180d4635d62f4a4",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000041.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000041.jpg",
+      "sha256": "f4bfe996f6bb524c3182b72b6172e8c959732a32ef968348c4b0875108012e3f",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000049.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000049.jpg",
+      "sha256": "3f0761741a197341e8c2d52a2472a12f5bb5d5db9f8576e902a8f8e5e75f36dc",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000057.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000057.jpg",
+      "sha256": "4399983a4b63a2d193b0ea9ccb3c84b7dab6d374fa69c17b3f240e87ef133d46",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000073.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000073.jpg",
+      "sha256": "0d8b99d7c6b68e88f33d83d80023dfbd08030f26726d5892eaaa43067607418d",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000097.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000097.jpg",
+      "sha256": "5a02b6b23f8bcd8f827382e703b0eed39d894a85dd3d526b3f8d8104cb84d364",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000121.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000121.jpg",
+      "sha256": "5c812e29fffac26a9afc39d9eb149cb3b818fe1a38b36cebc7e410a3cd5af812",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000193.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000193.jpg",
+      "sha256": "a44531438bc79f7e86d6a09870eadde5a6e9f2b79ab4fd1c99c36ab792ca3ba6",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000241.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000241.jpg",
+      "sha256": "72ee263d3ea6c0d6d3170cf5f77b7f2d8ffcdcf6937cadddf71f59fa2fa87582",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000289.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000289.jpg",
+      "sha256": "35a63b86e68c7b85f962600213adcc1c1def2deb37765b418aadda57753595a6",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000337.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000337.jpg",
+      "sha256": "c7137326c330c53178a7c4e8d6094424265d70bc356215a57af72345610e96fe",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000385.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000385.jpg",
+      "sha256": "b31f005b0e064dd2c6ea419988ced3757b472bc29b3f4243d9537e4ff9891faf",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000433.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000433.jpg",
+      "sha256": "401a3a48a5bf48744b1cfa74d31df005896dbd3748b27b5281d8f54334865be0",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000481.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000481.jpg",
+      "sha256": "87dff190209eda5bbbc0ca4fc2edb564bbac4e480e5c6208a7295d5bbcd06a90",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000505.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000505.jpg",
+      "sha256": "73231c43c36305da34e3e4946189fee90e475cdfad7ef0fd1aa504a8821592bd",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000529.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000529.jpg",
+      "sha256": "4505fe29606f835d686f2f22f11664a562b999712414eeb3e7abb0353abbf80a",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000553.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000553.jpg",
+      "sha256": "1667ada767445d23593753fb7d053c11f5b4ba725259141b642d685c5b082c11",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000577.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000577.jpg",
+      "sha256": "a21f3a3b2e642a8a2e1a296e4ecc303b517bde8c3ca75d204e6e49cf62314d35",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000601.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000601.jpg",
+      "sha256": "9d8f23d5f26a0d89a85ce030cf5047937dcefdf6612789181d38f423141ed12d",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000625.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000625.jpg",
+      "sha256": "e91b28dfe741cf6e6a6dc525f0c7bef3c5ecca8266fb8c9d3c81f5a7db4877cd",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000649.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000649.jpg",
+      "sha256": "b807dc7a1afac340193f4998b77dee3bc79d1fb81e4bffb4ef38d87e94e0785c",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000673.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000673.jpg",
+      "sha256": "5badb58a3f21797164eceb954c66bc6b3980742194c18f8c698351dd8ff4b8d0",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000721.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000721.jpg",
+      "sha256": "ee2a1007e39b147513a5a08998836b775e12c17d0acd580d7312c4af1fbb7839",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000769.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000769.jpg",
+      "sha256": "e9eb388e38c3af55783f949c0160366a62d8a840f084dd2ce4136cd2523aae8d",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000817.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000817.jpg",
+      "sha256": "9f543c47295b6988a27ca2752cafeac583ad712eae43d84316cbaca8983642a3",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000865.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000865.jpg",
+      "sha256": "89ce1e462d7637a50689427b7efbba12e94eb114a0c1fbb7dd330450f302afe8",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000913.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000913.jpg",
+      "sha256": "7adb6c6044d96b11510245935e2499435d2036b9647d7319707c4c86d6da2e48",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_000961.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_000961.jpg",
+      "sha256": "085a5a4a5d446e4155e251e7c7a90e0b5cc7869ebbcce49698b7e97b296f1170",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_001057.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_001057.jpg",
+      "sha256": "21cd02342121a41b963adf3dcf3e532858da6f2a955a12159eec74aaf2d3525e",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795833504870170000_frame_001105.jpg",
+      "source": "data/raw/session_1795833504870170000/frame_001105.jpg",
+      "sha256": "d8a1f5c7a128e820eadf24677245909f29b3b64d9eb7a9327aafea39ee29a1d3",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795833504870170000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000020.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000020.jpg",
+      "sha256": "78e48e31f8347f740c8410e06c2a838c3372ea84f9e36bc42d7639d578599e7c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000023.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000023.jpg",
+      "sha256": "88e09deb2dc9f1b5c3b50779cd6c9d64993c8de7f81655ecc6bd1278400e4985",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000025.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000025.jpg",
+      "sha256": "6593047d9a5c9e8edfc5c6cc207125bab58c9b278d014d1ef203d50e921bf023",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000027.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000027.jpg",
+      "sha256": "1534cb0ad2006cd02c9d1b616e1ff38af722ca8ba9c1c72730bc2faf14ef04b5",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000131.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000131.jpg",
+      "sha256": "1899be77fdac13d9dfa4418d347fdf96e99ed47356cfd59a9a6526d9f6b3a31c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000133.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000133.jpg",
+      "sha256": "313652ffe865acd1fece394ed7e18beb9ab990fc7e2b8e787281d28246cb4bbf",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000135.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000135.jpg",
+      "sha256": "258d74ddafa51c8c0fe876790693a3e24821c056b895ac09bc7d270b7824fa71",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000145.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000145.jpg",
+      "sha256": "aa67daa3f3634552f7f564abdb23e9902317d1b66d7da1dc1c6d5ed249907126",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000149.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000149.jpg",
+      "sha256": "9b2b2cd7cac0495431d6703bcf9520686020599137cb0a5f2854c09439fe5000",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000152.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000152.jpg",
+      "sha256": "bc970e48f763cdb87531b89d2d40359ea1d11fd8dfe28bd6cdfa1277604b8a81",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000154.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000154.jpg",
+      "sha256": "933740cfc02894f79ec3156fb70883c7b7bd4188db03c304f115f95227b70285",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000157.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000157.jpg",
+      "sha256": "2798436b1c43beaeca54cc84580f3e998ba6ab03a1b1500f880de734778393fa",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000159.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000159.jpg",
+      "sha256": "15c329b2aebd75dc8e938c146e37a46d1ea6bee81d033c5ff3586e73b87faf91",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000161.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000161.jpg",
+      "sha256": "9d3f28fcd8badc788a727c3b20f78435eb0e8afbf338b3876882eabeaa1f6371",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000176.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000176.jpg",
+      "sha256": "1275883538b42deb81093f2a704c91ac766ef3d4a63f4d9952295b6a725e9c8f",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000179.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000179.jpg",
+      "sha256": "6d09f3dcbbb3cc1db4fd05320f1afb41c592cbef8b9b4bde03b1760178ac626b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000181.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000181.jpg",
+      "sha256": "3330fbe5dc957f4fd697aac5b8ae80e76e187f02d13b88340b6834453c6c4a9c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000183.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000183.jpg",
+      "sha256": "aa7b4b32feb3036fdbefdae4212d9d0b1da83115d28411a9a7d4408c4081645e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000328.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000328.jpg",
+      "sha256": "291b46b2a4a951433c22f646b95bacf322812422c9141669a5fe475591d75760",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000331.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000331.jpg",
+      "sha256": "29e272ffa97a5b42596312fbb606ef3064b73c3dfca16ed10cc92a92ef7d7079",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000334.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000334.jpg",
+      "sha256": "a8fef5e6281c5ce523b0e716541774d79f83c112f7cb88aa5705d25bd89ef241",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000337.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000337.jpg",
+      "sha256": "3590716e7bb6efff36d390df40918a7cb53d77020ce8e9644d70422b75a1c13d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000354.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000354.jpg",
+      "sha256": "a4e76d27c2c1e07a7f59f3b221a634a42bc770af4ff2253ea831e6b47065ca8a",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000358.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000358.jpg",
+      "sha256": "f1e0dcebd3a931526f26bce946f1f6e839bdb53fd1b0800d6232f1c5e73f20b3",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000361.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000361.jpg",
+      "sha256": "62af2fa45346b9acb24d077f8f9eb9f62feee0efbf044f3bcffcb84211a2c183",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000395.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000395.jpg",
+      "sha256": "9807ec9e952ebc32e64c902bd1d7f35b2341e0111ec37255618c7fc52164d430",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000397.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000397.jpg",
+      "sha256": "06baa5539151a3771b477491168bd53a7c12f56f7a89963cf4583259021cd035",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000400.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000400.jpg",
+      "sha256": "52cdd0d6a3343df29d12856a82d4c50d27455e1f14f65b7ea744589b5f667538",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000418.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000418.jpg",
+      "sha256": "d859fc3ac47ab506ff20c9056fe5bbde58c0ce90efc80df58fc294d63f54a916",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000421.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000421.jpg",
+      "sha256": "b32b02fd22e4002932bb2142aad241bb6a13925eb1246dcd225db0f9d6d2075d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000423.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000423.jpg",
+      "sha256": "b016ecdd95996dc7a3194c47011d00cb622782160551f3bd75ec6cfe24b6c45c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000500.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000500.jpg",
+      "sha256": "1932ba9696f2e40c5bd0b0c78c194ea9d40198191188b1cc220f141914107d49",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000503.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000503.jpg",
+      "sha256": "bb1f4b9f994807e91dd9ec905410ec7817288c34353e8b61a0edd60b4af16bdb",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000506.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000506.jpg",
+      "sha256": "9cd47bb8a289ecc420495d2813374b0fae4a05358ab79692f715573aeaad4f78",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000508.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000508.jpg",
+      "sha256": "a41a3512bd770ea7acb9164dc5471b5fbb7b583de09d6ae80a0037438e3a8011",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000515.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000515.jpg",
+      "sha256": "a6377450f9e3abd3b32863baad0740b9d21311c8dd726e1085b959b54e611df1",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000518.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000518.jpg",
+      "sha256": "06481c654e22d8228c3aa1795807e3857d3bcdbe9ef6a9bb4b615ef86d73c721",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000520.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000520.jpg",
+      "sha256": "87ccb1634aca501fc7a007981b2fa122f02df47b3cfe4b16f7959ec56a5b059d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000581.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000581.jpg",
+      "sha256": "42b262cd116988533a3f67ab12f70a192d35b3ae5daf3c45d5721413c81b384e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000584.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000584.jpg",
+      "sha256": "5536d54a8457dae55ea541f53e36cd61c3905247002206488b55b8bc339b60a5",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000587.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000587.jpg",
+      "sha256": "6337829ea28f48ba7272a9a054553ad6e0b629186744ae97ee0165639e5e08c8",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000590.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000590.jpg",
+      "sha256": "fa297bdb9973605480a374fb9256d1a536798884c279e2176da61c9576e6c54d",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000601.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000601.jpg",
+      "sha256": "c9af5be33b0f5e9a001565df11e19df63cbed9e2dd4fee3f5d41fe808575176e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000604.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000604.jpg",
+      "sha256": "0cda1468c50c08d811ab8c6c4c05c8078b4afbc8f11ef953a9898ae15a3ec0f0",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000607.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000607.jpg",
+      "sha256": "d5ce52508457b94d1dd2f73e479bd6300352923a3e2ab49099bc6726b70bf62e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000609.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000609.jpg",
+      "sha256": "c84a7d14583a3cf80fc70f4318f4ff1c518e3f59b29f51375a7686613b950f88",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000632.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000632.jpg",
+      "sha256": "a43e1b243c21d8a86f1219e34207eba66d67893d1dc9d75dfc52b56ffcdc0e70",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000635.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000635.jpg",
+      "sha256": "89c41eb84c1047b286a9598c8797b0769ee83c4a3298c29bd14cc613f91ea831",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000638.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000638.jpg",
+      "sha256": "e0f4ce999e4f1858cbacb097277008774cd3ce92fae1653a51591426f6423da0",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000640.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000640.jpg",
+      "sha256": "3fc6520fc355d1d044dd96851bc06328477372901f5128000f566dc746b906e6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000758.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000758.jpg",
+      "sha256": "7ae9467ff211a3eb9b38345b75a91a3a46c43589e2b64167b7e8c7afce3ef6f6",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000761.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000761.jpg",
+      "sha256": "51ae1d704f29edba7e47b251eb601658b8c946e144cdf04ac404c525b6aeeb31",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000763.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000763.jpg",
+      "sha256": "160705f404cd8b9d03706cb7f8beb8b8771b3ed30151ece542d5ba0f11fd1f8c",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000775.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000775.jpg",
+      "sha256": "af6a99cdcab280a7e1d36df4529268084d543b41b1924a8e4cb575487c9dc834",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000778.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000778.jpg",
+      "sha256": "621af25f7c35dabd3cf8d919d0aef9f4f782b23b3020b956e8583feddb26efb3",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000781.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000781.jpg",
+      "sha256": "7ae1340011e843d278f58e9bbefe7667ebacfdb7bd80c6c41946eb374b34d504",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000783.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000783.jpg",
+      "sha256": "e3ff2f90330281f34a383f53d93eb7f8d28b92c1035ec6662ed3a21a05ea876e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000869.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000869.jpg",
+      "sha256": "7f256090c1d5b00ef379db232fe089cd80e78bf4fc3b9e096e595b05a5e1960e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000871.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000871.jpg",
+      "sha256": "d5e16f045c04d7de52cca8e2ad8cb28663d80a4ee5ec82d0f3d526f5d843e9fe",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000873.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000873.jpg",
+      "sha256": "529474046bdb4d4ce33fd5516c47122af407100cdd2084282c976511a7a89cd9",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000875.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000875.jpg",
+      "sha256": "ed9843de984bf9c06bf83fde2dcdf82f6c7f6ba2a5fd1ca1501a4b56ba5f763b",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000908.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000908.jpg",
+      "sha256": "3de9b0381c3cdd25b6651a1ae4c0b30c8476394f3391309b6f4b4f981b786a46",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000910.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000910.jpg",
+      "sha256": "fe8a38e9c8c57df554c5fcae661805cc09ae098d9596b45a6a391a3c58b91c47",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000912.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000912.jpg",
+      "sha256": "4d6932e249ca63f5aca5bc91034921f630f93338aa6f7d7f21037d4f947dd6b2",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000914.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000914.jpg",
+      "sha256": "50e94b5ec8d0a02804728ef14615c83e0f6733daa445b43e4e7e599249f4c042",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000920.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000920.jpg",
+      "sha256": "c81130820e3b400d54ccd4f02422668cb7b9fe858c74af5797a69a58eeac647e",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000922.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000922.jpg",
+      "sha256": "78682d3de44bd628b3dac2887f79828ad42f5a2f2b007d751d41860ac10cdac7",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000924.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000924.jpg",
+      "sha256": "1d79000befe0d3390d4cbdea5bd5998e1d375ff1f0ba6f407fd9a0f7e5e0aa76",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_000926.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_000926.jpg",
+      "sha256": "752b602aff887a62352266bafb5ca5745722fe00e7260a1bef5e3d0348a74793",
+      "split": "train",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001104.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001104.jpg",
+      "sha256": "ba5297f931672b978b78dc4891f715c62a7a2dc77c077b186fa29a7224580188",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001106.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001106.jpg",
+      "sha256": "c4fa54f2f4e6b91cf274777074cdae2231adac25dfe94d3c6f16bb208263e629",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001108.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001108.jpg",
+      "sha256": "b4b85e378ed7b63acbccd8da8081e9fc276f0afc9284156029846c2231834e48",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001110.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001110.jpg",
+      "sha256": "29cd7ef7667b498bee4e6aaeed4c0d33a9ebca078555f1ed6c7c133dfe1f8cd3",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001112.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001112.jpg",
+      "sha256": "f08f17c7e0c49a70fccf0a3f3d940f9347a35555df73c220873f26222762cb1f",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001118.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001118.jpg",
+      "sha256": "28cf875e4f7cdf5e53f1cf63116e8bcbd15f49dc5746ad4f1765a46833d3108a",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001120.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001120.jpg",
+      "sha256": "18c5021e41b15a28e36c670a7c9ff05f3c10f2e1ea398bdfb9227bdcdf1264e8",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001122.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001122.jpg",
+      "sha256": "74b5f96857c4a43f2dceb6cba8a1e579b663efd7dcb88a2fece72aa0269e382d",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001124.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001124.jpg",
+      "sha256": "17f708a35baa16c568ef8546092ee132977de5ed089d7c0780bc585d320e48e6",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001126.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001126.jpg",
+      "sha256": "970ea02c595cb8a3ed57ecc20be0addf725c2f256bd720b9c30f8b48d373e49e",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001173.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001173.jpg",
+      "sha256": "0a9b6fe076301e962e541b8db3a7398fe23fc52248e0c6bb5d38433e6bcab68b",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001175.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001175.jpg",
+      "sha256": "e2c1026fd9769cd2654ba2693a9d6e1fa09841eeddd4fe9007272079d1175aad",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001177.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001177.jpg",
+      "sha256": "e159b697c1aec150e4de4ec47f6db659cb4380733faca7281e6cff4bc2bd731a",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001179.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001179.jpg",
+      "sha256": "c6c5b59febc2b32a8640f61aff6cdc3467d717b0222c1ee70bda1e1bc41ad069",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001186.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001186.jpg",
+      "sha256": "739e547110d1fc1e481265b50681aa23f892caaffededf0a75fc20e822c01303",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    },
+    {
+      "image": "session_1795889006289432000_frame_001188.jpg",
+      "source": "data/raw/session_1795889006289432000/frame_001188.jpg",
+      "sha256": "8f65e14e9d733307e3ab8c5a283e958731751f05f293e2f36c4185b8b485baf8",
+      "split": "val",
+      "annotation_file": "models/evaluation/new_sessions_review/session_1795889006289432000/annotations.json"
+    }
+  ]
+}

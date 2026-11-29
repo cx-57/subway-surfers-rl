@@ -1,0 +1,57 @@
+[
+  {
+    "image": "frame_000854.jpg",
+    "row": 2,
+    "xyxy": [
+      430,
+      270,
+      980,
+      814
+    ],
+    "reason": "Left/right lower ramp rails extend beyond existing box; current left excludes ~36px. Proposal follows existing whole visible ramp-with-cab-roof scope, clipped at image bottom; does not convert to ramp-face-only."
+  },
+  {
+    "image": "frame_000856.jpg",
+    "row": 2,
+    "xyxy": [
+      486,
+      286,
+      949,
+      814
+    ],
+    "reason": "Existing box includes ~52px left background and ~29px right background beyond visible ramp silhouette. Proposal follows existing whole visible ramp-with-cab-roof scope, clipped at image bottom; does not convert to ramp-face-only."
+  },
+  {
+    "image": "frame_000857.jpg",
+    "row": 2,
+    "xyxy": [
+      489,
+      300,
+      924,
+      814
+    ],
+    "reason": "Existing box includes ~80px background on both sides of lower ramp silhouette. Proposal follows existing whole visible ramp-with-cab-roof scope, clipped at image bottom; does not convert to ramp-face-only."
+  },
+  {
+    "image": "frame_000859.jpg",
+    "row": 4,
+    "xyxy": [
+      517,
+      328,
+      914,
+      814
+    ],
+    "reason": "Existing box includes ~137px left background and ~112px right background; roof top is y328. Proposal follows existing whole visible ramp-with-cab-roof scope, clipped at image bottom; does not convert to ramp-face-only."
+  },
+  {
+    "image": "frame_000860.jpg",
+    "row": 4,
+    "xyxy": [
+      523,
+      337,
+      909,
+      814
+    ],
+    "reason": "Existing box includes ~157px left background and ~117px right background. Proposal follows existing whole visible ramp-with-cab-roof scope, clipped at image bottom; does not convert to ramp-face-only."
+  }
+]

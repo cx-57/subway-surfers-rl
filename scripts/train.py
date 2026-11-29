@@ -77,7 +77,7 @@ def training_settings():
         patience=5,
         time=None,
         imgsz=IMAGE_SIZE,
-        batch=DATA_SIZE,
+        batch=BATCH_SIZE,
         seed=42,
         optimizer="AdamW",
         lr0=LEARNING_RATE,

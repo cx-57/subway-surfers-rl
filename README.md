@@ -111,7 +111,8 @@ exact timestamp files can be supplied. Run scripts with `--help` for other optio
 
 - `models/baseline/weights/best.pt`: original detector.
 - `models/barriers_640/weights/best.pt`: retained three-class checkpoint for comparison.
-- `models/training/weights/best.pt`: current six-class checkpoint (default).
+- `models/training/weights/best.pt`: retained six-class checkpoint.
+- `models/blocking_train_audited/weights/best.pt`: default seven-class detector, including ramp trains.
 - `models/evaluation/`: saved test results and observation runs.
 
 The distance filter is code, not another trained model. Shared settings live in
@@ -168,15 +169,18 @@ For example (the run directory may have a numeric suffix):
 
 The dataset now includes bush, small-obstacle and central-pillar classes. See
 [data counts and annotation rules](data/README.md).
-The default observer uses the six-class `models/training/weights/best.pt`.
+The default observer uses the seven-class `models/blocking_train_audited/weights/best.pt`.
 For a legacy three-class comparison, specify
 `--checkpoint models/barriers_640/weights/best.pt`.
 Class IDs are validated at model load. The 137-value v2 observation schema is
 not interchangeable with older 113-value v1 logs. Neither checkpoint establishes
 confirmed lane occupancy or calibrated collision timing.
-Earlier distance-filter AP50 reports use the older frozen dataset and must not be
-compared directly with six-class results. `scripts/distance_map.py` deliberately
-rejects changed annotation revisions.
+Report distance-filtered mAP50 as the primary detection metric. Run
+`.venv/bin/python scripts/distance_map.py CHECKPOINT DATASET_YAML` to apply
+the same class-specific proximity geometry as live observation to labels and
+predictions. AP sweeps confidence; the report also includes predictions retained
+at the live 50% confidence cutoff. Keep all-distance scores explicitly labeled.
+Historical reports use different labels and must be compared with matching data.
 The optional `scripts/train.py` keeps one conservative training configuration and
 creates a separate numbered `models/training/` run; no training is needed to observe.
 

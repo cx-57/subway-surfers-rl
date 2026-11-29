@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import shutil
 import time
 
 import cv2
@@ -14,10 +15,12 @@ import numpy as np
 
 # Change these settings when needed.
 FPS = 10
-DURATION = 60
+DURATION = 120
 START_DELAY = 10
 SELECTION_DELAY = 5
 MONITOR = 1
+JPEG_QUALITY = 85
+DISK_RESERVE = 32 * 1024 * 1024
 OUTPUT = Path(__file__).resolve().parents[1] / "data/raw"
 
 
@@ -68,7 +71,7 @@ def save_image(filename, frame):
     temporary = filename.with_name("." + filename.name)
     try:
         if (
-            not cv2.imwrite(str(temporary), frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            not cv2.imwrite(str(temporary), frame, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
             or temporary.stat().st_size == 0
         ):
             raise OSError(f"Could not save {filename}")
@@ -147,7 +150,7 @@ def main():
                 countdown=START_DELAY,
                 monitor=MONITOR,
                 region=region,
-                jpeg_quality=95,
+                jpeg_quality=JPEG_QUALITY,
                 frames_saved=0,
                 frame_width=None,
                 frame_height=None,
@@ -167,6 +170,10 @@ def main():
             )
             save_metadata(folder, metadata)
             while time.perf_counter() - start < DURATION:
+                if shutil.disk_usage(folder).free < DISK_RESERVE:
+                    metadata.update(status="interrupted", reason="Low disk space")
+                    print("Stopped early because disk space is low.")
+                    break
                 before = time.perf_counter()
                 frame = cv2.cvtColor(np.asarray(screen.grab(region)), cv2.COLOR_BGRA2BGR)
                 filename = folder / f"frame_{count + 1:06d}.jpg"
@@ -186,7 +193,8 @@ def main():
                         ),
                     )
                 )
-            metadata["status"] = "completed"
+            else:
+                metadata["status"] = "completed"
     except KeyboardInterrupt:
         if metadata is not None:
             metadata.update(status="interrupted", reason="Ctrl+C")

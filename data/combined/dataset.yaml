@@ -1,0 +1,13 @@
+{
+  "train": "train.txt",
+  "val": "val.txt",
+  "names": [
+    "blocking_train",
+    "ground_barrier",
+    "overhead_barrier",
+    "bush",
+    "small_obstacle",
+    "pillar",
+    "ramp_train"
+  ]
+}

@@ -68,7 +68,7 @@ def _lane_curves(geometry):
     return samples
 
 
-def render(image, state, geometry=None, toggles=None):
+def render(image, state, geometry=None, toggles=None, detector_classes=None):
     """Return an annotated copy with exactly the input dimensions and aspect ratio."""
     if image is None or image.ndim != 3 or image.shape[2] != 3:
         raise ValueError("Expected a BGR image with three channels")
@@ -97,10 +97,13 @@ def render(image, state, geometry=None, toggles=None):
         x1, y1, x2, y2 = map(round, track.bbox)
         color = MISSING if track.missed else (UPCOMING if distant else OBSERVED)
         if switches["boxes"]:
+            class_label = CLASS_NAMES.get(track.class_id, track.class_id)
+            if detector_classes and 0 <= track.class_id < len(detector_classes):
+                class_label = detector_classes[track.class_id]
             cv2.rectangle(output, (x1, y1), (x2, y2), color, 1)
             _label(
                 output,
-                f"#{track.id} {CLASS_NAMES.get(track.class_id, track.class_id)} "
+                f"#{track.id} {class_label} "
                 f"{track.confidence:.2f}" + proximity + (" MISSING" if track.missed else ""),
                 x1,
                 y1 - 5,

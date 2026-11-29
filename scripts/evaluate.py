@@ -10,7 +10,7 @@ import time
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.train import read_labels, verify_images, file_sha256
+from scripts.train import ROOT, read_labels, verify_images, file_sha256
 from agent.detection import CLASS_NAMES, CONFIDENCE, NEARBY_LIMITS, nearby_indexes, overlap, complete_nms
 
 
@@ -276,4 +276,8 @@ def evaluate(checkpoint, dataset, split="val", output=None):
 
 
 if __name__ == "__main__":
-    evaluate(*sys.argv[1:])
+    from scripts.distance_map import evaluate_distance
+
+    checkpoint = sys.argv[1] if len(sys.argv) > 1 else ROOT / "models/combined_training-2/weights/best.pt"
+    dataset = sys.argv[2] if len(sys.argv) > 2 else ROOT / "data/combined/dataset.yaml"
+    evaluate_distance(checkpoint, dataset)

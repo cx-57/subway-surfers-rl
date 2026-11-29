@@ -115,7 +115,7 @@ class Metrics:
 
 def add_common_options(parser):
     parser.add_argument(
-        "--checkpoint", type=Path, default=ROOT / "models/training/weights/best.pt"
+        "--checkpoint", type=Path, default=ROOT / "models/blocking_train_audited/weights/best.pt"
     )
     parser.add_argument("--calibration", type=Path)
     player_checkpoint = ROOT / "models/player_detector/best.pt"
@@ -279,7 +279,10 @@ def run(frames, args, mode, mailbox=None):
                 save = args.preview_every and metrics.count % args.preview_every == 0
                 if show or save or video is not None:
                     # Render on a copy; source screenshots are never annotated in place.
-                    drawn = render(frame.image, state, engine.geometry, toggles)
+                    drawn = render(
+                        frame.image, state, engine.geometry, toggles,
+                        getattr(detector, "class_names", None),
+                    )
                     if video is not None:
                         video_start = monotonic()
                         video.write(drawn, frame.timestamp)

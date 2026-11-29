@@ -1,0 +1,208 @@
+[
+  {
+    "image": "session_1795570539890370000_frame_000033.jpg",
+    "label_sha256": "1394a36dd5a5b05e3537ed32544dca6a507dda31b060fef0a8135c1b8f2ae8e0",
+    "rows": [
+      "6 0.507315 0.703277 0.504023 0.593447",
+      "0 0.76847110 0.66504854 0.46305779 0.66990291",
+      "0 0.44659839 0.32949029 0.03145574 0.05703883",
+      "0 0.493416 0.352549 0.087052 0.108010"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; add missing visible passenger train blocking_train."
+  },
+  {
+    "image": "session_1795570682988894000_frame_000001.jpg",
+    "label_sha256": "7ce1701a71f94807a709d92b754fac27a7eb59af1a201df3191b487dfb8404a0",
+    "rows": [
+      "0 0.36397608 0.67372881 0.22421525 0.65254237",
+      "6 0.521300 0.627724 0.117339 0.400726",
+      "1 0.35164425 0.55326877 0.04708520 0.09685230",
+      "0 0.489910 0.385593 0.060538 0.085956"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; add missing visible passenger train blocking_train."
+  },
+  {
+    "image": "session_1795570682988894000_frame_000041.jpg",
+    "label_sha256": "1836ca35e886c7f54e889725ece5152a3a049021f508e27a7133f4e787f4b7be",
+    "rows": [
+      "6 0.341555 0.743341 0.224215 0.513317",
+      "0 0.51606876 0.68099274 0.13976084 0.63801453",
+      "1 0.60986547 0.78208232 0.11210762 0.12106538",
+      "0 0.409940 0.424939 0.075486 0.123487"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; add missing visible passenger train blocking_train."
+  },
+  {
+    "image": "session_1795570682988894000_frame_000101.jpg",
+    "label_sha256": "11adf99886a1b3f353a56dd05a0c7ed36d43c9dbeda965669256370a387cf439",
+    "rows": [
+      "6 0.375934 0.677361 0.517190 0.645278",
+      "0 0.60426009 0.36077482 0.07847534 0.13559322",
+      "0 0.47384155 0.33656174 0.05231689 0.05084746"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; preserve existing separate blocking_train roof annotation."
+  },
+  {
+    "image": "session_1795570682988894000_frame_000901.jpg",
+    "label_sha256": "0f6e98509bad476957e5a8a3ec6fd961dffccdbe43b312d891a043907759d468",
+    "rows": [
+      "0 0.54110613 0.66343826 0.15994021 0.66101695",
+      "6 0.360987 0.791162 0.195815 0.417676",
+      "2 0.40881913 0.37167070 0.02989537 0.08958838",
+      "0 0.44207773 0.36501211 0.03363229 0.05447942",
+      "0 0.403214 0.514528 0.111360 0.140436"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; add missing visible passenger train blocking_train."
+  },
+  {
+    "image": "session_1795570682988894000_frame_001129.jpg",
+    "label_sha256": "7a26d65fccb39f8478e5d8b5669a589fef566f9ea9ac1d5efe1eba39c6d29ca6",
+    "rows": [
+      "5 0.41965620 0.30811138 0.13079223 0.61622276"
+    ],
+    "reason": "Remove blocking_train annotation entirely over opaque pillar; no train pixels visible."
+  },
+  {
+    "image": "session_1795570876212146000_frame_000117.jpg",
+    "label_sha256": "73efacee89a7fdeaaa3feea5a0befd651414699b4998dddc6b623c8306b3769b",
+    "rows": [
+      "0 0.16728487 0.80133657 0.33456973 0.39732685",
+      "6 0.515208 0.708991 0.583828 0.582017",
+      "0 0.67878338 0.65127582 0.24183976 0.56865128",
+      "0 0.42767062 0.36816525 0.06602374 0.14337789",
+      "5 0.45734421 0.30072904 0.06899110 0.08383961",
+      "0 0.508902 0.378493 0.097923 0.078979"
+    ],
+    "reason": "Tighten ramp/train upper extent to visible cargo rim, excluding separate passenger train behind; add missing visible passenger train blocking_train."
+  },
+  {
+    "image": "session_1795570876212146000_frame_000881.jpg",
+    "label_sha256": "0a78e096cfa39dadb28b6cd5d53fa19b484797f7547a7b1e14bdec172c7eef5a",
+    "rows": [
+      "6 0.44918398 0.35905225 0.05860534 0.04738761",
+      "0 0.48034125 0.42223572 0.04673591 0.12758202",
+      "0 0.61350148 0.67132442 0.26261128 0.65735115"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795666372799776000_frame_000301.jpg",
+    "label_sha256": "d5785ff7fe49470e5cf3b30c548e93a5c480e7ea61ceb4b4aa05576b307054c8",
+    "rows": [
+      "6 0.42686567 0.30352798 0.01791045 0.04501217",
+      "0 0.44738806 0.29622871 0.02910448 0.04501217",
+      "6 0.46231343 0.29744526 0.03656716 0.06204380"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795666372799776000_frame_000641.jpg",
+    "label_sha256": "48c30b42ac1333cc28d1e8874b494dc992f0fae65570d4b38bd81b5c35da2848",
+    "rows": [
+      "0 0.21940299 0.63381995 0.43880597 0.73236010",
+      "2 0.37313433 0.27311436 0.05970149 0.06447689",
+      "2 0.48171642 0.30900243 0.05597015 0.14111922",
+      "6 0.43097015 0.28953771 0.03507463 0.05596107"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795832063139588000_frame_000148.jpg",
+    "label_sha256": "d28c035d72982d0fc0f2b4eb0808a5909d908bc1242ec529d475705de7e055c3",
+    "rows": [
+      "0 0.54029432 0.32885514 0.07568325 0.16939252",
+      "6 0.46601261 0.33644860 0.04344779 0.14719626"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795832063139588000_frame_000350.jpg",
+    "label_sha256": "ef305b09ff0adc7b8e6ad4ecf6286bc0012e668a8341a068773044fb4e15099f",
+    "rows": [
+      "6 0.46180799 0.35514019 0.06867554 0.21495327",
+      "0 0.55115627 0.34579439 0.12123336 0.19158879"
+    ],
+    "reason": "Remove false blocking_train on decorative blue/yellow building fascia above the cargo train."
+  },
+  {
+    "image": "session_1795832782324380000_frame_000540.jpg",
+    "label_sha256": "ba436ead5700a11e215efb09819c3fc394034f3d5ee7e1f160c7220fe8cf5cc4",
+    "rows": [
+      "2 0.65611814 0.53987730 0.22925457 0.52024540",
+      "6 0.50949367 0.29079755 0.02742616 0.07361963",
+      "6 0.45534459 0.28711656 0.02320675 0.05889571"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795832782324380000_frame_000720.jpg",
+    "label_sha256": "ce69c216c7988b2f59a5efb14d2b52c1398ab13d04fa9d5cfa82cf4809844802",
+    "rows": [
+      "6 0.49226442 0.30061350 0.03516174 0.09570552",
+      "0 0.54746835 0.30552147 0.08931083 0.09815951",
+      "0 0.46061885 0.29815951 0.02250352 0.04907975"
+    ],
+    "reason": "Remove false blocking_train on decorative canal boat outside playable lanes."
+  },
+  {
+    "image": "session_1795833067397644000_frame_000099.jpg",
+    "label_sha256": "9d340461f836cfbbc4bcf0322cc7f81a66417830966987102067a0de01b55aca",
+    "rows": [
+      "6 0.46790300 0.30521845 0.03851641 0.11529126",
+      "0 0.55420827 0.37439320 0.14550642 0.26820388"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795833067397644000_frame_000834.jpg",
+    "label_sha256": "6f8815cf8a13328efedc4bda267261427f4d6d9f7e902ede8804a5093197fcd6",
+    "rows": [
+      "0 0.43152639 0.36043689 0.03138374 0.05825243",
+      "6 0.46433666 0.36650485 0.02282454 0.05582524",
+      "0 0.50784593 0.79308252 0.15834522 0.41383495"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795833067397644000_frame_001030.jpg",
+    "label_sha256": "c1667076b7102d248b8329714e1dd62d53100916c03c5ead5d19674c383a13f9",
+    "rows": [
+      "6 0.41512126 0.61589806 0.10128388 0.48665049",
+      "0 0.51212553 0.49878641 0.08701854 0.30097087",
+      "1 0.38587732 0.46601942 0.04850214 0.13349515",
+      "6 0.41369472 0.36771845 0.02995720 0.07281553",
+      "6 0.44079886 0.35922330 0.02425107 0.04126214"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795833296975918000_frame_000148.jpg",
+    "label_sha256": "72d613e2f492b783d8f6b03779db47d9ea2d1498f5e0995917bb5c6ddba7f349",
+    "rows": [
+      "6 0.57573633 0.70145631 0.40252454 0.59708738",
+      "0 0.23071529 0.69538835 0.46143058 0.60922330",
+      "0 0.44144460 0.33070388 0.04277700 0.08131068",
+      "0 0.50946704 0.35922330 0.10448808 0.13834951"
+    ],
+    "reason": "Fresh visual fullframe and enlarged crop review: visible purple inclined cargo entrance with attached ramp; correct blocking_train to ramp_train, preserving complete existing visible train/ramp box."
+  },
+  {
+    "image": "session_1795833504870170000_frame_000817.jpg",
+    "label_sha256": "f219b96ca097238f46129ff39550b5a33c6c4237cd9f1d2c56eb5a603052c47e",
+    "rows": [],
+    "reason": "Remove false blocking_train on ordinary trackside ground entering the interior; native view confirms no train."
+  },
+  {
+    "image": "session_1795833504870170000_frame_000001.jpg",
+    "label_sha256": "c75d46c726fe6c7aa5e8b327ed6a7803ab9b73b4fdefa2f3518c63f16e8561a3",
+    "rows": [
+      "0 0.23488045 0.47336562 0.27285513 0.43825666",
+      "0 0.41490858 0.39104116 0.12095640 0.28329298",
+      "1 0.51547117 0.45399516 0.08579466 0.12348668",
+      "4 0.47890295 0.33898305 0.01125176 0.02905569",
+      "3 0.46976090 0.33958838 0.00703235 0.02542373",
+      "3 0.48945148 0.34382567 0.00984529 0.01937046"
+    ],
+    "reason": "Root native-pixel review: false train box contains orange warning box and two flanking lane bushes. Replace with tight small_obstacle and bush component labels."
+  }
+]
