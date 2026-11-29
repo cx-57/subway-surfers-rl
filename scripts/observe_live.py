@@ -1,4 +1,4 @@
-"""Observe gameplay; read-only unless --validate-controls explicitly enables test taps."""
+"""Show model detections and simple action suggestions; no lane calibration needed."""
 
 from pathlib import Path
 import sys

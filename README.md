@@ -34,6 +34,14 @@ Click two opposite corners of the gameplay area and press **Enter**. Return to
 Chrome during the **15-second countdown**. Keep gameplay visible and move the
 observer window outside the selected area so it does not capture itself.
 
+The live view needs no lane calibration. It shows current detections, the player,
+and one screen-based action recommendation: jump for ground barriers/bushes/small
+obstacles, roll for overhead barriers, change lanes for blocking trains/pillars,
+and continue onto ramps. Lane positions are estimates; suggestions do not press
+keys or claim a measured collision deadline. The 50% confidence and distance
+filters still apply to recommendations. Distant detections remain visible, while
+missing tracks and calibration diagnostics are omitted from the live overlay.
+
 The terminal prints **CAPTURING**, **OBSERVING**, and **VIDEO ON** with the output
 path. A normal run lasts about 30 seconds. Q/Esc, closing the observer, or Ctrl+C
 stops it. B/L/P/H/S toggle boxes, lanes, player, hazards and status overlays.

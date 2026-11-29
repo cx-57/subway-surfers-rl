@@ -1,0 +1,137 @@
+"""Simple read-only action suggestions from YOLO boxes and estimated screen lanes."""
+
+from copy import deepcopy
+import math
+from time import monotonic, perf_counter
+
+from .detection import CONFIDENCE, nearby_indexes
+from .player import PlayerEstimator
+from .state import GameState, LaneEstimate, Recommendation
+from .tracking import ObstacleTracker
+
+
+def screen_lane(box, shape):
+    """Approximate perspective columns; these are screen estimates, not calibrated lanes."""
+    height, width = shape
+    center = (box[0] + box[2]) / (2 * width)
+    # Columns converge toward the middle of the image near the horizon.
+    spread = 0.20 * max(0.20, min(1.25, (box[3] / height - 0.20) / 0.65))
+    if abs(center - (0.5 - spread / 2)) < 0.012:
+        return None
+    if abs(center - (0.5 + spread / 2)) < 0.012:
+        return None
+    if center < 0.5 - spread / 2:
+        return 0
+    if center > 0.5 + spread / 2:
+        return 2
+    return 1
+
+
+def recommend(state):
+    """Suggest an action, without pressing keys or inventing collision times."""
+    player = state.player
+    lane = player.lane if player.lane is not None else player.estimated_lane
+    screen = player.localization.get("screen_lane", {})
+    if (
+        not math.isfinite(state.observation_age)
+        or not 0 <= state.observation_age <= state.max_observation_age
+        or player.bbox is None
+        or lane not in (0, 1, 2)
+        or player.transitioning is True
+        or screen.get("transitioning") is True
+        or screen.get("stable") is False
+    ):
+        return Recommendation(reason="Waiting for a fresh, stable player position")
+    nearby = set(state.nearby_track_ids or [])
+    obstacles = []
+    threats = []
+    for track in state.tracks:
+        if track.missed or track.confidence < CONFIDENCE or track.id not in nearby:
+            continue
+        obstacle_lane = screen_lane(track.bbox, state.image_shape)
+        obstacles.append((track, obstacle_lane))
+        if obstacle_lane is None:
+            return Recommendation(reason="Obstacle between screen lanes; position uncertain")
+        if obstacle_lane == lane:
+            threats.append(track)
+    if not threats:
+        return Recommendation("NO_OP", "No nearby obstacle in your estimated lane")
+    threat = threats[0]
+    for track in threats[1:]:
+        if track.bbox[3] > threat.bbox[3]:
+            threat = track
+    action = "NO_OP"
+    if threat.class_id in (1, 3, 4):
+        # Ground barriers, lane bushes, and small obstacles always use jump.
+        action, reason = "JUMP", "Jump over the ground obstacle"
+    elif threat.class_id == 2:
+        action, reason = "ROLL", "Roll under the overhead barrier"
+    elif threat.class_id == 6:
+        reason = "Continue onto the ramp"
+    elif threat.class_id in (0, 5):
+        for direction, target in (("LEFT", lane - 1), ("RIGHT", lane + 1)):
+            if target not in (0, 1, 2):
+                continue
+            blocked = False
+            for other, other_lane in obstacles:
+                # A ramp can be entered, but a nearer barrier in that lane cannot.
+                if other_lane == target and other.class_id != 6:
+                    blocked = True
+                    break
+            if not blocked:
+                action = direction
+                break
+        if action == "NO_OP":
+            return Recommendation(reason="No clear adjacent lane observed")
+        reason = "Avoid the blocking train or pillar"
+    else:
+        return Recommendation(reason="Unsupported obstacle class")
+    return Recommendation(
+        action, reason + " (screen estimate)", threat.id,
+        confidence=threat.confidence, actionable=False,
+    )
+
+
+class LiveEngine:
+    """Keep the existing models/tracker; omit calibration and rail reconstruction."""
+
+    def __init__(self, detector, max_age=0.5):
+        self.detector = detector
+        self.max_age = max_age
+        self.geometry = None
+        self.player = PlayerEstimator(visual=True)
+        self.tracker = ObstacleTracker()
+
+    def process(self, frame):
+        started = perf_counter()
+        shape = frame.image.shape[:2]
+        detections = self.detector.detect(frame.image, frame.timestamp)
+        tracks = self.tracker.update(detections, frame.timestamp, shape)
+        # Expired observations stay internal to association, never on the overlay.
+        observed = []
+        for track in tracks:
+            if not track.missed:
+                lane = screen_lane(track.bbox, shape)
+                candidates = () if lane is None else (lane,)
+                track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
+                observed.append(track)
+        player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
+        predictions = []
+        for track in observed:
+            predictions.append(dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox))
+        nearby = []
+        for index in nearby_indexes(predictions, shape):
+            nearby.append(observed[index].id)
+        age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
+        state = GameState(
+            frame.timestamp, shape, player=player, tracks=observed,
+            nearby_track_ids=nearby, observation_age=age,
+            max_observation_age=self.max_age, timestamp_quality=frame.timestamp_quality,
+            valid=age <= self.max_age and player.bbox is not None,
+        )
+        state.recommendation = recommend(state)
+        if state.recommendation.action != "UNKNOWN":
+            state.available_actions = [state.recommendation.action]
+        state.timings = dict(self.detector.last_timings)
+        state.timings.update(capture_ms=frame.capture_ms, state_ms=(perf_counter() - started) * 1000)
+        return deepcopy(state)

@@ -1,0 +1,77 @@
+"""Live recommendations use current screen observations, without calibration."""
+
+import unittest
+from time import monotonic
+from unittest.mock import Mock
+
+import numpy as np
+
+from agent.capture import Frame
+from agent.state import GameState, PlayerState, Track
+from agent.live_inference import LiveEngine, recommend
+from agent.visualization import render_live
+
+
+class LiveInferenceTests(unittest.TestCase):
+    def state(self, class_id=1, box=(43, 50, 57, 75)):
+        return GameState(
+            1.0, (100, 100),
+            player=PlayerState(estimated_lane=1, bbox=(46, 75, 54, 95)),
+            tracks=[Track(1, class_id, box, 0.9, 0.0, 1.0)],
+            nearby_track_ids=[1],
+        )
+
+    def test_ground_barrier_only_recommends_jump_without_calibration(self):
+        state = self.state()
+        self.assertFalse(state.calibration_valid)
+        self.assertEqual(recommend(state).action, "JUMP")
+
+    def test_other_lane_ground_barrier_does_not_trigger_jump(self):
+        self.assertEqual(recommend(self.state(box=(65, 50, 79, 75))).action, "NO_OP")
+
+    def test_overhead_roll_and_ramp_continue(self):
+        self.assertEqual(recommend(self.state(2)).action, "ROLL")
+        self.assertEqual(recommend(self.state(6)).action, "NO_OP")
+
+    def test_blocking_train_avoids_occupied_adjacent_lane(self):
+        state = self.state(0)
+        state.tracks.append(Track(2, 5, (21, 50, 35, 75), 0.9, 0, 1))
+        state.nearby_track_ids.append(2)
+        self.assertEqual(recommend(state).action, "RIGHT")
+
+    def test_missing_low_confidence_and_distant_boxes_are_ignored(self):
+        state = self.state()
+        state.tracks[0].missed = True
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[0].missed = False
+        state.tracks[0].confidence = 0.4
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[0].confidence = 0.9
+        state.nearby_track_ids = []
+        self.assertEqual(recommend(state).action, "NO_OP")
+
+    def test_stale_or_unlocalized_player_does_not_get_action(self):
+        state = self.state()
+        state.observation_age = 1.0
+        self.assertEqual(recommend(state).action, "UNKNOWN")
+        state.observation_age = 0
+        state.player.bbox = None
+        self.assertEqual(recommend(state).action, "UNKNOWN")
+
+    def test_live_engine_does_not_construct_geometry(self):
+        detector = Mock(last_timings={})
+        detector.detect.return_value = []
+        engine = LiveEngine(detector)
+        engine.player.update = Mock(return_value=self.state().player)
+        state = engine.process(Frame(np.zeros((100, 100, 3), np.uint8), 1, monotonic()))
+        self.assertIsNone(engine.geometry)
+        self.assertEqual(state.recommendation.action, "NO_OP")
+
+    def test_clean_overlay_drops_missing_boxes_and_preserves_original(self):
+        state = self.state()
+        state.tracks[0].missed = True
+        state.player.bbox = None
+        image = np.zeros((100, 100, 3), np.uint8)
+        drawn = render_live(image, state, toggles={"status": False, "player": False})
+        np.testing.assert_array_equal(drawn, image)
+        self.assertFalse(np.shares_memory(drawn, image))

@@ -18,6 +18,8 @@ OBSERVED = (255, 220, 30)
 UPCOMING = (170, 140, 60)
 INFERRED = (0, 190, 255)
 MISSING = (150, 150, 150)
+LIVE_NAMES = {0: "Train", 1: "Ground barrier", 2: "Overhead barrier",
+              3: "Bush", 4: "Small obstacle", 5: "Pillar", 6: "Ramp"}
 
 
 def toggle_key(toggles, key):
@@ -35,6 +37,50 @@ def _label(image, text, x, y, color, scale=0.4):
         image, str(text), (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA
     )
     cv2.putText(image, str(text), (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+
+
+def render_live(image, state, geometry=None, toggles=None, detector_classes=None):
+    """Clean live view: current detections, player, and one action recommendation."""
+    output = image.copy()
+    switches = dict(boxes=True, player=True, status=True)
+    switches.update(toggles or {})
+    height, width = image.shape[:2]
+    nearby = set(state.nearby_track_ids or [])
+    if switches["boxes"]:
+        for track in state.tracks:
+            if track.missed or track.confidence < 0.5:
+                continue
+            x1, y1, x2, y2 = map(round, track.bbox)
+            color = OBSERVED if track.id in nearby else UPCOMING
+            cv2.rectangle(output, (x1, y1), (x2, y2), color, 2)
+            if x2 - x1 < width * 0.045:
+                continue  # Tiny distant boxes stay visible without overlapping text.
+            name = LIVE_NAMES.get(track.class_id, str(track.class_id))
+            _label(output, f"{name} {track.confidence:.0%}", x1, y1 - 6, color, 0.45)
+    if switches["player"] and state.player.bbox is not None:
+        x1, y1, x2, y2 = map(round, state.player.bbox)
+        cv2.rectangle(output, (x1, y1), (x2, y2), (80, 255, 80), 2)
+        _label(output, "Player", x1, y1 - 6, (80, 255, 80), 0.45)
+    if switches["status"]:
+        lane = state.player.lane
+        if lane is None:
+            lane = state.player.estimated_lane
+        lane_name = ("LEFT", "CENTER", "RIGHT")[lane] if lane in (0, 1, 2) else "?"
+        fps = state.timings.get("processed_fps", 0)
+        action = state.recommendation.action
+        if action == "NO_OP":
+            action = "CONTINUE"
+        elif action == "UNKNOWN":
+            action = "WAIT"
+        lines = [f"{action}  |  Lane: {lane_name}  |  {fps:.0f} FPS",
+                 state.recommendation.reason]
+        panel_height = min(height, 54)
+        panel_width = min(width, 650)
+        output[:panel_height, :panel_width] //= 3
+        for index, line in enumerate(lines):
+            text = line[:max(8, panel_width // 7)]
+            _label(output, text, 8, 21 + index * 23, (255, 255, 255), 0.5)
+    return output
 
 
 def _lane_curves(geometry):

@@ -23,6 +23,11 @@ models/player_detector/*
 !models/baseline/
 !models/barriers_640/
 !models/training/
+!models/blocking_train_audited/
+models/blocking_train_audited/*
+!models/blocking_train_audited/weights/
+!models/blocking_train_audited/results.csv
+!models/blocking_train_audited/args.yaml
 models/baseline/*
 models/barriers_640/*
 models/training/*

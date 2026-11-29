@@ -18,11 +18,11 @@ from time import monotonic, sleep, time_ns
 import cv2
 from .pipeline import Engine, StateLog, write_schema
 from .perception import Detector
-from .visualization import render, toggle_key
+from .visualization import render, render_live, toggle_key
 from .video import VideoRecorder
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOW_TITLE = "Subway shadow observer | Q: stop | B/L/P/H/S: overlays"
+WINDOW_TITLE = "Subway observer | Q: stop | B/P/S: overlays"
 
 
 def hardware_info():
@@ -113,11 +113,14 @@ class Metrics:
         )
 
 
-def add_common_options(parser):
+def add_common_options(parser, calibration=True):
     parser.add_argument(
         "--checkpoint", type=Path, default=ROOT / "models/blocking_train_audited/weights/best.pt"
     )
-    parser.add_argument("--calibration", type=Path)
+    if calibration:
+        parser.add_argument("--calibration", type=Path)
+    else:
+        parser.set_defaults(calibration=None)
     player_checkpoint = ROOT / "models/player_detector/best.pt"
     parser.add_argument(
         "--player-checkpoint",
@@ -170,7 +173,7 @@ def live_arguments():
         action="store_true",
         help="Opt-in Chrome arrow-key/lane check; start in center lane and keep Chrome focused",
     )
-    add_common_options(parser)
+    add_common_options(parser, calibration=False)
     parser.set_defaults(video=True)
     parser.add_argument(
         "--no-video",
@@ -188,18 +191,28 @@ def live_arguments():
 
 def run(frames, args, mode, mailbox=None):
     control_check = getattr(args, "validate_controls", False)
+    simple_live = mode == "live" and not control_check
     if control_check and mode != "live":
         raise ValueError("Keyboard validation is only supported in live mode")
     if args.preview_every < 0:
         raise ValueError("Preview interval cannot be negative")
     output = args.output or ROOT / f"models/evaluation/engine_{mode}_{time_ns()}"
     output.mkdir(parents=True, exist_ok=False)
-    calibration = json.loads(args.calibration.read_text()) if args.calibration else None
+    calibration = json.loads(args.calibration.read_text()) if args.calibration and not simple_live else None
     settings = json.loads(args.settings.read_text()) if args.settings else None
     started = monotonic()
     detector = Detector(args.checkpoint, device=args.device)
     model_load_ms = (monotonic() - started) * 1000
-    engine = Engine(detector, calibration, settings)
+    if simple_live:
+        from .live_inference import LiveEngine
+
+        max_age = float((settings or {}).get("max_observation_age", 0.5))
+        if not math.isfinite(max_age) or max_age <= 0:
+            raise ValueError("Maximum observation age must be positive and finite")
+        engine = LiveEngine(detector, max_age)
+    else:
+        engine = Engine(detector, calibration, settings)
+    render_frame = render_live if simple_live else render
     if getattr(args, "player_checkpoint", None) and not getattr(args, "template_player", False):
         from .player_vision import LearnedPlayerLocalizer
 
@@ -279,7 +292,7 @@ def run(frames, args, mode, mailbox=None):
                 save = args.preview_every and metrics.count % args.preview_every == 0
                 if show or save or video is not None:
                     # Render on a copy; source screenshots are never annotated in place.
-                    drawn = render(
+                    drawn = render_frame(
                         frame.image, state, engine.geometry, toggles,
                         getattr(detector, "class_names", None),
                     )
@@ -313,8 +326,6 @@ def run(frames, args, mode, mailbox=None):
                     validator.update(state, frame.frame_id)
                 metrics.add(dict(state.timings, loop_ms=(monotonic() - before) * 1000))
                 if metrics.count % 25 == 0:
-                    # Report vision outputs directly; the safety policy will
-                    # remain UNKNOWN until ground-contact and timing are verified.
                     geometry_status = (
                         "OK" if state.calibration_valid else state.calibration_reason
                     )
@@ -333,7 +344,8 @@ def run(frames, args, mode, mailbox=None):
                         f"{metrics.count} frames | "
                         f"{metrics.count/(monotonic()-metrics.started):.1f} FPS | "
                         f"player: {player_status}{player_detail}"
-                        + f" | rail geometry: {geometry_status}",
+                        + (f" | action: {state.recommendation.action}" if simple_live
+                           else f" | rail geometry: {geometry_status}"),
                         flush=True,
                     )
     except KeyboardInterrupt:
