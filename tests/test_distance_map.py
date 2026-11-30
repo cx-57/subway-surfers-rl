@@ -1,7 +1,4 @@
-import hashlib
-import json
 from pathlib import Path
-import tempfile
 import unittest
 from unittest.mock import patch
 from scripts.distance_map import score_records
@@ -35,34 +32,19 @@ class DistanceMapTests(unittest.TestCase):
         self.assertLess(result["per_class"]["1"]["ap50"], 0.6)
         self.assertEqual(result["predictions"], 2)
 
-    def test_snapshot_integrity_failure_is_a_runtime_error(self):
+    def test_cli_uses_active_detector_and_dataset(self):
+        from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT
         from scripts import distance_map
 
-        for changed in ("checkpoint", "annotation"):
-            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                checkpoint = root / "models/barriers_640/weights/best.pt"
-                checkpoint.parent.mkdir(parents=True)
-                checkpoint.write_bytes(b"unchanged test checkpoint")
-                frozen = root / "models/evaluation/frozen_validation"
-                frozen.mkdir(parents=True)
-                batch = root / "data/training"
-                batch.mkdir(parents=True)
-                checksum = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
-                (frozen / "summary.json").write_text(
-                    json.dumps(
-                        dict(
-                            checkpoint_sha256="wrong" if changed == "checkpoint" else checksum,
-                            annotation_revision="wrong" if changed == "annotation" else 1,
-                        )
-                    )
-                )
-                (frozen / "predictions.json").write_text("[]")
-                (batch / "manifest.json").write_text(
-                    json.dumps(dict(annotation_revision=1, frames=[]))
-                )
-                with patch.object(distance_map, "ROOT", root), patch("ultralytics.YOLO"), patch(
-                    "ultralytics.settings.update"
-                ):
-                    with self.assertRaisesRegex(ValueError, "Checkpoint|Annotation"):
-                        distance_map.main()
+        with patch.object(distance_map, "evaluate_distance") as evaluate:
+            distance_map.main([])
+        evaluate.assert_called_once_with(
+            DEFAULT_OBSTACLE_CHECKPOINT, distance_map.ROOT / "data/combined/dataset.yaml"
+        )
+
+    def test_cli_accepts_explicit_paths(self):
+        from scripts import distance_map
+
+        with patch.object(distance_map, "evaluate_distance") as evaluate:
+            distance_map.main(["custom.pt", "custom.yaml"])
+        evaluate.assert_called_once_with(Path("custom.pt"), Path("custom.yaml"))

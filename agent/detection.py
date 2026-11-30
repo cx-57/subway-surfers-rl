@@ -5,6 +5,11 @@ names for compatibility; live perception and tracking import the rules directly.
 """
 
 from contextlib import contextmanager
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_OBSTACLE_CHECKPOINT = ROOT / "models/blocking_train_audited/weights/best.pt"
+DEFAULT_PLAYER_CHECKPOINT = ROOT / "models/player_detector/best.pt"
 
 CONFIDENCE = 0.5
 CLASS_NAMES = ('train', 'ground_barrier', 'overhead_barrier', 'bush', 'small_obstacle', 'pillar')

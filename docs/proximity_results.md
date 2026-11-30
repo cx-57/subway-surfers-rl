@@ -26,7 +26,7 @@ AP uses Ultralytics' 101-point integration. This AP protocol differs from the
 earlier fixed-cutoff table below, where matching a true object outside the nearby
 label subset was not counted as a false positive.
 
-Reproduce with `.venv/bin/python scripts/distance_map.py`. Predictions, hashes,
+Historical reproduction used the frozen-cohort evaluator in [the pre-cleanup commit](https://github.com/cx-57/subway-surfers-rl/tree/de3e0796aad2d58396807ccd7d8b80d2688505f4/scripts/distance_map.py). The current distance-map CLI uses the seven-class dataset by default. Predictions, hashes,
 protocol and summaries are saved in
 `models/evaluation/distance_map50_1795539557960037000/`.
 No training or live-filter integration was performed by this evaluation.

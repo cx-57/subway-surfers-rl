@@ -239,3 +239,121 @@ processing age separately. Negative warning lead places that frame after
 the reviewed event. The original jump warning frame was 0.159–0.292 s before
 the reviewed pass and later than visible jump onset. The original train
 warning frame lagged the reviewed crash by 0.411–0.611 s.
+
+## Diagnostic review commands
+
+### Reproduce the review
+
+Validate player ground contact/animation and lane estimates through manual lane
+changes, then obstacle footprints and collision/action timing on a fresh recording.
+
+Record a round with `.venv/bin/python scripts/observe_live.py --duration 60`.
+Play manually and include deliberate lane changes, jumps, and rolls. Then run:
+
+```bash
+.venv/bin/python scripts/review_observation.py "models/evaluation/engine_live_YOUR_ID"
+```
+
+Open `review_timeline.csv` beside `observation.mp4`. The generated
+`review_encounters.csv` lists the first detection, nearby event, and movement
+warning per track, with blank fields for events that did not occur. Check the estimated player
+lane, the first detection and first nearby event for each obstacle, and when
+the suggested action changes. Lane indices 0, 1, and 2 mean left, center, and
+right. Times are relative to the first logged frame. For each encounter, use
+the video to identify the actual lane and the last moment a move could work.
+The CSV records the observer's estimates and frame age. Establish a successful
+dodge time from a visible successful dodge. A crash can establish impact time.
+
+Use `--reviewed-frames PATH.csv` with the review command to compare hand-marked
+video times against captured lane, pose, and foot-contact evidence. Example
+marks are under `docs/validation/`. The optional control check records both
+ends of the key-dispatch interval on the capture clock so it can be aligned to
+the video.
+
+Use `--reviewed-encounters PATH.csv` to join visually reviewed passes and
+crashes to the recorded warning timeline. The resulting
+`review_outcome_comparison.csv` reports lead-time ranges from the marked
+intervals. In the saved examples, visible jump onset led the pass by
+**0.467–0.667 seconds**, and the original train warning frame came
+**0.411–0.611 seconds after impact**. These ranges describe the recorded
+outcomes and do not establish a deadline for the latest successful keypress.
+
+When the capture uses the same crop as RL setup, add
+`--gameplay-hud config/rl.local.json` to restrict live recommendations to
+frames with the configured gameplay HUD. Use the matching crop for this option
+so the HUD can be found at its configured position.
+
+The RL subsystem can consume provisional screen-space features while validation continues; see the [RL guide](reinforcement_learning.md).
+
+### Record a timed avoidance trial
+
+In the live Poki trial, the observer sent **all four scheduled taps**
+and the video confirmed the right and left lane changes. Dispatch started
+**109–142 ms after the scheduled offsets**. The ramp and pursuer made the
+jump and roll outcomes ambiguous. The matched comparison returned
+`unmatched`, so the latest safe keypress remains unmeasured.
+
+With Chrome focused and the capture area matched to the RL setup, use the
+same schedule in separate runs and vary one tap's offset at a time.
+The offsets are seconds from the first confirmed gameplay HUD frame.
+Wait for `TIMED TRIAL READY` before starting the round.
+
+```bash
+printf '%s\n' '[[0.5,"RIGHT"],[1.4,"JUMP"],[2.3,"ROLL"]]' > /tmp/subway-trial.json
+.venv/bin/python scripts/observe_live.py --validate-controls --gameplay-hud config/rl.local.json --control-schedule /tmp/subway-trial.json --duration 35
+```
+
+The schedule accepts 1–12 taps at least 0.75 seconds apart. A trial stops
+sending keys if the HUD disappears, Chrome loses focus, or the capture
+misses a tap by more than 150 ms, including processing time before dispatch.
+Review the video for actual movement and
+obstacle clearance. The dispatch start and end times in `controls.jsonl`
+bound when the key was sent. Compare trials with the same obstacle, lane,
+and approach speed before interpreting a difference as a timing limit.
+
+Compare reviewed trials with:
+
+```bash
+.venv/bin/python scripts/review_avoidance_trials.py docs/validation/avoidance_trials.csv
+```
+
+Use one row per reviewed attempt. Reuse the scenario name only when the
+obstacle layout, lane, and approach speed are comparable. Mark the time
+interval where the obstacle crosses the same visible reference in each
+video. Use `passed` for a visible successful avoidance, `late_collision`
+for a verified collision caused by the same action arriving too late, and
+`ambiguous` when the action or its effect is obscured. The example contains
+an ambiguous ramp approach from the live trial.
+
+The comparison matches each row to its actual dispatch log and reports
+delay relative to the marked reference. It requires a pass and a later
+failure from separate recordings with nonoverlapping timing intervals.
+The resulting range applies to that matched setup. Overlapping, unmatched,
+or contradictory evidence leaves the timing range blank.
+
+### Fixed keyboard-control check
+
+Start a run in Chrome in the **center lane**, then use:
+
+```bash
+.venv/bin/python scripts/observe_live.py --validate-controls
+```
+
+Select the area as usual and return to the game during the countdown. Keep
+Chrome focused and do not steer manually. This mode saves video without opening
+a preview window. Relative to the first observed frame, it taps left at 5s,
+right at 8s, right at 11s, left at 14s, up at 17s and down at 20s. Switch to
+another app to prevent subsequent taps; the next focus check aborts the sequence.
+It never activates Chrome or follows policy recommendations.
+
+macOS needs Accessibility permission for the launching Terminal/VS Code and may
+request Automation access to System Events. A failed permission/focus check stops
+the test; missed deadlines are not replayed in a burst.
+
+The usual output folder also contains `controls.jsonl`: command results and
+later player/lane observations, aligned with video timestamps. Expected lanes
+assume a center start and successful moves; **they are not ground truth or lane
+accuracy**. Review the video for movement, collisions, respawns and candidate
+lanes. Commands do not overwrite the estimator or turn UNKNOWN into confirmed
+lanes. This prepares a validation recording; actual keyboard delivery and lane
+correctness must be checked on that recording before autonomous gameplay.

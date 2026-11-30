@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from agent.pipeline import Engine
 from agent.perception import Detector
+from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from agent.sources import ScreenSource
 from .env import Sample
 from .lifecycle import GameOverDetector
@@ -146,7 +147,7 @@ def load_config(path):
 
 
 class ChromeBackend:
-    def __init__(self, config, checkpoint="models/training/weights/best.pt"):
+    def __init__(self, config, checkpoint=DEFAULT_OBSTACLE_CHECKPOINT):
         self.config = config
         terminal = config["game_over"]
         template = cv2.imread(config["template_path"])
@@ -161,7 +162,7 @@ class ChromeBackend:
         self.gameplay_ui = self._ui_detector(config["gameplay_ui"])
         self.detector = Detector(checkpoint)
         self.player_localizer = None
-        player_weights = Path(__file__).resolve().parents[2] / "models/player_detector/best.pt"
+        player_weights = DEFAULT_PLAYER_CHECKPOINT
         if player_weights.is_file():
             from agent.player_vision import LearnedPlayerLocalizer
 

@@ -1,4 +1,12 @@
-# Gameplay dataset
+# Gameplay datasets
+
+## Active seven-class dataset
+
+The active detector uses `combined/dataset.yaml`: 1,172 selected images (805 training, 367 validation). The seven classes are blocking_train, ground_barrier, overhead_barrier, bush, small_obstacle, pillar and ramp_train. The combined manifest and dataset report record the exact split and class counts. `training/` and `obstacles/` remain source datasets for rebuilding the combined labels; repeated labels across these revisions are intentional.
+
+Git tracks labels, split lists and provenance, not the source JPEGs. Restore the local image folders before running evaluation or training. Do not delete the local original images or raw recordings. For rebuilding the current dataset, use `scripts/prepare_combined.py` with its required local source data and reviews; `--train` requests a separate seven-class training run. Run the current evaluation with `scripts/distance_map.py`. The six-class training workflow below is historical, not the active detector.
+
+## Earlier six-class dataset
 
 The curated dataset contains **929 images: 607 training and 322 validation**.
 It combines the previous 783 labeled images with **146 reviewed images** from
@@ -88,18 +96,11 @@ one split, but recurring layouts and continued games still limit independence.
 These are visually reviewed AI-assisted drafts, including one tiny heavily
 occluded barrier marked medium confidence in its annotation notes.
 
-The source images are never painted or resized. `data/raw/` remains ignored,
-with zero raw files tracked by Git; the selected originals, separate labels,
-portable lists and annotation provenance are Git-visible. The current checkpoint
-has not been retrained on these 146 additions.
+The source images are never painted or resized. `data/raw/` and JPEGs remain ignored; labels, portable lists and annotation provenance are Git-visible. This paragraph describes the historical six-class dataset milestone.
 
 ## Rebuild and train
 
-GitHub includes the curated images, labels, portable split files, annotation JSONs
-and best checkpoints as ordinary files (no Git LFS pointers). Full raw clips,
-environments and generated videos remain local. A checkout can train/evaluate
-from the curated originals without those raw clips. Image hashes still verify
-the curated bytes; raw-source hashes are also checked whenever raw files exist.
+GitHub includes labels, portable split files, annotation JSONs and best checkpoints as ordinary files. Curated JPEGs, raw clips, environments and generated videos remain local. A checkout alone does not contain the image bytes required for training or evaluation. Image hashes verify the local curated bytes; raw-source hashes are checked whenever raw files exist.
 
 Split paths beginning `./` are relative to their split file. The dataset YAML
 uses its own directory as the root, so it works outside the original Mac path.
@@ -125,7 +126,7 @@ checkpoint explicitly for live observation:
 .venv/bin/python scripts/observe_live.py --checkpoint models/training/weights/best.pt
 ```
 
-Start another training run with:
+For the historical six-class detector only, start another training run with:
 
 ```bash
 .venv/bin/python scripts/train.py

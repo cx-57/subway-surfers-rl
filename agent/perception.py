@@ -7,7 +7,10 @@ from time import perf_counter
 
 import numpy as np
 from .state import Detection
-from .detection import CONFIDENCE, IncompleteNMS, complete_nms, validate_checkpoint_classes
+from .detection import (
+    CONFIDENCE, DEFAULT_OBSTACLE_CHECKPOINT, IncompleteNMS,
+    complete_nms, validate_checkpoint_classes,
+)
 
 
 def _load_model(path):
@@ -21,7 +24,7 @@ def _load_model(path):
 class Detector:
     def __init__(
         self,
-        checkpoint="models/training/weights/best.pt",
+        checkpoint=DEFAULT_OBSTACLE_CHECKPOINT,
         device="auto",
         imgsz=640,
         confidence=CONFIDENCE,

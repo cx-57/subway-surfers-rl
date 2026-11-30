@@ -276,8 +276,7 @@ def evaluate(checkpoint, dataset, split="val", output=None):
 
 
 if __name__ == "__main__":
-    from scripts.distance_map import evaluate_distance
+    # Keep the existing command as an alias for the single distance-AP CLI.
+    from scripts.distance_map import main
 
-    checkpoint = sys.argv[1] if len(sys.argv) > 1 else ROOT / "models/combined_training-2/weights/best.pt"
-    dataset = sys.argv[2] if len(sys.argv) > 2 else ROOT / "data/combined/dataset.yaml"
-    evaluate_distance(checkpoint, dataset)
+    main()

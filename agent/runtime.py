@@ -18,6 +18,7 @@ from time import monotonic, sleep, time_ns
 import cv2
 from .pipeline import Engine, StateLog, write_schema
 from .perception import Detector
+from .detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from .visualization import render, render_live, toggle_key
 from .video import VideoRecorder
 
@@ -115,13 +116,13 @@ class Metrics:
 
 def add_common_options(parser, calibration=True):
     parser.add_argument(
-        "--checkpoint", type=Path, default=ROOT / "models/blocking_train_audited/weights/best.pt"
+        "--checkpoint", type=Path, default=DEFAULT_OBSTACLE_CHECKPOINT
     )
     if calibration:
         parser.add_argument("--calibration", type=Path)
     else:
         parser.set_defaults(calibration=None)
-    player_checkpoint = ROOT / "models/player_detector/best.pt"
+    player_checkpoint = DEFAULT_PLAYER_CHECKPOINT
     parser.add_argument(
         "--player-checkpoint",
         type=Path,

@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import cv2
 from agent.sources import ScreenSource, select_region
+from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT
 from scripts.gameplay import countdown, select_area
 
 
@@ -189,7 +190,7 @@ def main():
     parser.add_argument("mode", choices=("setup", "calibrate-ui", "calibrate-opening", "check", "train", "evaluate"))
     parser.add_argument("--config", type=Path, default=Path("config/rl.local.json"))
     parser.add_argument("--checkpoint", type=Path,
-                        default=Path("models/blocking_train_audited/weights/best.pt"))
+                        default=DEFAULT_OBSTACLE_CHECKPOINT)
     parser.add_argument("--model", type=Path, help="DQN model for evaluation or training resume")
     parser.add_argument("--replay", type=Path, help="Replay buffer to restore with --model")
     parser.add_argument("--output", type=Path)
