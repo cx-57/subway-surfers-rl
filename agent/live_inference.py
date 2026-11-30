@@ -165,6 +165,7 @@ class LiveEngine:
         self.max_age = max_age
         self.geometry = None
         self.gameplay_hud = gameplay_hud
+        self.gameplay_visible = False
         self.player = PlayerEstimator(visual=True)
         self.tracker = ObstacleTracker()
 
@@ -173,6 +174,7 @@ class LiveEngine:
         shape = frame.image.shape[:2]
         if self.gameplay_hud is not None:
             playing, _ = self.gameplay_hud.update(frame.image, frame.timestamp)
+            self.gameplay_visible = playing
             if not playing:
                 self.tracker.update([], frame.timestamp, shape)
                 if self.player.lane_tracker is not None:

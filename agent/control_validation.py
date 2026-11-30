@@ -1,6 +1,7 @@
 """Opt-in, bounded Chrome arrow-key check. Commands are never lane ground truth."""
 
 import json
+import math
 import subprocess
 from time import monotonic
 
@@ -15,17 +16,39 @@ SCHEDULE = (
 KEY_CODES = {"LEFT": 123, "RIGHT": 124, "JUMP": 126, "ROLL": 125}
 
 
+def read_schedule(path, duration):
+    rows = json.loads(path.read_text())
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 12:
+        raise ValueError("Control schedule must contain 1 to 12 timed arrow taps")
+    schedule = []
+    previous = -1.0
+    for row in rows:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ValueError("Each control schedule row must be [seconds, action]")
+        offset, action = row
+        if (type(offset) not in (int, float) or not math.isfinite(offset)
+                or not 0.5 <= offset < duration or offset - previous < 0.75
+                or not isinstance(action, str) or action not in KEY_CODES):
+            raise ValueError("Use valid arrows and increasing offsets at least 0.75 s apart")
+        schedule.append((float(offset), action, None))
+        previous = offset
+    return tuple(schedule)
+
+
 def enable_control_check(args):
     """Only this explicit mode requests keyboard access; normal runs stay read-only."""
+    args.trial_schedule = None
+    if args.control_schedule is not None:
+        args.trial_schedule = read_schedule(args.control_schedule, args.duration)
     check_access()
     args.headless = True  # Opening a preview could take focus away from Chrome.
     args.video = True
-    print(
-        "CONTROL CHECK ON: start in CENTER lane. Do not steer manually. "
-        "Six arrow taps begin 5 seconds after the first observed frame. "
-        "Switch away from Chrome to stop further taps.",
-        flush=True,
-    )
+    if args.trial_schedule is None:
+        start = "Start in the center lane. Taps are timed from the first observed frame."
+    else:
+        start = "Taps are timed from the first confirmed gameplay HUD frame."
+    print(f"CONTROL CHECK ON. {start} Do not steer manually. "
+          "Switch away from Chrome to stop further taps.", flush=True)
 
 
 def check_access():
@@ -45,7 +68,8 @@ def check_access():
 def send_arrow(action):
     # Never activate Chrome: switching to another app stops the check.
     script = f"""tell application "System Events"
-        if name of first application process whose frontmost is true is not "Google Chrome" then
+        set frontApp to name of first application process whose frontmost is true
+        if frontApp is not "Google Chrome" then
             error "Chrome is not focused; control check stopped"
         end if
         key code {KEY_CODES[action]}
@@ -56,9 +80,12 @@ def send_arrow(action):
 
 
 class ControlValidation:
-    def __init__(self, output, sender=None):
+    def __init__(self, output, sender=None, schedule=None, max_lateness=1.0):
         self.path = output / "controls.jsonl"
         self.sender = sender or send_arrow
+        self.schedule = SCHEDULE if schedule is None else schedule
+        self.max_lateness = max_lateness
+        self.initial_lane = 1 if schedule is None else None
         self.start = None
         self.index = 0
         self.pending = None
@@ -68,14 +95,20 @@ class ControlValidation:
         with self.path.open("a") as stream:
             stream.write(json.dumps(event, allow_nan=False) + "\n")
 
-    def update(self, state, frame_id):
+    def update(self, state, frame_id, gameplay_visible=True):
+        if not gameplay_visible:
+            if self.start is not None and not self.aborted and self.index < len(self.schedule):
+                self.aborted = True
+                self._write(dict(event="stopped", timestamp=state.timestamp,
+                                 reason="Gameplay HUD disappeared"))
+            return
         if self.start is None:
             self.start = state.timestamp
             self._write(
                 dict(
                     event="start",
                     timestamp=self.start,
-                    initial_lane_assumption=1,
+                    initial_lane_assumption=self.initial_lane,
                     ground_truth=False,
                 )
             )
@@ -96,9 +129,9 @@ class ControlValidation:
                 )
             )
             self.pending = None
-        if self.aborted or self.index == len(SCHEDULE):
+        if self.aborted or self.index == len(self.schedule):
             return
-        due, action, lane = SCHEDULE[self.index]
+        due, action, lane = self.schedule[self.index]
         if elapsed < due:
             return
         self.index += 1
@@ -107,7 +140,7 @@ class ControlValidation:
         issued_at = None
         dispatch_finished_at = None
         try:
-            if elapsed - due > 1.0:
+            if elapsed - due > self.max_lateness:
                 raise RuntimeError("Missed command deadline; check stopped without catching up")
             issued_at = monotonic()
             self.sender(action)
@@ -122,6 +155,7 @@ class ControlValidation:
             dict(
                 event="command",
                 timestamp=state.timestamp,
+                scheduled_offset_s=due,
                 issued_at=issued_at,
                 dispatch_finished_at=dispatch_finished_at,
                 action=action,

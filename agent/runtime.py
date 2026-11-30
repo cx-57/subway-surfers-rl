@@ -157,6 +157,8 @@ def live_arguments():
     parser.add_argument("--monitor", type=int, default=1)
     parser.add_argument("--capture-fps", type=float, default=20.0)
     parser.add_argument("--gameplay-hud", type=Path, help="RL setup JSON matching the capture area")
+    parser.add_argument("--control-schedule", type=Path,
+                        help="Timed arrow taps JSON for --validate-controls")
     parser.add_argument(
         "--duration", type=float, default=30.0, help="Bounded session duration in seconds"
     )
@@ -183,6 +185,10 @@ def live_arguments():
         help="Disable the default annotated MP4 recording",
     )
     args = parser.parse_args()
+    if args.control_schedule and not args.validate_controls:
+        parser.error("--control-schedule requires --validate-controls")
+    if args.control_schedule and not args.gameplay_hud:
+        parser.error("--control-schedule requires --gameplay-hud")
     if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("Duration must be positive and finite")
     if not math.isfinite(args.countdown) or args.countdown < 0 or args.start_delay < 0:
@@ -192,7 +198,8 @@ def live_arguments():
 
 def run(frames, args, mode, mailbox=None):
     control_check = getattr(args, "validate_controls", False)
-    simple_live = mode == "live" and not control_check
+    schedule = getattr(args, "trial_schedule", None)
+    simple_live = mode == "live" and (not control_check or schedule is not None)
     if control_check and mode != "live":
         raise ValueError("Keyboard validation is only supported in live mode")
     if args.preview_every < 0:
@@ -232,7 +239,8 @@ def run(frames, args, mode, mailbox=None):
     if control_check:
         from .control_validation import ControlValidation
 
-        validator = ControlValidation(output)
+        validator = ControlValidation(output, schedule=schedule,
+                                      max_lateness=0.15 if schedule is not None else 1.0)
     write_schema(output / "observation_schema.json")
     metrics = Metrics()
     toggles = {}
@@ -251,6 +259,15 @@ def run(frames, args, mode, mailbox=None):
     try:
         # Every frame follows the same path in replay and live observation.
         with StateLog(output / "states.jsonl") as log:
+            if schedule is not None:
+                frames = iter(frames)
+                warmup = next(frames, None)
+                if warmup is None:
+                    raise RuntimeError("No frames available to warm up the timed trial")
+                detector.detect(warmup.image, warmup.timestamp)
+                if engine.player.localizer is not None:
+                    engine.player.localizer.locate(warmup.image, warmup.timestamp)
+                print("TIMED TRIAL READY — start the round in Chrome.", flush=True)
             for frame in frames:
                 before = monotonic()
                 if (
@@ -334,7 +351,8 @@ def run(frames, args, mode, mailbox=None):
                 ) * 1000 + frame.capture_ms
                 log.write(state, frame.frame_id)
                 if validator is not None:
-                    validator.update(state, frame.frame_id)
+                    validator.update(state, frame.frame_id,
+                                     gameplay_visible=schedule is None or engine.gameplay_visible)
                 metrics.add(dict(state.timings, loop_ms=(monotonic() - before) * 1000))
                 if metrics.count % 25 == 0:
                     geometry_status = (

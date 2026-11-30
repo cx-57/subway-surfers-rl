@@ -204,6 +204,27 @@ the interval to video. Declare success from the recorded obstacle pass,
 since dispatch completion alone cannot establish that the game accepted
 the key.
 
+### Live verification of the timed trial
+
+The run in `models/evaluation/readme_timed_poki_verified/` used the
+calibrated full-size crop. After warming up the models, the first confirmed
+gameplay HUD frame started the schedule. All four arrows were sent.
+
+| Tap | Scheduled after HUD | Dispatch interval in video | Observed result |
+| --- | ---: | ---: | --- |
+| Right | 0.500 s | 9.656–10.020 s | Runner moved from center to right. |
+| Jump | 1.400 s | 10.566–10.745 s | Runner rose while climbing a ramp. |
+| Roll | 2.300 s | 11.472–11.685 s | The pursuer partially obscured the runner. |
+| Left | 3.200 s | 12.339–12.544 s | Runner moved from right toward center. |
+
+Dispatch began 109–142 ms after the scheduled offsets. Earlier
+attempts exposed cold-start delays and a malformed macOS focus check.
+Warm-up and the corrected Chrome focus check passed in the full-size
+retake. A smaller capture failed to match the saved pause icon and sent
+no keys. The live retake verifies control delivery and lane movement.
+It provides no pair of matched success and failure trials that could
+bound the latest successful input against the same obstacle.
+
 To reproduce the measured outcome comparisons from the original recordings:
 
 ```bash

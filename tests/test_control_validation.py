@@ -4,11 +4,57 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent.control_validation import ControlValidation
+from agent.control_validation import ControlValidation, read_schedule
 from agent.state import GameState
 
 
 class ControlValidationTests(unittest.TestCase):
+    def test_timed_trial_stops_if_gameplay_hud_disappears(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sent = []
+            validation = ControlValidation(Path(folder), sent.append,
+                                           schedule=((0.5, "JUMP", None),))
+            state = GameState(10, (100, 100))
+            validation.update(state, "playing")
+            state.timestamp = 10.4
+            validation.update(state, "score_screen", gameplay_visible=False)
+            state.timestamp = 10.5
+            validation.update(state, "later_hud")
+            self.assertTrue(validation.aborted)
+            self.assertEqual(sent, [])
+
+    def test_timed_trial_uses_custom_schedule_and_aborts_late_dispatch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            schedule_path = path / "trial.json"
+            schedule_path.write_text('[[1.0, "JUMP"], [2.0, "ROLL"]]')
+            schedule = read_schedule(schedule_path, 3.0)
+            sent = []
+            validation = ControlValidation(path, sent.append, schedule=schedule, max_lateness=0.15)
+            state = GameState(10.0, (100, 100))
+            validation.update(state, "menu", gameplay_visible=False)
+            self.assertFalse((path / "controls.jsonl").exists())
+            validation.update(state, "start")
+            state.timestamp = 11.05
+            validation.update(state, "jump")
+            state.timestamp = 12.2
+            validation.update(state, "late")
+            self.assertEqual(sent, ["JUMP"])
+            self.assertTrue(validation.aborted)
+            commands = [
+                json.loads(line) for line in (path / "controls.jsonl").read_text().splitlines()
+            ]
+            self.assertEqual(commands[1]["scheduled_offset_s"], 1.0)
+            self.assertIsNone(commands[1]["command_expected_lane"])
+
+    def test_schedule_rejects_unknown_actions_and_out_of_order_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "trial.json"
+            for contents in ('[[1, "SPACE"]]', '[[2, "LEFT"], [1, "RIGHT"]]', '[[3, "JUMP"]]'):
+                path.write_text(contents)
+                with self.assertRaises(ValueError):
+                    read_schedule(path, 3.0)
+
     def test_dispatch_log_brackets_the_keypress(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)

@@ -275,3 +275,48 @@ so the HUD can be found at its configured position.
 
 The separate RL subsystem above can train on screen-space features while that
 perception validation continues; it does not depend on confirmed lane estimates.
+
+### Record a timed avoidance trial
+
+In the live Poki trial, the observer sent **all four scheduled taps**
+and the video confirmed the right and left lane changes. Dispatch started
+**109–142 ms after the scheduled offsets**. The ramp and pursuer made the
+jump and roll outcomes ambiguous. The matched comparison returned
+`unmatched`, so the latest safe keypress remains unmeasured.
+
+With Chrome focused and the capture area matched to the RL setup, use the
+same schedule in separate runs and vary one tap's offset at a time.
+The offsets are seconds from the first confirmed gameplay HUD frame.
+Wait for `TIMED TRIAL READY` before starting the round.
+
+```bash
+printf '%s\n' '[[0.5,"RIGHT"],[1.4,"JUMP"],[2.3,"ROLL"]]' > /tmp/subway-trial.json
+.venv/bin/python scripts/observe_live.py --validate-controls --gameplay-hud config/rl.local.json --control-schedule /tmp/subway-trial.json --duration 35
+```
+
+The schedule accepts 1–12 taps at least 0.75 seconds apart. A trial stops
+sending keys if the HUD disappears, Chrome loses focus, or the capture
+misses a tap by more than 150 ms. Review the video for actual movement and
+obstacle clearance. The dispatch start and end times in `controls.jsonl`
+bound when the key was sent. Compare trials with the same obstacle, lane,
+and approach speed before interpreting a difference as a timing limit.
+
+Compare reviewed trials with:
+
+```bash
+.venv/bin/python scripts/review_avoidance_trials.py docs/validation/avoidance_trials.csv
+```
+
+Use one row per reviewed attempt. Reuse the scenario name only when the
+obstacle layout, lane, and approach speed are comparable. Mark the time
+interval where the obstacle crosses the same visible reference in each
+video. Use `passed` for a visible successful avoidance, `late_collision`
+for a verified collision caused by the same action arriving too late, and
+`ambiguous` when the action or its effect is obscured. The example contains
+an ambiguous ramp approach from the live trial.
+
+The comparison matches each row to its actual dispatch log and reports
+delay relative to the marked reference. It requires a pass and a later
+failure from separate recordings with nonoverlapping timing intervals.
+The resulting range applies to that matched setup. Overlapping, unmatched,
+or contradictory evidence leaves the timing range blank.

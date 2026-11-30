@@ -1,0 +1,2 @@
+recording,scenario,class_id,lane,action,scheduled_offset_s,reference_start_s,reference_end_s,outcome
+../../models/evaluation/readme_timed_poki_verified,right_ramp_approach,6,2,JUMP,1.4,10.67,10.85,ambiguous
