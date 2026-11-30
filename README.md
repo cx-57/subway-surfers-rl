@@ -187,12 +187,13 @@ versions; current measurements do not assume a future Mac's performance.
 
 RL reads gameplay through the obstacle and player detectors. DQN chooses
 wait, left, right, jump, or roll, and the game receives that action directly.
-RL observation schema v3 uses 244 float32 features: player pose and provisional
+RL observation schema v3 (revision 1) uses 244 float32 features: player pose and provisional
 lane masks, two obstacle slots per lane, and two slots for unknown or ambiguous
 lanes. It keeps all seven classes and short-term screen-space motion estimates.
 These are not verified collision distances or reliable jump/roll classifications.
 DQN chooses every action directly and still learns from survival and a death penalty.
-Older v2 checkpoints and replay buffers cannot be resumed with v3; start a fresh run.
+Older v2 and unrevisioned v3 checkpoints and replay buffers are incompatible;
+start a fresh run. Keep the checkpoint and replay schema sidecars together.
 
 On macOS, install the RL dependencies and run setup once for each game framing:
 
@@ -299,7 +300,8 @@ printf '%s\n' '[[0.5,"RIGHT"],[1.4,"JUMP"],[2.3,"ROLL"]]' > /tmp/subway-trial.js
 
 The schedule accepts 1–12 taps at least 0.75 seconds apart. A trial stops
 sending keys if the HUD disappears, Chrome loses focus, or the capture
-misses a tap by more than 150 ms. Review the video for actual movement and
+misses a tap by more than 150 ms, including processing time before dispatch.
+Review the video for actual movement and
 obstacle clearance. The dispatch start and end times in `controls.jsonl`
 bound when the key was sent. Compare trials with the same obstacle, lane,
 and approach speed before interpreting a difference as a timing limit.

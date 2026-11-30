@@ -199,7 +199,8 @@ def live_arguments():
 def run(frames, args, mode, mailbox=None):
     control_check = getattr(args, "validate_controls", False)
     schedule = getattr(args, "trial_schedule", None)
-    simple_live = mode == "live" and (not control_check or schedule is not None)
+    hud_config = getattr(args, "gameplay_hud", None)
+    simple_live = mode == "live" and (not control_check or schedule is not None or hud_config is not None)
     if control_check and mode != "live":
         raise ValueError("Keyboard validation is only supported in live mode")
     if args.preview_every < 0:
@@ -218,7 +219,6 @@ def run(frames, args, mode, mailbox=None):
         if not math.isfinite(max_age) or max_age <= 0:
             raise ValueError("Maximum observation age must be positive and finite")
         hud = None
-        hud_config = getattr(args, "gameplay_hud", None)
         if hud_config is not None:
             from .rl.lifecycle import GameOverDetector
 
@@ -352,7 +352,7 @@ def run(frames, args, mode, mailbox=None):
                 log.write(state, frame.frame_id)
                 if validator is not None:
                     validator.update(state, frame.frame_id,
-                                     gameplay_visible=schedule is None or engine.gameplay_visible)
+                                     gameplay_visible=hud_config is None or engine.gameplay_visible)
                 metrics.add(dict(state.timings, loop_ms=(monotonic() - before) * 1000))
                 if metrics.count % 25 == 0:
                     geometry_status = (

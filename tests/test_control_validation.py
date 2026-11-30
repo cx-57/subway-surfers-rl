@@ -36,7 +36,8 @@ class ControlValidationTests(unittest.TestCase):
             self.assertFalse((path / "controls.jsonl").exists())
             validation.update(state, "start")
             state.timestamp = 11.05
-            validation.update(state, "jump")
+            with patch("agent.control_validation.monotonic", side_effect=[11.10, 11.12]):
+                validation.update(state, "jump")
             state.timestamp = 12.2
             validation.update(state, "late")
             self.assertEqual(sent, ["JUMP"])
@@ -46,6 +47,19 @@ class ControlValidationTests(unittest.TestCase):
             ]
             self.assertEqual(commands[1]["scheduled_offset_s"], 1.0)
             self.assertIsNone(commands[1]["command_expected_lane"])
+
+    def test_timed_trial_rejects_late_actual_dispatch_even_if_capture_is_timely(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sent = []
+            validation = ControlValidation(Path(folder), sent.append,
+                                           schedule=((0.5, "JUMP", None),), max_lateness=.15)
+            state = GameState(10, (100, 100))
+            validation.update(state, "start")
+            state.timestamp = 10.55
+            with patch("agent.control_validation.monotonic", side_effect=[10.75, 10.76]):
+                validation.update(state, "late_processing")
+            self.assertTrue(validation.aborted)
+            self.assertEqual(sent, [])
 
     def test_schedule_rejects_unknown_actions_and_out_of_order_rows(self):
         with tempfile.TemporaryDirectory() as folder:

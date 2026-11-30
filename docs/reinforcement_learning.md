@@ -123,7 +123,7 @@ Only load trusted local model/replay files (SB3 replay uses pickle).
 
 ## Observation and timing contract
 
-RL schema v3 is **244 float32 values**, bounded to [-1, 1]. It is
+RL schema v3 (revision 1) is **244 float32 values**, bounded to [-1, 1]. It is
 distinct from the read-only observer's 141-value GameState vector. The
 actual DQN uses `agent/rl/observation.py` and `SubwayEnv`.
 
@@ -150,16 +150,22 @@ ambiguous associations go into unknown slots, never multiple confirmed lanes.
 Known movements come from state observations, not previous keyboard actions:
 automatic visual jump/roll classification currently remains largely UNKNOWN.
 
-Velocity inputs come from consecutive player boxes or the obstacle tracker;
-the encoder resets player history at every episode. Values and intervals are
-clipped with explicit presence/validity masks. The complete ordered schema is
-saved with model and run metadata and checked on load. A future demonstration
+Velocity inputs come from consecutive compatible player boxes at most one second
+apart or from fresh, unambiguous obstacle tracks; stale tracks retain their last
+box but not current relative-position or velocity validity. The encoder resets
+player history at every episode. Values and intervals are clipped with explicit
+presence/validity masks. The full ordered schema (including revision and action
+order) is saved with model and run metadata. Replay must retain its original
+`.replay.pkl` filename and corresponding `.schema.json` sidecar. Both model and
+replay schemas are checked before loading. Earlier unrevisioned v3 checkpoints
+are incompatible even though their dimensions match. A future demonstration
 recorder must call the same encoder and reset it between sessions; it must not
 treat the observer's separate 141-value vector as RL observations.
 
 Actions are `0=no-op, 1=left, 2=right, 3=jump/up, 4=roll/down`. A tap is immediately
 released. The selected action goes directly to the game during training and
-evaluation. Schema v3 requires a fresh policy and replay buffer. v2 checkpoints are incompatible.
+evaluation. Start a fresh policy and replay buffer for v3 revision 1. Prior
+v2 and unrevisioned v3 checkpoints remain preserved but incompatible.
 
 Capture timestamps and action issue/completion times use `time.monotonic()`.
 The backend captures a new frame only after the action completes plus the action

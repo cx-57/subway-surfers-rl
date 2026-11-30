@@ -3,14 +3,16 @@
 import math
 import numpy as np
 from agent.detection import SPLIT_TRAIN_CLASS_NAMES
-from agent.live_inference import obstacle_lanes
+from agent.live_inference import obstacle_lanes, screen_lane_candidates
+from agent.state import ACTIONS, MOVEMENTS
 
 VERSION = 3
 LANES = 3
 SLOTS_PER_LANE = 2
 UNKNOWN_SLOTS = 2
 MAX_OBSTACLES = LANES * SLOTS_PER_LANE + UNKNOWN_SLOTS
-MOVEMENTS = ("RUNNING", "JUMPING", "ROLLING", "ON_TRAIN")
+SCHEMA_REVISION = 1
+MAX_VELOCITY_GAP = 1.0
 GLOBAL_FIELDS = (
     "player_present", "player_center_x", "player_bottom", "player_width", "player_height",
     "player_vx", "player_vy", "player_velocity_known",
@@ -46,20 +48,49 @@ FIELDS = tuple(FIELDS)
 def finite(value, low=-1.0, high=1.0):
     if value is None or not isinstance(value, (int, float, np.number)) or not math.isfinite(value):
         return 0.0
-    return float(np.clip(value, low, high))
+    return float(max(low, min(high, value)))
 
 
 def valid_lane(lane):
     return type(lane) is int and lane in (0, 1, 2)
 
 
-def candidates_for(track, state):
-    """A unique screen hypothesis is provisional, never calibrated ground truth."""
+def valid_box(box, shape):
+    if box is None or len(box) != 4:
+        return None
+    if not all(math.isfinite(value) for value in box):
+        return None
+    x1, y1, x2, y2 = box
+    height, width = shape
+    if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
+        return None
+    return tuple(box)
+
+
+def lane_candidates(values):
+    candidates = []
+    for value in values:
+        if valid_lane(value) and value not in candidates:
+            candidates.append(value)
+    return tuple(sorted(candidates))
+
+
+def candidates_for(track, state, player_box):
+    """Preserve measured candidates; never infer current lanes from stale boxes."""
     estimate = track.lane
-    candidates = tuple(value for value in estimate.candidates if valid_lane(value))
+    candidates = lane_candidates(estimate.candidates)
     if candidates:
-        return candidates, estimate.status == "KNOWN" and len(candidates) == 1
-    return tuple(obstacle_lanes(track, state.image_shape, state.player)), False
+        return candidates, (estimate.status == "KNOWN" and len(candidates) == 1
+                            and not track.missed and not track.association_ambiguous)
+    if track.missed:
+        return (), False
+    if player_box is None or track.association_ambiguous:
+        return screen_lane_candidates(track.bbox, state.image_shape), False
+    return obstacle_lanes(track, state.image_shape, state.player), False
+
+
+def slot_order(item):
+    return obstacle_order(item[0])
 
 
 def obstacle_order(track):
@@ -67,20 +98,20 @@ def obstacle_order(track):
     return track.missed, -track.bbox[3], track.id
 
 
-def slot_values(track, candidates, observed_lane, state):
+def slot_values(track, candidates, observed_lane, state, player_box):
     height, width = state.image_shape
     x1, y1, x2, y2 = track.bbox
     center_x = (x1 + x2) / (2 * width)
     bottom = y2 / height
-    player_box = state.player.bbox
-    player_known = player_box is not None
+    player_known = player_box is not None and not track.missed
     relative_x = 0.0
     relative_bottom = 0.0
     if player_known:
         relative_x = center_x - (player_box[0] + player_box[2]) / (2 * width)
         relative_bottom = (y2 - player_box[3]) / height
-    velocity_known = track.velocity_y is not None and math.isfinite(track.velocity_y)
-    values = [float(True), float(not track.missed)]
+    velocity_known = (not track.missed and not track.association_ambiguous
+                      and track.velocity_y is not None and math.isfinite(track.velocity_y))
+    values = [1.0, float(not track.missed)]
     for class_id in range(len(SPLIT_TRAIN_CLASS_NAMES)):
         values.append(float(track.class_id == class_id))
     values.extend((
@@ -90,7 +121,7 @@ def slot_values(track, candidates, observed_lane, state):
         finite(track.velocity_y / height) if velocity_known else 0.0,
         float(velocity_known), finite(state.timestamp - track.last_seen, 0),
         float(track.association_ambiguous), float(observed_lane),
-        float(not observed_lane),
+        float(bool(candidates) and not observed_lane),
     ))
     for lane in range(LANES):
         values.append(float(lane in candidates))
@@ -110,31 +141,38 @@ class ObservationEncoder:
         height, width = state.image_shape
         if height <= 0 or width <= 0 or not math.isfinite(state.timestamp):
             raise ValueError("Invalid observation shape/timestamp")
-        if type(previous_action) is not int or previous_action not in range(5):
+        if (not isinstance(previous_action, (int, np.integer))
+                or isinstance(previous_action, (bool, np.bool_))
+                or previous_action not in range(len(ACTIONS))):
             raise ValueError("Previous action must be 0 through 4")
         player = state.player
-        box = player.bbox
+        box = valid_box(player.bbox, state.image_shape)
         dt = 0.0
         vx = vy = 0.0
         velocity_known = False
         if self.previous is not None:
-            old_time, old_box, old_shape = self.previous
+            old_time, old_box, old_shape, old_kind = self.previous
             dt = state.timestamp - old_time
             if dt <= 0:
                 raise ValueError("RL observation timestamps must strictly increase")
-            if box is not None and old_box is not None and old_shape == state.image_shape:
+            if (box is not None and old_box is not None and old_shape == state.image_shape
+                    and old_kind == player.bbox_kind and dt <= MAX_VELOCITY_GAP):
                 vx = ((box[0] + box[2]) - (old_box[0] + old_box[2])) / (2 * width * dt)
                 vy = ((box[1] + box[3]) - (old_box[1] + old_box[3])) / (2 * height * dt)
                 velocity_known = True
         observed_lane = valid_lane(player.lane)
-        provisional_lane = valid_lane(player.estimated_lane) and not observed_lane
+        provisional_lane = (box is not None and valid_lane(player.estimated_lane)
+                            and not observed_lane)
         lane = player.lane if observed_lane else player.estimated_lane if provisional_lane else None
         screen = player.localization.get("screen_lane", {})
         transition = player.transitioning
         if transition is None:
             transition = screen.get("transitioning")
-        candidate_lanes = tuple(x for x in player.lane_candidates if valid_lane(x))
-        if lane is not None:
+        candidate_lanes = lane_candidates(player.lane_candidates)
+        if box is None and not observed_lane:
+            candidate_lanes = ()
+            transition = None
+        if lane is not None and not candidate_lanes:
             candidate_lanes = (lane,)
         values = [float(box is not None)]
         if box is not None:
@@ -157,7 +195,11 @@ class ObservationEncoder:
         lanes = [[], [], []]
         unknown = []
         for track in state.tracks:
-            candidates, known = candidates_for(track, state)
+            if valid_box(track.bbox, state.image_shape) is None:
+                raise ValueError("Invalid obstacle bounding box; observation not encoded")
+            if not math.isfinite(track.last_seen) or track.last_seen > state.timestamp:
+                raise ValueError("Invalid obstacle timestamp; observation not encoded")
+            candidates, known = candidates_for(track, state, box)
             if len(candidates) == 1 and not track.association_ambiguous:
                 lanes[candidates[0]].append((track, candidates, known))
             else:
@@ -166,29 +208,30 @@ class ObservationEncoder:
                        finite(max(0, len(unknown) - UNKNOWN_SLOTS) / 10, 0)))
         for lane_tracks in lanes:
             values.append(finite(max(0, len(lane_tracks) - SLOTS_PER_LANE) / 10, 0))
-        for action in range(5):
+        for action in range(len(ACTIONS)):
             values.append(float(previous_action == action))
         for lane_tracks in lanes + [unknown]:
-            lane_tracks.sort(key=lambda item: obstacle_order(item[0]))
+            lane_tracks.sort(key=slot_order)
             limit = UNKNOWN_SLOTS if lane_tracks is unknown else SLOTS_PER_LANE
             for index in range(limit):
                 if index < len(lane_tracks):
                     track, candidates, known = lane_tracks[index]
-                    values.extend(slot_values(track, candidates, known and not track.association_ambiguous, state))
+                    values.extend(slot_values(track, candidates, known, state, box))
                 else:
                     values.extend([0.0] * len(SLOT_FIELDS))
-        self.previous = (state.timestamp, box, state.image_shape)
         vector = np.asarray(values, dtype=np.float32)
         if vector.shape != (len(FIELDS),) or not np.isfinite(vector).all():
             raise ValueError("RL observation encoder/schema mismatch or nonfinite values")
+        self.previous = (state.timestamp, box, state.image_shape, player.bbox_kind)
         return vector
 
 
 def schema():
-    return dict(version=VERSION, fields=FIELDS, shape=[len(FIELDS)], dtype="float32",
+    return dict(version=VERSION, revision=SCHEMA_REVISION, fields=FIELDS,
+                shape=[len(FIELDS)], dtype="float32", actions=ACTIONS,
                 bounds=[-1, 1], lanes=LANES, slots_per_lane=SLOTS_PER_LANE,
                 unknown_slots=UNKNOWN_SLOTS, max_obstacles=MAX_OBSTACLES,
                 velocity_units="image widths/heights per second, clipped to [-1, 1]",
                 ordering="left, center, right, unknown; fresh first, descending bottom, track ID",
                 lane_estimates="unverified screen candidates stay provisional",
-                temporal="previous player box velocity, obstacle tracker velocity, elapsed time")
+                temporal="consecutive compatible player boxes at most one second apart; fresh unambiguous obstacle velocity")

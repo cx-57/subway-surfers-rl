@@ -34,13 +34,26 @@ def save_model(model, path):
             staged.with_suffix(suffix).replace(path.with_suffix(suffix))
 
 
+def require_schema(manifest):
+    try:
+        stored = json.loads(manifest.read_text())
+    except (OSError, ValueError) as error:
+        raise ValueError(f"Missing or invalid observation schema: {manifest}") from error
+    if stored != json.loads(json.dumps(schema())):
+        raise ValueError(f"Observation schema does not match this RL encoder: {manifest}")
+
+
 def load_model(path, env=None, replay=None):
     path = Path(path)
-    stored = json.loads(path.with_suffix(".schema.json").read_text())
-    if stored != json.loads(json.dumps(schema())):
-        raise ValueError("Model observation schema does not match this RL encoder")
+    require_schema(path.with_suffix(".schema.json"))
+    if replay is not None:
+        replay = Path(replay)
+        if not replay.name.endswith(".replay.pkl"):
+            raise ValueError("Replay must have its original .replay.pkl name and schema sidecar")
+        require_schema(replay.with_name(replay.name.removesuffix(".replay.pkl") + ".schema.json"))
     model = DQN.load(path, env=env, device="cpu")
-    if tuple(model.observation_space.shape) != tuple(schema()["shape"]):
+    if (tuple(model.observation_space.shape) != tuple(schema()["shape"])
+            or model.action_space.n != len(schema()["actions"])):
         raise ValueError("Model observation dimensions do not match this RL encoder")
     if replay is not None:
         with Path(replay).open("rb") as stream:
@@ -50,7 +63,8 @@ def load_model(path, env=None, replay=None):
                 model.load_replay_buffer(stream)
         else:
             model.load_replay_buffer(replay)
-        if tuple(model.replay_buffer.observation_space.shape) != tuple(schema()["shape"]):
+        if (tuple(model.replay_buffer.observation_space.shape) != tuple(schema()["shape"])
+                or model.replay_buffer.action_space.n != len(schema()["actions"])):
             raise ValueError("Replay observation dimensions do not match this RL encoder")
     return model
 

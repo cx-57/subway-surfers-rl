@@ -79,3 +79,22 @@ Recordings, source images, labels, checkpoints, existing videos and the 113-valu
 observation layout are preserved. Recorder behavior, live video defaults, the
 50% confidence cutoff and proximity thresholds are unchanged. Automatic player
 ground contact and confirmed lanes remain unvalidated; UNKNOWN is intentional.
+
+
+## RL v3 hardening follow-up
+
+Reviewed the RL observation, checkpoint, capture/lifecycle, player and obstacle
+tracking, detector, control-validation and review paths. RL v3 retains 244
+features, but revision 1 explicitly distinguishes unknown/stale evidence and
+checks both model and replay schema metadata. The observation-only unit tests
+are independent of the optional SB3 dependencies. Timed validation checks
+actual dispatch lateness, not just captured-frame lateness; requesting a HUD
+filter now also enables it in the ordinary control-validation mode.
+
+This is a source-level audit and regression-test addition, not a verified live
+performance result. The full suite, trained detector accuracy, actual Chrome
+inputs, and game-over behavior still require testing in the configured local
+Mac environment. Automatic pose classification and general lane accuracy remain
+unverified; a replay buffer and policy from earlier schema revisions must not
+be resumed. No data, model weights, rewards or DQN action-selection behavior
+were changed.

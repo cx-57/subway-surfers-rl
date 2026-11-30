@@ -85,6 +85,7 @@ class ControlValidation:
         self.sender = sender or send_arrow
         self.schedule = SCHEDULE if schedule is None else schedule
         self.max_lateness = max_lateness
+        self.timed_trial = schedule is not None
         self.initial_lane = 1 if schedule is None else None
         self.start = None
         self.index = 0
@@ -142,7 +143,10 @@ class ControlValidation:
         try:
             if elapsed - due > self.max_lateness:
                 raise RuntimeError("Missed command deadline; check stopped without catching up")
+            # Capture time is not dispatch time: inference can consume the remaining budget.
             issued_at = monotonic()
+            if self.timed_trial and issued_at - self.start - due > self.max_lateness:
+                raise RuntimeError("Missed dispatch deadline; check stopped without catching up")
             self.sender(action)
             sent = True
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
@@ -169,5 +173,7 @@ class ControlValidation:
         if sent:
             # Wait for a later captured frame, not the pre-command observation.
             self.pending = dict(
-                action=action, lane=lane, sample_after=state.timestamp + state.observation_age + 0.6
+                action=action, lane=lane,
+                sample_after=(dispatch_finished_at if self.timed_trial
+                              else state.timestamp + state.observation_age) + 0.6
             )
