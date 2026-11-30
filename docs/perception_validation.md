@@ -1,5 +1,53 @@
 # Perception validation
 
+## Mac acceptance follow-up, 2026-11-30
+
+**Not ready for imitation-learning data collection.** The
+[complete acceptance report](verification_20261130.md) records all stage outcomes
+and exact local evidence paths. The historical sections below remain historical;
+they are not new acceptance measurements.
+
+Actual default-checkpoint MPS inference on all 367 current validation originals
+measured distance mAP50 **75.780%**. At confidence ≥.50 and matching IoU ≥.50,
+nearby precision was **86.920%**, recall **86.373%** (412 TP, 62 FP, 65 FN).
+Per-class AP50: blocking train 95.088%, ground barrier 91.363%, overhead barrier
+90.250%, bush 91.250%, small obstacle 3.827%, pillar 87.102%, ramp train 71.580%.
+The only nearby small obstacle was missed at the live cutoff; pillar precision
+was 40.678% and ramp recall 68.750%. These are previously inspected/same-session
+validation data, not evidence of unseen generalization.
+
+The asset audit checked all 1,172 image/label pairs against the manifest and
+found no missing files or hash discrepancies, with 805 train / 367 validation
+and no cross-split image hash overlap. Models and labels were not changed.
+Per-frame predictions, fixed-confidence errors, partial-object proxies, reviewed
+overlays and checkpoint hashes are under
+`models/evaluation/acceptance_20261130/`. Synchronized warmed median/p95 inference
+was 13.374/14.004 ms for obstacles and 9.184/9.485 ms for the player. Normal/fixed
+live observation nevertheless suffered roughly four-second cold-start stalls.
+
+The real RL-path replay processed 480 originals from three contiguous clips;
+all 244-value vectors matched the DQN tensor and passed geometry/mask checks.
+Selected physical rail paths still disagreed with single provisional obstacle
+lanes. Player movement was UNKNOWN in all 480 frames. Seven selected hand-marked
+visible-body boxes gave median approximate IoU .5622 and 4/7 IoU ≥.50; this was
+an overlay-inspected diagnostic sample, not independent player accuracy.
+
+Recomputing the earlier right-path train case from saved states still produced
+an ungated RIGHT warning at 32.111 s, after the reviewed 31.5–31.7 s crash.
+The earlier LEFT warning at 31.315 s did not establish successful avoidance.
+Fresh warmed HUD-gated control footage sent all four arrows; all 500 gated
+frames had zero movement recommendations. Right/left lane changes and jump
+were visible, while the pursuer obscured the roll. No matched latest-safe-input
+interval was established. The fixed trial stopped on HUD loss before its first
+scheduled tap, so the whole sequence is unverified.
+
+Detailed live RL recording also demonstrated a separate defect: moving crash
+frames entered normal transitions after HUD loss. The backend now waits without
+normal perception/replay or new keys until confirmed death/HUD recovery, excludes
+the wait from credited survival, and rejects HUDless freshness retries. This
+fix leaves the reward formula, YOLO models and DQN settings unchanged. See the
+acceptance report for failing-first tests and before/after frame evidence.
+
 ## Saved live recording
 
 I reviewed the 30-second recording in

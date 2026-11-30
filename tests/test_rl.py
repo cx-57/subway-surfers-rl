@@ -161,6 +161,95 @@ class EnvironmentTests(unittest.TestCase):
 
 
 class ChromeContractTests(unittest.TestCase):
+    def hud_loss_backend(self, frames):
+        from agent.capture import Frame
+        from agent.rl.chrome import ChromeBackend
+
+        backend = ChromeBackend.__new__(ChromeBackend)
+        backend.config = dict(terminal_grace_seconds=1.0)
+        backend.controller = Mock()
+        rng = np.random.default_rng(42)
+        hud = rng.integers(0, 255, (20, 20, 3), dtype=np.uint8)
+        death = rng.integers(0, 255, (20, 20, 3), dtype=np.uint8)
+        backend.gameplay_ui = GameOverDetector(hud, (0, 0, .2, .2))
+        backend.terminal = GameOverDetector(death, (.8, .8, 1, 1))
+        images = []
+        for timestamp, playing, terminal in frames:
+            image = np.zeros((100, 100, 3), np.uint8)
+            if playing:
+                image[:20, :20] = hud
+            if terminal:
+                image[80:, 80:] = death
+            images.append(Frame(image, timestamp, timestamp))
+        backend.source = iter(images).__next__
+        backend.last_gameplay_timestamp = 10.0
+        backend.last_motion = 10.0
+        backend.last_image = None
+        backend._process_fresh = lambda frame: (frame, state(frame.timestamp))
+        return backend
+
+    def test_moving_crash_frames_wait_for_death_without_replay_or_survival_credit(self):
+        backend = self.hud_loss_backend([
+            (10.2, False, False), (10.4, False, True), (10.6, False, True)])
+        with patch("agent.rl.chrome.monotonic", return_value=10.7):
+            sample, moving = backend._sample()
+        self.assertTrue(sample.terminal)
+        self.assertEqual(sample.state.timestamp, 10.6)
+        self.assertEqual(sample.terminal_at, 10.0)
+        self.assertAlmostEqual(sample.observation_wait_seconds, .4)
+        self.assertIsNone(sample.state.player.bbox)
+        self.assertFalse(moving)
+
+    def test_unconfirmed_hud_loss_aborts_without_inventing_death(self):
+        backend = self.hud_loss_backend([(10.2, False, False)])
+        with patch("agent.rl.chrome.monotonic", side_effect=[10.2, 11.3]):
+            with self.assertRaisesRegex(RuntimeError, "HUD"):
+                backend._sample()
+
+    def test_brief_hud_loss_can_recover_to_fresh_gameplay(self):
+        backend = self.hud_loss_backend([
+            (10.2, False, False), (10.3, True, False), (10.5, True, False)])
+        with patch("agent.rl.chrome.monotonic", return_value=10.6):
+            sample, _ = backend._sample()
+        self.assertFalse(sample.terminal)
+        self.assertEqual(sample.state.timestamp, 10.5)
+        self.assertEqual(sample.observation_wait_seconds, 0)
+        self.assertEqual(backend.last_gameplay_timestamp, 10.5)
+
+    def test_freshness_retry_rejects_crash_before_processing_replacement_pixels(self):
+        from agent.rl.chrome import ChromeBackend
+        backend = self.hud_loss_backend([(10.2, True, False), (10.4, False, False)])
+        processed = []
+
+        class SlowEngine:
+            max_age = .5
+
+            def process(self, frame):
+                processed.append(frame.timestamp)
+                sample = state(frame.timestamp)
+                sample.observation_age = .6 if frame.timestamp == 10.2 else .01
+                return sample
+
+        backend.engine = SlowEngine()
+        frame = backend.source()
+        with self.assertRaisesRegex(RuntimeError, "HUD"):
+            ChromeBackend._process_fresh(backend, frame)
+        self.assertEqual(processed, [10.2])
+
+    def test_terminal_grace_configuration_must_be_positive_and_finite(self):
+        from agent.rl.chrome import load_config
+        config = dict(region=dict(left=0, top=0, width=100, height=100),
+                      reset_commands=[dict(type="press", key="space")],
+                      game_over=dict(template="death.png"),
+                      start_ui=dict(template="start.png"),
+                      gameplay_ui=dict(template="hud.png"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "config.json"
+            for invalid in (0, -1, float("nan"), float("inf")):
+                path.write_text(json.dumps(dict(config, terminal_grace_seconds=invalid)))
+                with self.subTest(value=invalid), self.assertRaises(ValueError):
+                    load_config(path)
+
     def test_static_revive_offer_waits_for_confirmed_death_without_more_keys(self):
         from agent.rl.chrome import ChromeBackend
 
@@ -229,15 +318,15 @@ class ChromeContractTests(unittest.TestCase):
     def test_capture_retries_stale_inference_with_a_new_frame(self):
         from agent.rl.chrome import ChromeBackend
 
-        backend = ChromeBackend.__new__(ChromeBackend)
+        backend = self.hud_loss_backend([(1.0, True, False), (1.2, True, False)])
         stale, fresh = state(1), state(1.2)
         stale.observation_age = 0.9
         backend.engine = Mock(max_age=0.5)
         backend.engine.process.side_effect = [stale, fresh]
         backend.controller = Mock()
-        backend.source = Mock(return_value="new frame")
-        self.assertEqual(backend._process_fresh("old frame"), ("new frame", fresh))
-        backend.source.assert_called_once_with()
+        frame, result = ChromeBackend._process_fresh(backend, backend.source())
+        self.assertEqual(frame.timestamp, 1.2)
+        self.assertIs(result, fresh)
 
     def test_animated_ads_do_not_satisfy_gameplay_ui_gate(self):
         from agent.capture import Frame

@@ -96,7 +96,17 @@ rendering in Chrome, and DQN updates add real time. `--episode-seconds 120` boun
 each episode. At the limit the environment returns `truncated=True`, then reloads
 for the next episode. Game over returns `terminated=True`. The terminal patch
 must match twice over at least 0.1 seconds. Missing player boxes never mean death.
-After five seconds without visible motion, the watchdog waits for the game-over
+If the gameplay HUD disappears during an active episode, the backend withholds
+new keys and normal perception/replay samples. It waits up to
+`terminal_grace_seconds` (default 8 seconds) for positively confirmed game over
+or persistent HUD recovery. Unconfirmed HUD loss aborts; it does not invent a
+death. Confirmed death uses an empty terminal perception state and the last
+HUD-visible sample as a conservative inferred end, excluding the logged wait
+from survival credit. A recovered long interruption can still fail the normal
+transition timing limit. Freshness-retry captures also require the HUD before
+entering perception. Keep the HUD template/crop valid.
+
+With the HUD still visible, after five seconds without visible motion, the watchdog waits for the game-over
 marker. The timeout is 60 seconds total from the last visible motion. It sends
 no keys while waiting.
 If game over is confirmed, the last visible-motion timestamp becomes an inferred
@@ -416,11 +426,14 @@ visibility flag; without a HUD filter the ordinary check remains a diagnostic,
 not validated death recognition. The 150 ms limit concerns dispatch start,
 not when the game processes the event.
 
-This validation controller is separate from RL. The RL backend still checks
-focus, captures after action completion, waits for the configured terminal UI
-and handles freezing/truncation as documented above. Active-episode HUD loss
-does not itself terminate RL; delayed revive/game-over recognition and moving
-cutscenes are residual risks that must be checked visually.
+This validation controller is separate from RL. The RL backend checks focus,
+captures after action completion, waits for the configured terminal UI and
+handles freezing/truncation as documented above. The 2026-11-30 acceptance run
+demonstrated that moving crash frames previously entered ordinary transitions.
+The backend now gates active-episode HUD loss before perception and requires
+positive terminal evidence or HUD recovery. HUD loss does not itself prove
+death; physical impact timing and cutscenes that retain the HUD still need
+visual review.
 
 `scripts/distance_map.py` is the canonical distance-filtered AP CLI.
 `scripts/evaluate.py` invokes the same CLI when run directly, preserving
@@ -714,3 +727,35 @@ accuracy measurements were executed for the three changes described above.
 The historical 75.8% AP50, 17.1 FPS, nine selected lane matches and earlier
 warning timings are reference measurements in the perception report, not
 new acceptance results. All stages requiring the actual Mac remain pending.
+
+### Actual Mac verification, 2026-11-30
+
+The preceding status describes documentation time. The subsequent local run is
+reported in [the complete acceptance report](verification_20261130.md), with
+PASS/FAIL/BLOCKED outcomes, commands, exact measurements, evidence paths and
+remaining limitations. **The overall verdict is not ready for imitation-learning
+data collection.** No live policy training or imitation learning was started.
+
+On the M1 Mac, the final full suite ran 234 tests: 231 passed and three historical
+footage checks skipped. Actual MPS detector evaluation on 367 original validation
+frames measured 75.780% distance mAP50; fixed-confidence nearby precision/recall
+were 86.920%/86.373%. Small-obstacle coverage, pillar false positives and ramp
+recall remain inadequate. All 480 original-frame RL vectors matched the actual
+DQN input tensor, but selected physical obstacle lanes disagreed with provisional
+slot assignments and every movement output remained UNKNOWN.
+
+Two live no-op episodes confirmed death/reset behavior. Detailed capture exposed
+post-HUD crash frames entering replay; the narrow HUD-loss/freshness-retry fix
+above passed failing-first regression tests and live retesting. A warmed timed
+trial dispatched all four arrows within the dispatch-start deadline, with
+median/p95 active observation age 88/136 ms. Normal/fixed observation suffered
+approximately four-second cold inference stalls. Roll outcome and a complete
+fixed schedule remain unverified. The protocol's prior-stage gate therefore
+blocks the 64-step live training/evaluation stage. A separate 64-step **FakeBackend**
+SB3 test performed 14 gradient updates, saved/reloaded 64 finite replay entries
+and matching weights, and checked schema incompatibilities; it is not live proof.
+
+Evidence is under `models/evaluation/acceptance_20261130/`. Existing checkpoints,
+datasets, calibration and the user's README edit were preserved. The report
+also documents interrupted disk-full control captures and authorized cache
+cleanup, rather than treating incomplete output as a successful trial.

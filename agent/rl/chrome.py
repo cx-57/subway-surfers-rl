@@ -14,6 +14,7 @@ from agent.pipeline import Engine
 from agent.perception import Detector
 from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from agent.sources import ScreenSource
+from agent.state import GameState
 from .env import Sample
 from .lifecycle import GameOverDetector
 
@@ -139,7 +140,8 @@ def load_config(path):
         if not all(0 <= opening["click"][axis] < 1 for axis in ("x", "y")):
             raise ValueError("Opening screen click must be inside the gameplay crop")
     for name, default in (("reset_timeout", 15.0), ("freeze_seconds", 5.0),
-                          ("motion_threshold", 0.005), ("freeze_timeout_seconds", 60.0)):
+                          ("motion_threshold", 0.005), ("freeze_timeout_seconds", 60.0),
+                          ("terminal_grace_seconds", 8.0)):
         value = config.get(name, default)
         if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be positive and finite")
@@ -246,6 +248,7 @@ class ChromeBackend:
         if score >= self.terminal.threshold:
             raise RuntimeError("Gameplay HUD marker also matches the game-over UI; recalibrate-ui")
         self.last_state_timestamp = state.timestamp
+        self.last_gameplay_timestamp = state.timestamp
         return Sample(state, terminal, score)
 
     @staticmethod
@@ -286,6 +289,11 @@ class ChromeBackend:
     def _process_fresh(self, frame):
         # Recover from an isolated capture or inference spike before returning a sample.
         for attempt in range(3):
+            if attempt:
+                _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
+                _, death_score = self.terminal.update(frame.image, frame.timestamp)
+                if hud_score < self.gameplay_ui.threshold or death_score >= self.terminal.threshold:
+                    raise RuntimeError("Gameplay HUD lost during freshness retry; transition was not recorded")
             state = self.engine.process(frame)
             if 0 <= state.observation_age <= self.engine.max_age:
                 return frame, state
@@ -299,8 +307,33 @@ class ChromeBackend:
 
     def _sample(self):
         self.controller.check()
-        frame, state = self._process_fresh(self.source())
+        frame = self.source()
         terminal, score = self.terminal.update(frame.image, frame.timestamp)
+        _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
+        wait_started = frame.timestamp
+        if hud_score < self.gameplay_ui.threshold or terminal:
+            # Moving crash animations must not become ordinary replay transitions.
+            # HUD loss alone is not death: wait for positive UI evidence or abort.
+            deadline = monotonic() + self.config.get("terminal_grace_seconds", 8.0)
+            while not terminal:
+                if monotonic() >= deadline:
+                    raise RuntimeError("Gameplay HUD disappeared without confirmed game over; control stopped")
+                self.controller.wait(0.1)
+                frame = self.source()
+                terminal, score = self.terminal.update(frame.image, frame.timestamp)
+                playing, _ = self.gameplay_ui.update(frame.image, frame.timestamp)
+                if playing and not terminal:
+                    break
+            if terminal:
+                # No perception of revive/ad/menu pixels, and no stale player box.
+                state = GameState(frame.timestamp, frame.image.shape[:2],
+                                  observation_age=max(0.0, monotonic() - frame.timestamp),
+                                  timestamp_quality=frame.timestamp_quality)
+                return Sample(state, True, score,
+                              terminal_at=self.last_gameplay_timestamp,
+                              observation_wait_seconds=max(0.0, frame.timestamp - wait_started)), False
+        frame, state = self._process_fresh(frame)
+        self.last_gameplay_timestamp = state.timestamp
         small = self._small_image(frame.image)
         moving = False
         if self.last_image is not None:
