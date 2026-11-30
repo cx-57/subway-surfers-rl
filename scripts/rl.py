@@ -193,6 +193,7 @@ def main():
     parser.add_argument("--model", type=Path, help="DQN model for evaluation or training resume")
     parser.add_argument("--replay", type=Path, help="Replay buffer to restore with --model")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--no-save", action="store_true", help="Train in memory with terminal output only")
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
@@ -204,6 +205,8 @@ def main():
     parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
+    if args.no_save and (args.mode != "train" or args.output is not None):
+        parser.error("--no-save is for train and cannot be combined with --output")
     if args.countdown < 0 or args.episodes < 1 or args.steps < 1:
         parser.error("Countdown must be nonnegative; episodes/steps must be positive")
     if args.mode == "setup":
@@ -226,17 +229,20 @@ def main():
 
     config = load_config(args.config)
     output = args.output or Path("models/rl") / f"{args.mode}_{time_ns()}"
-    output.mkdir(parents=True, exist_ok=False)
-    (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+    if args.no_save:
+        output = None
+    else:
+        output.mkdir(parents=True, exist_ok=False)
+        (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     backend = ChromeBackend(config, args.checkpoint)
     env = Monitor(SubwayEnv(backend, action_seconds=args.action_seconds,
-                            max_episode_seconds=args.episode_seconds,
-                            gate_actions=args.mode != "check"),
-                  str(output / "episodes"))
+                            max_episode_seconds=args.episode_seconds),
+                  str(output / "episodes") if output is not None else None)
     try:
         # Model load happens before binding controls to the foreground Chrome window.
         model = load_model(args.model) if args.mode == "evaluate" else None
-        print(f"AUTOMATED CONTROL: focus the selected Chrome window. Output: {output}", flush=True)
+        destination = str(output) if output is not None else "terminal only"
+        print(f"AUTOMATED CONTROL: focus the selected Chrome window. Output: {destination}", flush=True)
         print("Switching away stops controls. PyAutoGUI's top-left mouse failsafe is enabled.", flush=True)
         countdown(args.countdown)
         if args.mode == "check":

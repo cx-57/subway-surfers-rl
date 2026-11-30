@@ -58,6 +58,16 @@ class FakeBackend:
 
 
 class ObservationTests(unittest.TestCase):
+    def test_ramp_and_blocking_train_use_distinct_features(self):
+        for class_id, label in ((0, "blocking_train"), (6, "ramp_train")):
+            with self.subTest(label=label):
+                sample = state(1)
+                sample.tracks = [Track(1, class_id, (40, 20, 60, 70), .9, 0, 1)]
+                vector = ObservationEncoder().encode(sample)
+                self.assertEqual(vector[FIELDS.index("obstacle0." + label)], 1)
+                other = "ramp_train" if class_id == 0 else "blocking_train"
+                self.assertEqual(vector[FIELDS.index("obstacle0." + other)], 0)
+
     def test_boxes_and_velocity_survive_unknown_geometry_and_missing_player(self):
         encoder = ObservationEncoder()
         sample = state(1, box=None)
@@ -169,60 +179,6 @@ class EnvironmentTests(unittest.TestCase):
         _, _, terminated, truncated, _ = env.step(0)
         self.assertFalse(terminated)
         self.assertTrue(truncated)
-
-    def test_live_gate_suppresses_movement_without_a_recommendation(self):
-        backend = FakeBackend()
-        env = SubwayEnv(backend, gate_actions=True)
-        env.reset()
-        _, _, _, _, info = env.step(1)
-        self.assertEqual(backend.actions, [0])
-        self.assertEqual(info["requested_action"], "LEFT")
-        self.assertEqual(info["action"], "NO_OP")
-
-    def test_live_gate_sends_only_jump_for_ground_barrier_in_front(self):
-        for box, action, expected in (
-            ((43, 50, 57, 75), 3, 3),
-            ((43, 50, 57, 75), 1, 3),
-            ((65, 50, 79, 75), 3, 0),
-            ((43, 85, 57, 99), 3, 0),
-        ):
-            with self.subTest(box=box, action=action):
-                backend = FakeBackend()
-                initial = state(10)
-                initial.player.estimated_lane = 1
-                initial.player.bbox_kind = "fullbody"
-                initial.tracks = [Track(1, 1, box, .9, 10, 10)]
-                initial.nearby_track_ids = [1]
-                with patch.object(backend, "reset", return_value=Sample(initial)):
-                    env = SubwayEnv(backend, gate_actions=True)
-                    env.reset()
-                    env.step(action)
-                self.assertEqual(backend.actions, [expected])
-
-    def test_live_gate_dodges_blocking_train_even_when_policy_waits(self):
-        backend = FakeBackend()
-        initial = state(10)
-        initial.player.estimated_lane = 2
-        initial.tracks = [Track(1, 0, (65, 50, 79, 75), .9, 10, 10)]
-        initial.nearby_track_ids = [1]
-        with patch.object(backend, "reset", return_value=Sample(initial)):
-            env = SubwayEnv(backend, gate_actions=True)
-            env.reset()
-            _, _, _, _, info = env.step(0)
-        self.assertEqual(backend.actions, [1])
-        self.assertEqual(info["obstacle_class_id"], 0)
-
-    def test_live_gate_dodges_an_approaching_train_before_nearby_threshold(self):
-        backend = FakeBackend()
-        initial = state(10)
-        initial.player.estimated_lane = 1
-        initial.tracks = [Track(1, 0, (45, 40, 55, 55), .50, 9.8, 10, velocity_y=20)]
-        initial.nearby_track_ids = []
-        with patch.object(backend, "reset", return_value=Sample(initial)):
-            env = SubwayEnv(backend, gate_actions=True)
-            env.reset()
-            env.step(0)
-        self.assertEqual(backend.actions, [1])
 
     def test_stale_pre_action_and_post_action_frames_are_rejected(self):
         backend = FakeBackend()
@@ -394,6 +350,21 @@ class ChromeContractTests(unittest.TestCase):
 
 
 class LearningTests(unittest.TestCase):
+    def test_in_memory_training_skips_file_logger_and_checkpoints(self):
+        env = SubwayEnv(FakeBackend())
+        try:
+            with redirect_stdout(io.StringIO()), patch("agent.rl.learning.save_model") as save, patch(
+                "agent.rl.learning.configure"
+            ) as file_logger:
+                model = train(env, None, steps=16, learning_starts=4,
+                              checkpoint_every=1, buffer_size=32)
+            self.assertEqual(model.num_timesteps, 16)
+            self.assertGreater(model._n_updates, 0)
+            save.assert_not_called()
+            file_logger.assert_not_called()
+        finally:
+            env.close()
+
     def test_interrupted_run_preserves_only_completed_replay_transitions(self):
         backend = FakeBackend()
         original_observe = backend.observe
@@ -425,7 +396,7 @@ class LearningTests(unittest.TestCase):
                           checkpoint_every=24, buffer_size=64)
             self.assertGreater(model._n_updates, 0)
             self.assertEqual(model.replay_buffer.size(), 48)
-            self.assertTrue((output / "dqn_24.zip").exists())
+            self.assertTrue((output / "dqn_27.zip").exists())
             restored = load_model(output / "dqn_final.zip", env,
                                   output / "dqn_final.replay.pkl")
             self.assertEqual(restored.replay_buffer.size(), 48)

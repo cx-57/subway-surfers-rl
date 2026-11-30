@@ -32,7 +32,7 @@ def screen_lane(box, shape):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def recommend(state, train_lookahead=False):
+def recommend(state):
     """Suggest an action, without pressing keys or inventing collision times."""
     player = state.player
     lane = player.lane if player.lane is not None else player.estimated_lane
@@ -52,17 +52,7 @@ def recommend(state, train_lookahead=False):
     obstacles = []
     threats = []
     for track in state.tracks:
-        if track.missed or track.confidence < CONFIDENCE:
-            continue
-        # Give approaching trains more lead time for a lane change.
-        early_train = (
-            train_lookahead and track.class_id == 0
-            and not track.association_ambiguous
-            and track.velocity_y is not None and track.velocity_y > 0
-            and track.bbox[3] >= 0.53 * height
-            and track.bbox[2] - track.bbox[0] >= 0.08 * width
-        )
-        if track.id not in nearby and not early_train:
+        if track.missed or track.confidence < CONFIDENCE or track.id not in nearby:
             continue
         # Ignore small obstacles clearly below the runner's feet in screen space.
         if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"

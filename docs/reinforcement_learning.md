@@ -123,15 +123,15 @@ Only load trusted local model/replay files (SB3 replay uses pickle).
 
 ## Observation and timing contract
 
-RL schema v1 is **151 float32 values**, bounded to [-1, 1]. It is separate from
+RL schema v2 is **159 float32 values**, bounded to [-1, 1]. It is separate from
 the observer's 141-value v3 lane-centric schema:
 
 - 15 globals: player presence, normalized xyxy box, normalized screen-center
   velocities and their availability mask, observation age, sample interval, and
   previous action as five one-hot values.
-- Eight obstacle slots with 17 values each: presence, observed/missed status,
+- Eight obstacle slots with 18 values each: presence, observed/missed status,
   normalized xyxy, confidence, normalized bottom-edge approach velocity and its
-  mask, time since seen, ambiguous association flag, and six-class one-hot label.
+  mask, time since seen, ambiguous association flag, and seven-class one-hot label (separate blocking and ramp trains).
 
 Slots prefer observed tracks, then largest screen-bottom coordinate, then track
 ID. This is a screen-proximity ordering, not distance or TTC. Velocities use image
@@ -142,10 +142,8 @@ IDs are used only to break sorting ties; they are not numerical policy inputs.
 The complete ordered schema is saved with every model and checked on load.
 
 Actions are `0=no-op, 1=left, 2=right, 3=jump/up, 4=roll/down`. A tap is immediately
-released. Live RL automatically changes lanes for a nearby blocker when vision
-identifies an open adjacent lane. A policy movement request can trigger the
-recommended jump or roll. Each tracked obstacle can trigger one tap. Logs
-record the requested, recommended, and executed actions.
+released. The selected action goes directly to the game during training and
+evaluation. Schema v2 requires a new policy and replay buffer.
 
 Capture timestamps and action issue/completion times use `time.monotonic()`.
 The backend captures a new frame only after the action completes plus the action
@@ -164,6 +162,10 @@ No reward depends on guessed lanes, action success, or uncalibrated TTC.
 
 ## Outputs and evaluation limits
 
+Use `scripts/rl.py train --no-save` for an in-memory run with terminal output.
+This mode creates no training output directory, logs, or checkpoints. The
+trained policy and replay changes are lost when that process exits.
+
 Each run has a new directory under `models/rl/` (or a new `--output` directory):
 
 - `dqn_<step>.zip`, `.replay.pkl`, `.schema.json`: periodic snapshots.
@@ -173,15 +175,16 @@ Each run has a new directory under `models/rl/` (or a new `--output` directory):
 - `transitions.jsonl`: timestamped actions, rewards and timing/lifecycle metrics.
 - `training.json`, `config.json`, `observation_schema.json`: run metadata.
 
-Periodic callbacks run before SB3 inserts the current transition, so a periodic
-replay snapshot can be one transition behind its filename's step. Final snapshots
-contain every transition successfully inserted by the learner.
+Periodic checkpoints become due at the configured interval and save before the
+next episode starts. This keeps disk writes out of the live action loop. The
+replay files use gzip compression, and the loader also accepts earlier
+uncompressed replay files.
 
 Evaluation alternates the order of random and deterministic DQN episodes on the
 same instance. It writes individual rows to `evaluation_episodes.jsonl` and means,
 standard deviations, truncation counts, and the DQN-minus-random survival
 difference to `evaluation.json`. Both policies use identical timing/reward limits.
-Random proposals are uniform over all five actions and use the same movement rules as DQN. Python seeds do not seed the
+Random proposals are uniform over all five actions and reach the game directly, as do DQN actions. Python seeds do not seed the
 external Chrome game, so these are repeated live trials, not matched seeded game
 states. An inaccurate death template can inflate survival for either policy.
 Review the check run and truncation counts before interpreting improvements.

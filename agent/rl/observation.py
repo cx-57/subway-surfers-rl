@@ -2,9 +2,9 @@
 
 import math
 import numpy as np
-from agent.detection import CLASS_NAMES, RAMP_TRAIN_ID
+from agent.detection import SPLIT_TRAIN_CLASS_NAMES
 
-VERSION = 1
+VERSION = 2
 MAX_OBSTACLES = 8
 GLOBAL_FIELDS = (
     "player_present", "player_x1", "player_y1", "player_x2", "player_y2",
@@ -14,7 +14,7 @@ GLOBAL_FIELDS = (
 SLOT_FIELDS = (
     "present", "observed", "x1", "y1", "x2", "y2", "confidence",
     "approach_velocity", "velocity_known", "time_since_seen", "association_ambiguous",
-) + tuple(CLASS_NAMES)
+) + SPLIT_TRAIN_CLASS_NAMES
 FIELDS = list(GLOBAL_FIELDS)
 for slot in range(MAX_OBSTACLES):
     for name in SLOT_FIELDS:
@@ -80,9 +80,8 @@ class ObservationEncoder:
                 finite(state.timestamp - track.last_seen, 0),
                 float(track.association_ambiguous),
             ])
-            track_class = 0 if track.class_id == RAMP_TRAIN_ID else track.class_id
-            for class_id in range(len(CLASS_NAMES)):
-                values.append(float(track_class == class_id))
+            for class_id in range(len(SPLIT_TRAIN_CLASS_NAMES)):
+                values.append(float(track.class_id == class_id))
         values.extend([0.0] * ((MAX_OBSTACLES - len(tracks)) * len(SLOT_FIELDS)))
         self.previous = (state.timestamp, box, state.image_shape)
         return np.asarray(values, dtype=np.float32)

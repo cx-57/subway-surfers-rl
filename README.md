@@ -182,13 +182,11 @@ versions; current measurements do not assume a future Mac's performance.
 
 ## Reinforcement learning
 
-RL reads gameplay through the same obstacle and player detectors as the live
-observer. It sends a move only for a nearby obstacle in the estimated player
-lane. Vision handles lane changes automatically when it identifies an open
-adjacent lane. The policy decides when to attempt a jump or roll.
-Ground barriers, bushes and small obstacles use jump. Overhead barriers use
-roll. Blocking trains and pillars can trigger a move to an adjacent lane, within
-the lane bounds. Ramps and uncertain positions keep the runner idle.
+RL reads gameplay through the obstacle and player detectors. DQN chooses
+wait, left, right, jump, or roll, and the game receives that action directly.
+Vision provides box, timing, and class features, including separate blocking
+and ramp train labels. The policy learns from survival time and a death penalty.
+Use a fresh run for observation schema v2.
 
 On macOS, install the RL dependencies and run setup once for each game framing:
 
@@ -207,8 +205,7 @@ the green PLAY screen before starting training:
 ```
 
 Training creates a timestamped folder under `models/rl/`. Each step is one
-decision, including waiting. The transition log records requested actions,
-executed actions, obstacle counts and timing. Use the saved `dqn_final.zip`
+decision, including waiting. The transition log records executed actions, obstacle counts, and timing. Use the saved `dqn_final.zip`
 with `scripts/rl.py evaluate --model PATH --episodes 5`. See the
 [RL guide](docs/reinforcement_learning.md) for opening-screen setup, platform
 commands, and evaluation details.

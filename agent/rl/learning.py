@@ -1,11 +1,15 @@
 """Small SB3 DQN runner and sequential random-policy comparison on one instance."""
 
+import gzip
+from io import BufferedReader, BufferedWriter
 import json
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import numpy as np
 from stable_baselines3 import DQN
 from stable_baselines3.common.callbacks import BaseCallback
-from stable_baselines3.common.logger import configure
+from stable_baselines3.common.logger import HumanOutputFormat, Logger, configure
 from .observation import schema
 
 
@@ -19,9 +23,15 @@ def json_value(value):
 
 def save_model(model, path):
     path = Path(path)
-    model.save(path)
-    model.save_replay_buffer(path.with_suffix(".replay.pkl"))
-    path.with_suffix(".schema.json").write_text(json.dumps(schema(), indent=2) + "\n")
+    # Finish all files before publishing any of them.
+    with TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder) / path.name
+        model.save(staged)
+        with BufferedWriter(gzip.open(staged.with_suffix(".replay.pkl"), "wb", compresslevel=1)) as stream:
+            model.save_replay_buffer(stream)
+        staged.with_suffix(".schema.json").write_text(json.dumps(schema(), indent=2) + "\n")
+        for suffix in (".replay.pkl", ".schema.json", ".zip"):
+            staged.with_suffix(suffix).replace(path.with_suffix(suffix))
 
 
 def load_model(path, env=None, replay=None):
@@ -31,7 +41,13 @@ def load_model(path, env=None, replay=None):
         raise ValueError("Model observation schema does not match this RL encoder")
     model = DQN.load(path, env=env, device="cpu")
     if replay is not None:
-        model.load_replay_buffer(replay)
+        with Path(replay).open("rb") as stream:
+            compressed = stream.read(2) == bytes((31, 139))
+        if compressed:
+            with BufferedReader(gzip.open(replay, "rb")) as stream:
+                model.load_replay_buffer(stream)
+        else:
+            model.load_replay_buffer(replay)
     return model
 
 
@@ -41,6 +57,7 @@ class TrainingLog(BaseCallback):
         self.output = Path(output)
         self.checkpoint_every = checkpoint_every
         self.stream = None
+        self.checkpoint_due = False
 
     def _on_training_start(self):
         self.stream = (self.output / "transitions.jsonl").open("a")
@@ -54,8 +71,14 @@ class TrainingLog(BaseCallback):
             self.stream.write(json.dumps(row, allow_nan=False, default=json_value) + "\n")
         self.stream.flush()
         if self.n_calls % self.checkpoint_every == 0:
-            save_model(self.model, self.output / f"dqn_{self.num_timesteps}")
+            self.checkpoint_due = True
         return True
+
+    def checkpoint_before_reset(self):
+        if self.checkpoint_due:
+            # The previous transition is stored and the next round hasn't started.
+            save_model(self.model, self.output / f"dqn_{self.num_timesteps}")
+            self.checkpoint_due = False
 
     def close(self):
         if self.stream is not None:
@@ -68,9 +91,10 @@ def train(env, output, steps=10_000, seed=0, checkpoint_every=1000,
         raise ValueError("Invalid training step/buffer limits")
     if replay is not None and resume is None:
         raise ValueError("Restoring replay requires a model checkpoint")
-    output = Path(output)
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "observation_schema.json").write_text(json.dumps(schema(), indent=2) + "\n")
+    if output is not None:
+        output = Path(output)
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "observation_schema.json").write_text(json.dumps(schema(), indent=2) + "\n")
     if resume is not None:
         model = load_model(resume, env, replay)
     else:
@@ -80,8 +104,13 @@ def train(env, output, steps=10_000, seed=0, checkpoint_every=1000,
                     target_update_interval=500, exploration_fraction=0.3,
                     exploration_final_eps=0.05, policy_kwargs=dict(net_arch=[64, 64]),
                     verbose=1)
-    model.set_logger(configure(str(output), ["stdout", "csv"]))
-    callback = TrainingLog(output, checkpoint_every)
+    callback = None
+    if output is None:
+        model.set_logger(Logger(None, [HumanOutputFormat(sys.stdout)]))
+    else:
+        model.set_logger(configure(str(output), ["stdout", "csv"]))
+        callback = TrainingLog(output, checkpoint_every)
+        env.unwrapped.before_reset = callback.checkpoint_before_reset
     status, error = "completed", None
     try:
         model.learn(total_timesteps=steps, callback=callback,
@@ -90,15 +119,19 @@ def train(env, output, steps=10_000, seed=0, checkpoint_every=1000,
         status, error = "interrupted", str(exc)
         raise
     finally:
-        callback.close()
+        env.unwrapped.before_reset = None
         model.logger.close()
-        # Preserve completed replay transitions even when focus/capture stops a run.
-        save_model(model, output / "dqn_final")
-        (output / "training.json").write_text(json.dumps(dict(
-            status=status, error=error, timesteps=model.num_timesteps, seed=model.seed,
-            requested_steps=steps, buffer_size=model.buffer_size,
-            learning_starts=model.learning_starts,
-        ), indent=2) + "\n")
+        if callback is not None:
+            callback.close()
+            # Preserve completed transitions even when focus or capture stops a run.
+            save_model(model, output / "dqn_final")
+            (output / "training.json").write_text(json.dumps(dict(
+                status=status, error=error, timesteps=model.num_timesteps, seed=model.seed,
+                requested_steps=steps, buffer_size=model.buffer_size,
+                learning_starts=model.learning_starts,
+            ), indent=2) + "\n")
+        else:
+            print(f"Training {status} at step {model.num_timesteps}. In-memory run.", flush=True)
     return model
 
 
