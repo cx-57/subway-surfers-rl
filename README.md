@@ -172,6 +172,7 @@ versions; current measurements do not assume a future Mac's performance.
 
 - Preserve source-image bytes, dimensions and aspect ratios. Keep overlays/crops separate.
 - `data/training/` holds the curated originals, labels and explicit 607/322 train/validation lists. `data/raw/` is for new recordings. See `data/README.md` for the cleanup record and folder layout.
+- Older raw recordings may be stored in iCloud without a local download on this Mac. Download the individual clip you need for replay or relabeling. The curated training inputs are under the dataset folders.
 - Label only recognizable visible extents; preserve correct labels, record corrections/provenance, and exclude ambiguous frames. Predictions are review candidates, not ground truth.
 - The original recording retains its chronological train ≤780 / validation ≥850 split and gap. New clips have fixed recording-level assignments in the manifest. Never train on validation data or treat previously inspected clips as an untouched independent test.
 - Use real screenshots. Compare one training change at a time with matched seeds/budgets; avoid significant rotation, perspective warp and vertical flips. Never paste objects permanently into datasets.
@@ -211,6 +212,9 @@ with `scripts/rl.py evaluate --model PATH --episodes 5`. See the
 commands, and evaluation details.
 
 ## Perception validation follow-up
+
+See the [perception validation report](docs/perception_validation.md) for measured
+results, examples, and the checks still open.
 
 Validate player ground contact/animation and lane estimates through manual lane
 changes, then obstacle footprints and collision/action timing on a fresh recording.
