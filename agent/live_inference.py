@@ -8,6 +8,7 @@ from .detection import CONFIDENCE, nearby_indexes
 from .player import PlayerEstimator
 from .state import GameState, LaneEstimate, Recommendation
 from .tracking import ObstacleTracker
+from .track_geometry import TrackedLaneGeometry
 
 
 def screen_lane_candidates(box, shape):
@@ -57,6 +58,52 @@ def obstacle_lanes(track, shape, player):
     return candidates
 
 
+def assign_provisional_lanes(tracks, shape, player, geometry, frame_id):
+    """Share current rail evidence and conservative fallback across live and RL.
+
+    A fixed image column is sensitive to camera displacement and train sides.
+    Without supported rails keep that uncertainty in the candidate masks.
+    """
+    height, width = shape
+    for track in tracks:
+        if track.missed or track.lane.candidates:
+            continue
+        if geometry.valid:
+            estimate = geometry.provisional_box_lanes(track.bbox, shape, frame_id, track.class_id)
+            if estimate.candidates:
+                track.lane = estimate
+                continue
+        x1, _, x2, bottom = track.bbox
+        spread = .20 * max(.20, min(1.25, (bottom / height - .20) / .65))
+        boundaries = (-float("inf"), .5 - spread / 2, .5 + spread / 2, float("inf"))
+        left = right = (x1 + x2) / (2 * width)
+        if track.class_id in (0, 6) and ((x2 - x1) / width > .24 or bottom >= height - 1):
+            left, right = x1 / width, x2 / width
+        # Six percent of capture width covers a meaningful camera/footprint
+        # displacement; unlike a point estimate it can preserve adjacent lanes.
+        candidates = tuple(lane for lane in range(3)
+                           if right + .06 >= boundaries[lane]
+                           and left - .06 <= boundaries[lane+1])
+        track.lane = LaneEstimate(candidates, "ESTIMATED" if len(candidates) == 1 else "AMBIGUOUS",
+                                  "Unverified screen interval; camera and footprint uncertain")
+
+
+def align_player_to_rails(player, geometry, shape, frame_id, previous=(None, None)):
+    """Keep provisional player and obstacle candidates in the same coordinates."""
+    if not geometry.valid or player.lane is not None or player.bbox is None:
+        return (None, None)
+    estimate = geometry.player_candidates(player.bbox, shape, frame_id)
+    player.lane_candidates = estimate.candidates or (0, 1, 2)
+    player.estimated_lane = (estimate.candidates[0] if len(estimate.candidates) == 1 else None)
+    player.lane_reason = estimate.reason
+    lane, timestamp = player.estimated_lane, player.timestamp
+    stable = (lane is not None and lane == previous[0] and timestamp is not None
+              and previous[1] is not None and 0 < timestamp - previous[1] <= .35)
+    player.localization['rail_lane'] = dict(candidates=list(player.lane_candidates),
+                                          provisional=True, stable=stable, transitioning=not stable)
+    return (lane, timestamp)
+
+
 def approaching_ground_barrier(track, player, shape):
     """Estimate screen-space closure for an early, read-only jump warning."""
     if (track.class_id != 1 or player.bbox_kind != "fullbody"
@@ -76,7 +123,7 @@ def recommend(state):
     """Suggest an action, without pressing keys or inventing collision times."""
     player = state.player
     lane = player.lane if player.lane is not None else player.estimated_lane
-    screen = player.localization.get("screen_lane", {})
+    screen = player.localization.get("rail_lane", player.localization.get("screen_lane", {}))
     if (
         not math.isfinite(state.observation_age)
         or not 0 <= state.observation_age <= state.max_observation_age
@@ -97,7 +144,7 @@ def recommend(state):
         if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"
                 and track.bbox[3] > player.bbox[3] + 0.08 * state.image_shape[0]):
             continue
-        candidates = obstacle_lanes(track, state.image_shape, player)
+        candidates = track.lane.candidates or obstacle_lanes(track, state.image_shape, player)
         if track.id not in nearby and (
             candidates != (lane,) or not approaching_ground_barrier(track, player, state.image_shape)
         ):
@@ -168,6 +215,8 @@ class LiveEngine:
         self.gameplay_visible = False
         self.player = PlayerEstimator(visual=True)
         self.tracker = ObstacleTracker()
+        self.provisional_geometry = TrackedLaneGeometry()
+        self.rail_player_history = (None, None)
 
     def process(self, frame):
         started = perf_counter()
@@ -176,6 +225,8 @@ class LiveEngine:
             playing, _ = self.gameplay_hud.update(frame.image, frame.timestamp)
             self.gameplay_visible = playing
             if not playing:
+                self.provisional_geometry.reset()
+                self.rail_player_history = (None, None)
                 self.tracker.update([], frame.timestamp, shape)
                 if self.player.lane_tracker is not None:
                     self.player.lane_tracker.reset()
@@ -189,12 +240,18 @@ class LiveEngine:
         detections = self.detector.detect(frame.image, frame.timestamp)
         tracks = self.tracker.update(detections, frame.timestamp, shape)
         player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
+        excluded = [d.bbox for d in detections] + ([player.bbox] if player.bbox is not None else [])
+        geometry = self.provisional_geometry.estimate(
+            frame.image, frame.timestamp, str(frame.frame_id), excluded)
+        self.rail_player_history = align_player_to_rails(
+            player, geometry, shape, str(frame.frame_id), self.rail_player_history)
+        for track in tracks:
+            track.lane = LaneEstimate()
+        assign_provisional_lanes(tracks, shape, player, geometry, str(frame.frame_id))
         # Expired observations stay internal to association, never on the overlay.
         observed = []
         for track in tracks:
             if not track.missed:
-                candidates = obstacle_lanes(track, shape, player)
-                track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
                 observed.append(track)
         predictions = []
         for track in observed:

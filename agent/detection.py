@@ -12,6 +12,17 @@ DEFAULT_OBSTACLE_CHECKPOINT = ROOT / "models/blocking_train_audited/weights/best
 DEFAULT_PLAYER_CHECKPOINT = ROOT / "models/player_detector/best.pt"
 
 CONFIDENCE = 0.5
+# Selected on retained validation predictions, not an unseen accuracy estimate.
+# Keep raw checkpoint/AP inference at CONFIDENCE; apply only to live detections.
+LIVE_PILLAR_CONFIDENCE = 0.8
+
+
+def live_detection_accepted(class_id, confidence, base_confidence=CONFIDENCE):
+    """Apply the live class operating point without changing raw evaluation."""
+    threshold = max(base_confidence, LIVE_PILLAR_CONFIDENCE) if class_id == 5 else base_confidence
+    return confidence >= threshold
+
+
 CLASS_NAMES = ('train', 'ground_barrier', 'overhead_barrier', 'bush', 'small_obstacle', 'pillar')
 LEGACY_CLASS_NAMES = CLASS_NAMES[:3]
 RAMP_TRAIN_ID = len(CLASS_NAMES)

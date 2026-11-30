@@ -9,7 +9,7 @@ import numpy as np
 from .state import Detection
 from .detection import (
     CONFIDENCE, DEFAULT_OBSTACLE_CHECKPOINT, IncompleteNMS,
-    complete_nms, validate_checkpoint_classes,
+    complete_nms, validate_checkpoint_classes, live_detection_accepted,
 )
 
 
@@ -19,6 +19,22 @@ def _load_model(path):
     from ultralytics import YOLO
 
     return YOLO(str(path))
+
+
+def warm_models(detector, player_localizer, image, timestamp=0.0):
+    """Warm retained YOLOs without touching engine or template-tracker histories.
+
+    Use the actual capture shape; learned player localization applies its normal
+    corridor crop. Outputs are deliberately discarded before gameplay begins.
+    """
+    from .player_vision import LearnedPlayerLocalizer
+
+    started = perf_counter()
+    detector.detect(image, timestamp)
+    if isinstance(player_localizer, LearnedPlayerLocalizer):
+        player_localizer.device = detector.device
+        player_localizer.locate(image, timestamp)
+    return (perf_counter() - started) * 1000
 
 
 class Detector:
@@ -100,6 +116,8 @@ class Detector:
         ):
             if int(class_id) < 0 or int(class_id) >= len(self.class_names):
                 raise RuntimeError(f"Unexpected detector class ID {class_id}")
+            if not live_detection_accepted(int(class_id), float(confidence), self.confidence):
+                continue
             detection = Detection(
                 int(class_id), float(confidence), tuple(map(float, box)), float(timestamp)
             )

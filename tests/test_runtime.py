@@ -48,7 +48,8 @@ class RuntimeTests(unittest.TestCase):
 
     def test_opt_in_live_check_logs_commands_and_lane_observations(self):
         def frames():
-            for timestamp in (0.0, 5.0, 5.8):
+            # The initial capture warms models and is excluded from control time.
+            for timestamp in (-1.0, 0.0, 5.0, 5.8):
                 yield Frame(
                     np.zeros((60, 100, 3), np.uint8),
                     timestamp,

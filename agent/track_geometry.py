@@ -230,3 +230,125 @@ class TrackGeometry:
             "lane_rows": rows,
         }
         return geometry
+
+
+class TrackedLaneGeometry:
+    """Short-lived provisional transport, supported by current ground pixels.
+
+    A successful rail estimate is the only age-renewing source. Optical flow
+    cannot turn an old rail calibration into fresh measured ground evidence.
+    Callers must exclude every observed obstacle and player box in original pixels.
+    """
+
+    def __init__(self, config=None):
+        self.estimator = TrackGeometry(config)
+        self.reset()
+
+    def reset(self):
+        self.previous = None
+        self.last_diagnostics = {}
+
+    @staticmethod
+    def _ground_mask(shape, boxes, scale, size):
+        mask = np.zeros((size[1], size[0]), np.uint8)
+        mask[round(.55 * size[1]):round(.95 * size[1])] = 255
+        for box in boxes:
+            x1, y1, x2, y2 = np.asarray(box, dtype=float) * scale
+            if not np.isfinite([x1, y1, x2, y2]).all():
+                raise ValueError("nonfinite exclusion")
+            cv2.rectangle(mask, (round(x1) - 5, round(y1) - 5),
+                          (round(x2) + 5, round(y2) + 5), 0, -1)
+        return mask
+
+    def estimate(self, image, timestamp, frame_id, exclude_boxes=()):
+        fresh = self.estimator.estimate(image, frame_id)
+        old = self.previous
+        self.previous = None  # Any rejected transition breaks the chain.
+        result = Geometry({**fresh.config, "provisional": True}) if fresh.valid else fresh
+        try:
+            timestamp = float(timestamp)
+            if not np.isfinite(timestamp):
+                raise ValueError("nonfinite timestamp")
+            if not isinstance(image, np.ndarray) or image.dtype != np.uint8 or image.ndim != 3:
+                raise ValueError("invalid image")
+            h, w = image.shape[:2]
+            scale = min(1., 640 / w)
+            size = (round(w * scale), round(h * scale))
+            gray = cv2.resize(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), size)
+            mask = self._ground_mask(image.shape, tuple(exclude_boxes), scale, size)
+            source_time = timestamp
+            if not fresh.valid:
+                if (old is None or old[0] != image.shape or not frame_id or frame_id == old[7]
+                        or not 0 < timestamp - old[1] <= .25
+                        or timestamp - old[2] > .5):
+                    raise ValueError("No recent compatible rail source")
+                _, _, source_time, previous_gray, previous_mask, geometry, _, _ = old
+                points = cv2.goodFeaturesToTrack(previous_gray, 300, .02, 8, mask=previous_mask)
+                if points is None or len(points) < 12:
+                    raise ValueError("Insufficient unmasked ground features")
+                moved, status, error = cv2.calcOpticalFlowPyrLK(previous_gray, gray, points, None)
+                if moved is None:
+                    raise ValueError("Ground flow unavailable")
+                back, back_status, _ = cv2.calcOpticalFlowPyrLK(gray, previous_gray, moved, None)
+                if back is None:
+                    raise ValueError("Backward ground flow unavailable")
+                p, q = points[:, 0], moved[:, 0]
+                pixels = np.rint(q).astype(int)
+                inside = ((pixels[:, 0] >= 0) & (pixels[:, 0] < size[0])
+                          & (pixels[:, 1] >= 0) & (pixels[:, 1] < size[1]))
+                keep = (status.ravel() > 0) & (back_status.ravel() > 0) & inside
+                keep &= np.linalg.norm(back[:, 0] - p, axis=1) <= 1.
+                keep &= (error.ravel() < 25) & (np.linalg.norm(q - p, axis=1) < 80)
+                keep[inside] &= mask[pixels[inside, 1], pixels[inside, 0]] > 0
+                p, q = p[keep], q[keep]
+                if len(p) < 12:
+                    raise ValueError("Insufficient consistent current ground flow")
+                matrix, inliers = cv2.findHomography(p, q, cv2.RANSAC, 1.5)
+                if matrix is None or inliers is None or not np.isfinite(matrix).all():
+                    raise ValueError("Invalid ground homography")
+                accepted = inliers.ravel() > 0
+                p, q = p[accepted], q[accepted]
+                if len(p) < 12 or accepted.mean() < .65:
+                    raise ValueError("Under-supported ground homography")
+                for support in (p, q):
+                    span = np.ptp(support, axis=0)
+                    area = cv2.contourArea(cv2.convexHull(support))
+                    if span[0] < .25 * size[0] or span[1] < .12 * size[1] or area < .025 * size[0] * size[1]:
+                        raise ValueError("Ground inliers are not spatially spread")
+                residual = cv2.perspectiveTransform(p[:, None], matrix)[:, 0] - q
+                if np.quantile(np.linalg.norm(residual, axis=1), .95) > 1.5:
+                    raise ValueError("Ground homography residual too high")
+                # Reject folds, extreme scale and near-singular projective maps.
+                if abs(matrix[2, 0]) * size[0] + abs(matrix[2, 1]) * size[1] > .25:
+                    raise ValueError("Excessive ground perspective change")
+                singular = np.linalg.svd(matrix[:2, :2], compute_uv=False)
+                if np.linalg.det(matrix[:2, :2]) <= 0 or min(singular) < .7 or max(singular) > 1.4:
+                    raise ValueError("Degenerate ground homography")
+                endpoints = np.float32([[[row[lane] * size[0], row[0] * size[1]]
+                                        for lane in (1, 2, 3)] for row in (geometry.rows[0], geometry.rows[-1])])
+                projected = cv2.perspectiveTransform(endpoints.reshape(-1, 1, 2), matrix).reshape(2, 3, 2)
+                top, bottom = projected[0], projected[1]
+                low, high = max(top[:, 1]), min(bottom[:, 1])
+                if not np.isfinite(projected).all() or high - low < .10 * size[1] or np.any(bottom[:, 1] <= top[:, 1]):
+                    raise ValueError("Transported rail depth collapsed")
+                rows = []
+                for y in (low, (low + high) / 2, high):
+                    xs = top[:, 0] + (bottom[:, 0] - top[:, 0]) * (y - top[:, 1]) / (bottom[:, 1] - top[:, 1])
+                    if min(np.diff(xs)) < .04 * size[0]:
+                        raise ValueError("Transported lanes overlap")
+                    rows.append([float(y / size[1])] + (xs / size[0]).tolist())
+                result = Geometry({"lane_rows": rows, "aspect_ratio": w / h,
+                                   "automatic": True, "provisional": True,
+                                   "source_frame": str(frame_id), "valid_frames": [str(frame_id).split("/")[-1]],
+                                   "provenance": {"method": "current ground optical flow / RANSAC",
+                                                  "scope": "current frame only; transported rail hypothesis"}})
+            if result.valid:
+                self.previous = (image.shape, timestamp, source_time, gray, mask, result, scale, frame_id)
+            self.last_diagnostics = {"accepted": result.valid, "reason": result.reason,
+                                     "propagated": result.valid and not fresh.valid}
+            return result
+        except (ValueError, TypeError, cv2.error, ZeroDivisionError) as exc:
+            result = Geometry()
+            result.reason = "Optical rail geometry unavailable: " + str(exc)
+            self.last_diagnostics = {"accepted": False, "reason": result.reason, "propagated": False}
+            return result

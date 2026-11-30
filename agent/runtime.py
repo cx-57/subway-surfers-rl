@@ -17,7 +17,7 @@ from time import monotonic, sleep, time_ns
 
 import cv2
 from .pipeline import Engine, StateLog, write_schema
-from .perception import Detector
+from .perception import Detector, warm_models
 from .detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from .visualization import render, render_live, toggle_key
 from .video import VideoRecorder
@@ -249,6 +249,7 @@ def run(frames, args, mode, mailbox=None):
     wall_start = monotonic()
     first_timestamp = None
     stale_dropped = 0
+    warmup_ms = None
     geometry_valid_frames = 0
     geometry_failure_reasons = {}
     player_localized_frames = 0
@@ -260,15 +261,14 @@ def run(frames, args, mode, mailbox=None):
     try:
         # Every frame follows the same path in replay and live observation.
         with StateLog(output / "states.jsonl") as log:
-            if schedule is not None:
+            if mode == "live":
                 frames = iter(frames)
                 warmup = next(frames, None)
                 if warmup is None:
-                    raise RuntimeError("No frames available to warm up the timed trial")
-                detector.detect(warmup.image, warmup.timestamp)
-                if engine.player.localizer is not None:
-                    engine.player.localizer.locate(warmup.image, warmup.timestamp)
-                print("TIMED TRIAL READY — start the round in Chrome.", flush=True)
+                    raise RuntimeError("No frames available to warm up live models")
+                warmup_ms = warm_models(detector, engine.player.localizer,
+                                        warmup.image, warmup.timestamp)
+                print("READY — live models warmed; start the round in Chrome.", flush=True)
             for frame in frames:
                 before = monotonic()
                 if (
@@ -409,6 +409,7 @@ def run(frames, args, mode, mailbox=None):
             checkpoint_classes=list(getattr(detector, "class_names", ())),
             fallback_reason=detector.fallback_reason,
             model_load_ms=model_load_ms,
+            warmup_ms=warmup_ms,
             timings=metrics.summary(),
             tracker=engine.tracker.metrics,
             vision=dict(
@@ -437,7 +438,9 @@ def run(frames, args, mode, mailbox=None):
                 if validator
                 else "No keyboard input. "
             )
-            + "Replay timestamp quality is logged per row. Unknown player/geometry/TTC are not measured accuracy. Detector cold-start is included in first-frame loop timing.",
+            + "Replay timestamp quality is logged per row. Unknown player/geometry/TTC are not measured accuracy. "
+            + ("Live model warmup is excluded from gameplay histories and frame timing."
+               if mode == "live" else "Replay detector cold-start is included in first-frame loop timing."),
         )
         (output / "benchmark.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
         print(json.dumps(report, indent=2), flush=True)

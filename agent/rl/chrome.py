@@ -11,7 +11,7 @@ from time import monotonic, sleep
 import cv2
 import numpy as np
 from agent.pipeline import Engine
-from agent.perception import Detector
+from agent.perception import Detector, warm_models
 from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from agent.sources import ScreenSource
 from agent.state import GameState
@@ -171,7 +171,11 @@ class ChromeBackend:
             self.player_localizer = LearnedPlayerLocalizer(player_weights, self.detector.device)
         # Warm the same input shape that live capture will use.
         region = config["region"]
-        self.detector.detect(np.zeros((region["height"], region["width"], 3), np.uint8), 0.0)
+        self.warmup_ms = warm_models(
+            self.detector, self.player_localizer,
+            np.zeros((region["height"], region["width"], 3), np.uint8),
+        )
+        print("READY — RL models warmed; gameplay can start.", flush=True)
         self.source = ScreenSource(config["region"], fps=60)
         self.controller = None
         self.locked = False
@@ -237,7 +241,7 @@ class ChromeBackend:
         # A new engine clears tracks, player flow, and all episode histories.
         # Ad frames were used only for UI matching, never perception or replay.
         self.engine = Engine(detector=self.detector,
-                             settings=dict(automatic_geometry=False))
+                             settings=dict(automatic_geometry=False, provisional_lanes=True))
         self.engine.player.localizer = self.player_localizer
         frame, state = self._process_fresh(frame)
         self.terminal.reset()
