@@ -59,9 +59,54 @@ def timeline(stream):
             )
 
 
+def encounter_timings(rows):
+    """Collect the first logged milestone of each type for each observed track."""
+    tracks = {}
+    for row in rows:
+        time, _, event, _, _, _, track_id, class_id, _, _, _, action, _, age = row
+        if event == "first detected":
+            tracks[track_id] = {
+                "class_id": class_id, "detected": time, "nearby": None,
+                "warning": None, "action": None, "age": None,
+            }
+        track = tracks.get(track_id)
+        if track is None:
+            continue
+        if event == "first nearby":
+            track["nearby"] = time
+        if (event == "recommendation changed" and track["warning"] is None
+                and action in ("LEFT", "RIGHT", "JUMP", "ROLL")):
+            track["warning"] = time
+            track["action"] = action
+            track["age"] = age
+    for track_id, track in tracks.items():
+        yield (
+            track_id, track["class_id"], track["detected"], track["nearby"],
+            track["warning"], track["action"], track["age"],
+        )
+
+
+def reviewed_frames(frames, marks):
+    """Compare hand-reviewed video frames with the nearest captured state."""
+    for mark in marks:
+        video_time = float(mark["video_s"])
+        log_time, frame_id, player = min(frames, key=lambda frame: abs(frame[0] - video_time))
+        if abs(log_time - video_time) > 0.10:
+            log_time, frame_id, player = None, None, {}
+        lane = player.get("lane")
+        if lane is None:
+            lane = player.get("estimated_lane")
+        yield (
+            video_time, frame_id, log_time, mark["lane"], lane, mark["pose"],
+            player.get("movement"), mark["support"],
+            player.get("localization", {}).get("footpoint_valid"),
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path, help="Folder containing states.jsonl")
+    parser.add_argument("--reviewed-frames", type=Path, help="CSV of visually reviewed video frames")
     args = parser.parse_args()
     with (args.recording / "states.jsonl").open() as stream:
         rows = list(timeline(stream))
@@ -77,6 +122,34 @@ def main():
         ))
         writer.writerows(rows)
     print(output)
+    encounters = args.recording / "review_encounters.csv"
+    with encounters.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow((
+            "track_id", "class_id", "first_detected_s", "first_nearby_s",
+            "first_warning_s", "first_warning_action", "warning_frame_age_ms",
+        ))
+        writer.writerows(encounter_timings(rows))
+    print(encounters)
+    if args.reviewed_frames:
+        frames = []
+        with (args.recording / "states.jsonl").open() as stream:
+            for line in stream:
+                row = json.loads(line)
+                state = row["state"]
+                if not frames:
+                    start = state["timestamp"]
+                frames.append((round(state["timestamp"] - start, 3),
+                               row["frame_id"], state["player"]))
+        comparison = args.recording / "review_frame_comparison.csv"
+        with args.reviewed_frames.open(newline="") as marks, comparison.open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow((
+                "video_s", "logged_frame", "logged_s", "reviewed_lane", "logged_lane",
+                "reviewed_pose", "logged_pose", "reviewed_support", "footpoint_valid",
+            ))
+            writer.writerows(reviewed_frames(frames, csv.DictReader(marks)))
+        print(comparison)
 
 
 if __name__ == "__main__":

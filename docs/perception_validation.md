@@ -93,3 +93,113 @@ encounter. The roll input was sent, but the pursuer blocked a clear view of
 the runner during that part of the sequence. Roll classification and
 reliable ground contact remain unverified. The menus also produced player
 and obstacle boxes, so menu frames were excluded from the visual checks above.
+
+### Train lane correction
+
+The live observer now checks a compact, approaching blocking train against
+the runner's position when fixed screen columns disagree. It requires a
+stable full-body observation, close alignment with the center of the box,
+and a visible gap ahead of the runner. The track and the recommendation
+use the same provisional lane estimate.
+
+Recomputing the recommendations over all 1,031 saved frames changed four
+consecutive frames. Track 24 now triggers a left recommendation starting
+at 31.315 s, about 0.4 seconds before the visible crash. This reused the
+recorded detections and player states. A successful dodge and its timing
+still need to be measured in gameplay.
+
+## Follow-up with jumps and a second obstacle layout
+
+The follow-up video in `models/evaluation/readme_poki_followup/` processed
+762 frames, including an ad and the score screen. Review the gameplay
+separately from those frames.
+
+| Video time | Visual observation | Logged result |
+| --- | --- | --- |
+| 25.70–26.08 s | Runner follows the right-hand path beside a ramp. The guard obscures the feet in several frames. | Right screen estimate. Ground contact unavailable. |
+| 26.46–26.84 s | Runner is visibly airborne and then descends on the right. | Player box visible in the sampled frames, pose `UNKNOWN`. |
+| 28.47–28.62 s | The tall striped barrier is in the runner's right-hand path. | Track 26 reported center/right ambiguity and withheld a warning. |
+| 28.68–29.00 s | The runner shifts toward the middle and hits the train. | Lane becomes uncertain, briefly returns center, and the player is then lost. |
+
+Track 26 was first detected at 25.961 s and became nearby at 28.465 s.
+The observer now uses the runner's alignment to resolve an ambiguous nearby
+overhead-barrier box when the obstacle is compact and approaching. Recomputing
+both captures preserved the four corrected train frames and changed four
+follow-up frames from `UNKNOWN` to `ROLL`, starting at 28.465 s while the
+runner was still on the right. The actual crash followed a move into the
+middle train, so this does not establish a successful roll or its deadline.
+
+The unfiltered follow-up also logged a false roll warning during the opening
+animation at 23.041 s. The optional `--gameplay-hud` gate reuses the matching
+RL setup icon to suppress recommendations outside active gameplay. Tests
+exercise both suppression and recovery with the HUD present. On a separate
+live smoke check, all 59 frames without the configured HUD were suppressed.
+The follow-up recording predates this option.
+
+The review command now produces `review_encounters.csv` alongside the
+timeline. First detection, first nearby and first warning are separate
+timestamps. The footage verifies examples of lane movement, airborne motion
+and obstacle footprints. Automatic roll classification, reliable ground
+contact, and a measured latest successful avoidance input remain open.
+
+## Successful ground-barrier jump
+
+I checked individual 15 FPS video frames in
+`engine_live_1795972680264700000/observation.mp4`. The runner is upright
+in the center lane at 7.733 s, visibly rising by 7.800 s, above the center
+barrier at 8.133 s, and still running after the obstacle leaves the view
+around 8.400 s. Track 17 was first detected at 7.303 s, entered the nearby
+zone at 8.003 s, and previously triggered its first jump warning at 8.108 s.
+The video shows that the old warning came after the successful jump began.
+
+The observer now gives an advance prepare-to-jump warning for a confidently
+tracked ground barrier with a unique same-lane estimate and sustained
+screen-space approach. This preserves the recorded nearby filter and AP
+protocol. Recomputing all three saved clips moved the warning for track 17
+to 7.733 s, 375 ms earlier than before, with no additional advance jump
+warnings in either of the two newer clips.
+
+This establishes a successful visible maneuver and a takeoff interval of
+7.733–7.800 s at the video sampling resolution. The keypress timestamp was
+not logged. The footage establishes that this maneuver worked at that time;
+determining how much later it could have worked requires a comparable attempt
+with later input. The box trajectory also supports visual jump review while
+the automatic pose and foot-contact fields remain unknown.
+
+## Visually confirmed roll
+
+In `engine_live_1795828433554420000/observation.mp4`, the runner tucks
+and visibly rotates between approximately 5.18 and 5.44 s, then returns
+upright by 5.58 s. The two state samples logged from 5.17 to 5.47 s both
+localized the runner and estimated the left lane. Both returned
+`UNKNOWN` for pose. This establishes a concrete roll example and an
+automatic classification miss. The runner is close to the track during
+the roll, but the outline of the character does not establish a reliable
+foot-contact point. The frame montage is saved as `review_roll_frames.jpg`
+beside the source video.
+
+## Frame-level validation and successful avoidance timing
+
+The reviewed frame lists under `docs/validation/` cover track running,
+the center-lane jump, a center-to-left move around a pillar, and a visible
+roll. The `--reviewed-frames` review option pairs timestamps with captured
+states within 100 ms and exports the values side by side. Across these nine
+selected frames, all nine screen-lane estimates matched the visual lanes.
+All eight frames with a labeled pose reported `UNKNOWN`. All nine lacked a
+verified footpoint. The samples were selected for visual readability and
+cannot estimate overall lane accuracy.
+
+In the successful jump, the runner was airborne by 7.800 s and the center
+barrier was passing out of the bottom of the frame around 8.333 s. The observed
+takeoff therefore led the visible pass by approximately half a second. The
+updated advance warning was recorded at 7.733 s in the rerun of the logs.
+These observations measure one successful maneuver. A maximum allowable
+keypress delay cannot be recovered from a recording that contains no later
+attempt on the same encounter.
+
+The control-validation command now brackets key dispatch with
+`issued_at` and `dispatch_finished_at`, on the same monotonic clock as
+capture. Subtract the first captured timestamp from both values to align
+the interval to video. Declare success from the recorded obstacle pass,
+since dispatch completion alone cannot establish that the game accepted
+the key.

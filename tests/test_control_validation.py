@@ -2,12 +2,26 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from agent.control_validation import ControlValidation
 from agent.state import GameState
 
 
 class ControlValidationTests(unittest.TestCase):
+    def test_dispatch_log_brackets_the_keypress(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            validation = ControlValidation(path, lambda action: None)
+            state = GameState(100.0, (100, 100))
+            validation.update(state, "start")
+            state.timestamp = 105.0
+            with patch("agent.control_validation.monotonic", side_effect=[105.08, 105.13]):
+                validation.update(state, "before_keypress")
+            event = json.loads((path / "controls.jsonl").read_text().splitlines()[-1])
+            self.assertEqual(event["issued_at"], 105.08)
+            self.assertEqual(event["dispatch_finished_at"], 105.13)
+
     def test_commands_are_bounded_and_observations_are_not_ground_truth(self):
         with tempfile.TemporaryDirectory() as folder:
             sent = []

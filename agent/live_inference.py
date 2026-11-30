@@ -27,9 +27,49 @@ def screen_lane_candidates(box, shape):
     return (1,)
 
 
-def screen_lane(box, shape):
-    candidates = screen_lane_candidates(box, shape)
-    return candidates[0] if len(candidates) == 1 else None
+def obstacle_lanes(track, shape, player):
+    candidates = screen_lane_candidates(track.bbox, shape)
+    lane = player.lane if player.lane is not None else player.estimated_lane
+    screen = player.localization.get("screen_lane", {})
+    train = track.class_id == 0 and lane not in candidates
+    overhead = track.class_id == 2 and len(candidates) == 2 and lane in candidates
+    if (
+        lane not in (0, 1, 2) or not (train or overhead)
+        or player.bbox_kind != "fullbody" or player.bbox is None
+        or player.transitioning is True or screen.get("stable") is False
+        or track.association_ambiguous or track.velocity_y is None
+    ):
+        return candidates
+    height, width = shape
+    left, _, right, bottom = track.bbox
+    player_x = (player.bbox[0] + player.bbox[2]) / 2
+    obstacle_x = (left + right) / 2
+    obstacle_width = right - left
+    gap = player.bbox[3] - bottom
+    # For a tall barrier, its base can be farther above the runner's box.
+    max_gap = 0.25 if overhead else 0.12
+    if (
+        track.velocity_y > 0.12 * height and obstacle_width <= 0.22 * width
+        and abs(player_x - obstacle_x) <= 0.25 * obstacle_width
+        and 0.025 * height <= gap <= max_gap * height and bottom < height - 2
+    ):
+        return (lane,)
+    return candidates
+
+
+def approaching_ground_barrier(track, player, shape):
+    """Estimate screen-space closure for an early, read-only jump warning."""
+    if (track.class_id != 1 or player.bbox_kind != "fullbody"
+            or track.association_ambiguous or track.velocity_y is None):
+        return False
+    height, width = shape
+    left, _, right, bottom = track.bbox
+    gap = player.bbox[3] - bottom
+    return (
+        track.confidence >= 0.8 and right - left >= 0.06 * width
+        and track.velocity_y >= 0.16 * height and 0 < gap <= 0.35 * height
+        and gap <= 1.75 * track.velocity_y
+    )
 
 
 def recommend(state):
@@ -48,17 +88,20 @@ def recommend(state):
     ):
         return Recommendation(reason="Waiting for a fresh, stable player position")
     nearby = set(state.nearby_track_ids or [])
-    height, width = state.image_shape
     obstacles = []
     threats = []
     for track in state.tracks:
-        if track.missed or track.confidence < CONFIDENCE or track.id not in nearby:
+        if track.missed or track.confidence < CONFIDENCE:
             continue
         # Ignore small obstacles clearly below the runner's feet in screen space.
         if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"
                 and track.bbox[3] > player.bbox[3] + 0.08 * state.image_shape[0]):
             continue
-        candidates = screen_lane_candidates(track.bbox, state.image_shape)
+        candidates = obstacle_lanes(track, state.image_shape, player)
+        if track.id not in nearby and (
+            candidates != (lane,) or not approaching_ground_barrier(track, player, state.image_shape)
+        ):
+            continue
         obstacles.append((track, candidates))
         if len(candidates) > 1 and lane in candidates:
             return Recommendation(reason="Obstacle between screen lanes; position uncertain")
@@ -74,6 +117,8 @@ def recommend(state):
     if threat.class_id in (1, 3, 4):
         # Ground barriers, lane bushes, and small obstacles always use jump.
         action, reason = "JUMP", "Jump over the ground obstacle"
+        if threat.id not in nearby:
+            reason = "Prepare to jump over the approaching ground barrier"
     elif threat.class_id == 2:
         action, reason = "ROLL", "Roll under the overhead barrier"
     elif threat.class_id == 6:
@@ -115,27 +160,40 @@ def recommend(state):
 class LiveEngine:
     """Keep the existing models/tracker; omit calibration and rail reconstruction."""
 
-    def __init__(self, detector, max_age=0.5):
+    def __init__(self, detector, max_age=0.5, gameplay_hud=None):
         self.detector = detector
         self.max_age = max_age
         self.geometry = None
+        self.gameplay_hud = gameplay_hud
         self.player = PlayerEstimator(visual=True)
         self.tracker = ObstacleTracker()
 
     def process(self, frame):
         started = perf_counter()
         shape = frame.image.shape[:2]
+        if self.gameplay_hud is not None:
+            playing, _ = self.gameplay_hud.update(frame.image, frame.timestamp)
+            if not playing:
+                self.tracker.update([], frame.timestamp, shape)
+                if self.player.lane_tracker is not None:
+                    self.player.lane_tracker.reset()
+                return GameState(
+                    frame.timestamp, shape, valid=False,
+                    observation_age=max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000),
+                    max_observation_age=self.max_age, timestamp_quality=frame.timestamp_quality,
+                    recommendation=Recommendation(reason="Waiting for the gameplay HUD"),
+                    timings=dict(capture_ms=frame.capture_ms, state_ms=(perf_counter() - started) * 1000),
+                )
         detections = self.detector.detect(frame.image, frame.timestamp)
         tracks = self.tracker.update(detections, frame.timestamp, shape)
+        player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
         # Expired observations stay internal to association, never on the overlay.
         observed = []
         for track in tracks:
             if not track.missed:
-                lane = screen_lane(track.bbox, shape)
-                candidates = () if lane is None else (lane,)
+                candidates = obstacle_lanes(track, shape, player)
                 track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
                 observed.append(track)
-        player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
         predictions = []
         for track in observed:
             predictions.append(dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox))

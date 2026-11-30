@@ -156,6 +156,7 @@ def live_arguments():
     parser.add_argument("--region", type=int, nargs=4, metavar=("LEFT", "TOP", "WIDTH", "HEIGHT"))
     parser.add_argument("--monitor", type=int, default=1)
     parser.add_argument("--capture-fps", type=float, default=20.0)
+    parser.add_argument("--gameplay-hud", type=Path, help="RL setup JSON matching the capture area")
     parser.add_argument(
         "--duration", type=float, default=30.0, help="Bounded session duration in seconds"
     )
@@ -209,7 +210,17 @@ def run(frames, args, mode, mailbox=None):
         max_age = float((settings or {}).get("max_observation_age", 0.5))
         if not math.isfinite(max_age) or max_age <= 0:
             raise ValueError("Maximum observation age must be positive and finite")
-        engine = LiveEngine(detector, max_age)
+        hud = None
+        hud_config = getattr(args, "gameplay_hud", None)
+        if hud_config is not None:
+            from .rl.lifecycle import GameOverDetector
+
+            marker = json.loads(hud_config.read_text())["gameplay_ui"]
+            template = cv2.imread(str(hud_config.parent / marker["template"]))
+            if template is None:
+                raise ValueError("Cannot read the configured gameplay HUD template")
+            hud = GameOverDetector(template, marker["roi"], marker.get("threshold", 0.94))
+        engine = LiveEngine(detector, max_age, gameplay_hud=hud)
     else:
         engine = Engine(detector, calibration, settings)
     render_frame = render_live if simple_live else render

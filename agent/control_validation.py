@@ -104,19 +104,26 @@ class ControlValidation:
         self.index += 1
         error = None
         sent = False
+        issued_at = None
+        dispatch_finished_at = None
         try:
             if elapsed - due > 1.0:
                 raise RuntimeError("Missed command deadline; check stopped without catching up")
+            issued_at = monotonic()
             self.sender(action)
             sent = True
         except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
             error = str(exc)
             self.aborted = True
+        finally:
+            if issued_at is not None:
+                dispatch_finished_at = monotonic()
         self._write(
             dict(
                 event="command",
                 timestamp=state.timestamp,
-                issued_at=monotonic(),
+                issued_at=issued_at,
+                dispatch_finished_at=dispatch_finished_at,
                 action=action,
                 sent=sent,
                 error=error,

@@ -39,7 +39,9 @@ and one screen-based action recommendation: jump for ground barriers/bushes/smal
 obstacles, roll for overhead barriers, change lanes for blocking trains/pillars,
 and continue onto ramps. Lane positions are estimates; suggestions do not press
 keys or claim a measured collision deadline. The 50% confidence and distance
-filters still apply to recommendations. Distant detections remain visible, while
+filters still apply to recommendations. A confidently tracked ground barrier
+moving toward the runner in the same lane can show a prepare-to-jump warning
+before it enters the nearby zone. Distant detections remain visible, while
 missing tracks and calibration diagnostics are omitted from the live overlay.
 
 The terminal prints **CAPTURING**, **OBSERVING**, and **VIDEO ON** with the output
@@ -211,10 +213,26 @@ with `scripts/rl.py evaluate --model PATH --episodes 5`. See the
 [RL guide](docs/reinforcement_learning.md) for opening-screen setup, platform
 commands, and evaluation details.
 
-## Perception validation follow-up
+## Perception validation results
 
-See the [perception validation report](docs/perception_validation.md) for measured
-results, examples, and the checks still open.
+- **Detection** reached **75.8% distance-filtered mAP50** across seven classes
+  on 367 validation frames.
+- **Live capture** processed **1,031 frames at 17.1 FPS** in a 60-second Poki
+  session on the M1.
+- **Lane and pose review** found **9 of 9** lane matches on visually selected
+  frames. All eight pose-labeled frames reported `UNKNOWN`, and none of the
+  nine frames had a verified foot-contact point.
+- **Warning timing** improved on the saved encounters. The blocking-train
+  warning now appears about **0.4 seconds before the recorded crash**. The
+  right-lane overhead barrier now produces a roll warning. The center-lane
+  ground-barrier warning appears **375 ms earlier**, before the runner's
+  successful jump. That jump began about **0.5 seconds before the barrier
+  passed**. The latest safe keypress was not measured.
+
+See the [perception validation report](docs/perception_validation.md) for the
+recordings, frame timestamps, and evaluation limits.
+
+### Reproduce the review
 
 Validate player ground contact/animation and lane estimates through manual lane
 changes, then obstacle footprints and collision/action timing on a fresh recording.
@@ -226,13 +244,26 @@ Play manually and include deliberate lane changes, jumps, and rolls. Then run:
 .venv/bin/python scripts/review_observation.py "models/evaluation/engine_live_YOUR_ID"
 ```
 
-Open `review_timeline.csv` beside `observation.mp4`. Check the estimated player
+Open `review_timeline.csv` beside `observation.mp4`. The generated
+`review_encounters.csv` lists the first detection, nearby event, and movement
+warning per track, with blank fields for events that did not occur. Check the estimated player
 lane, the first detection and first nearby event for each obstacle, and when
 the suggested action changes. Lane indices 0, 1, and 2 mean left, center, and
 right. Times are relative to the first logged frame. For each encounter, use
 the video to identify the actual lane and the last moment a move could work.
-The CSV records the observer's estimates and frame age; it does not measure
-ground contact or collision deadlines.
+The CSV records the observer's estimates and frame age. Establish a successful
+dodge time from a visible successful dodge. A crash can establish impact time.
+
+Use `--reviewed-frames PATH.csv` with the review command to compare hand-marked
+video times against captured lane, pose, and foot-contact evidence. Example
+marks are under `docs/validation/`. The optional control check records both
+ends of the key-dispatch interval on the capture clock so it can be aligned to
+the video.
+
+When the capture uses the same crop as RL setup, add
+`--gameplay-hud config/rl.local.json` to restrict live recommendations to
+frames with the configured gameplay HUD. Use the matching crop for this option
+so the HUD can be found at its configured position.
 
 The separate RL subsystem above can train on screen-space features while that
 perception validation continues; it does not depend on confirmed lane estimates.
