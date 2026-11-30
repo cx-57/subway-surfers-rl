@@ -15,7 +15,7 @@ try:
     from stable_baselines3.common.env_checker import check_env
 except ModuleNotFoundError as exc:
     raise unittest.SkipTest("Install requirements-rl.txt to run RL tests") from exc
-from agent.state import GameState, PlayerState, Track
+from agent.state import GameState, PlayerState, Track, LaneEstimate
 from agent.rl.env import Sample, SubwayEnv
 from agent.rl.lifecycle import GameOverDetector
 from agent.rl.observation import FIELDS, GLOBAL_FIELDS, SLOT_FIELDS, ObservationEncoder
@@ -58,50 +58,94 @@ class FakeBackend:
 
 
 class ObservationTests(unittest.TestCase):
-    def test_ramp_and_blocking_train_use_distinct_features(self):
+    def test_rl_v3_has_versioned_fixed_lane_slots(self):
+        from agent.rl.observation import VERSION, schema
+        self.assertEqual(VERSION, 3)
+        self.assertEqual(len(FIELDS), 244)
+        self.assertEqual(schema()["shape"], [len(FIELDS)])
+        self.assertEqual(len(SLOT_FIELDS), 26)
+        self.assertEqual(FIELDS[len(GLOBAL_FIELDS)], "lane0.slot0.present")
+        self.assertEqual(FIELDS[-1], "unknown.slot1.candidate_right")
+
+    def test_ramp_and_blocking_train_remain_distinct(self):
         for class_id, label in ((0, "blocking_train"), (6, "ramp_train")):
             with self.subTest(label=label):
                 sample = state(1)
-                sample.tracks = [Track(1, class_id, (40, 20, 60, 70), .9, 0, 1)]
+                sample.tracks = [Track(1, class_id, (10, 20, 30, 70), .9, 0, 1,
+                                       lane=LaneEstimate((0,), "ESTIMATED"))]
                 vector = ObservationEncoder().encode(sample)
-                self.assertEqual(vector[FIELDS.index("obstacle0." + label)], 1)
+                prefix = "lane0.slot0."
+                self.assertEqual(vector[FIELDS.index(prefix + label)], 1)
                 other = "ramp_train" if class_id == 0 else "blocking_train"
-                self.assertEqual(vector[FIELDS.index("obstacle0." + other)], 0)
+                self.assertEqual(vector[FIELDS.index(prefix + other)], 0)
+                self.assertEqual(vector[FIELDS.index(prefix + "lane_provisional")], 1)
 
-    def test_boxes_and_velocity_survive_unknown_geometry_and_missing_player(self):
-        encoder = ObservationEncoder()
+    def test_missing_player_preserves_provisional_obstacle_geometry_and_velocity(self):
         sample = state(1, box=None)
         sample.tracks = [Track(1, 2, (10, 20, 30, 60), .8, 0, 1, velocity_y=20)]
-        vector = encoder.encode(sample)
+        vector = ObservationEncoder().encode(sample)
         self.assertEqual(vector.shape, (len(FIELDS),))
         self.assertEqual(vector.dtype, np.float32)
         self.assertTrue(np.isfinite(vector).all())
-        slot = len(GLOBAL_FIELDS)
-        self.assertEqual(vector[0], 0)
-        self.assertAlmostEqual(vector[slot + SLOT_FIELDS.index("x1")], .1)
-        self.assertAlmostEqual(vector[slot + SLOT_FIELDS.index("approach_velocity")], .2)
-        self.assertEqual(vector[slot + SLOT_FIELDS.index("velocity_known")], 1)
-        self.assertFalse(sample.calibration_valid)
+        self.assertEqual(vector[FIELDS.index("player_present")], 0)
+        self.assertEqual(vector[FIELDS.index("player_lane_valid")], 0)
+        self.assertAlmostEqual(vector[FIELDS.index("lane0.slot0.x_center")], .2)
+        self.assertAlmostEqual(vector[FIELDS.index("lane0.slot0.approach_velocity")], .2)
+        self.assertEqual(vector[FIELDS.index("lane0.slot0.velocity_known")], 1)
+        self.assertEqual(vector[FIELDS.index("lane0.slot0.relative_player_known")], 0)
+        self.assertEqual(vector[FIELDS.index("lane0.slot0.lane_provisional")], 1)
 
-    def test_bounded_slots_sorting_player_velocity_and_episode_reset(self):
+    def test_ambiguous_lane_uses_unknown_slot_and_keeps_candidates(self):
+        sample = state(1)
+        sample.tracks = [Track(1, 0, (30, 20, 50, 70), .9, 0, 1,
+                               lane=LaneEstimate((0, 1), "ESTIMATED"))]
+        vector = ObservationEncoder().encode(sample)
+        self.assertEqual(vector[FIELDS.index("unknown.slot0.present")], 1)
+        self.assertEqual(vector[FIELDS.index("unknown.slot0.candidate_left")], 1)
+        self.assertEqual(vector[FIELDS.index("unknown.slot0.candidate_center")], 1)
+        self.assertEqual(vector[FIELDS.index("lane0.slot0.present")], 0)
+        self.assertEqual(vector[FIELDS.index("lane1.slot0.present")], 0)
+
+    def test_slots_are_deterministic_with_overflow(self):
+        tracks = []
+        for ident, bottom in ((1, 60), (2, 90), (3, 80), (4, 70)):
+            tracks.append(Track(ident, 0, (10, 10, 30, bottom), .9, 0, 1,
+                                lane=LaneEstimate((0,), "KNOWN")))
+        sample = state(1)
+        sample.tracks = tracks
+        first = ObservationEncoder().encode(sample)
+        self.assertAlmostEqual(first[FIELDS.index("lane0.slot0.bottom")], .9)
+        self.assertAlmostEqual(first[FIELDS.index("lane0.slot1.bottom")], .8)
+        self.assertAlmostEqual(first[FIELDS.index("lane0_overflow")], .2)
+        sample.tracks = list(reversed(tracks))
+        second = ObservationEncoder().encode(sample)
+        np.testing.assert_array_equal(first, second)
+        self.assertTrue((np.abs(first) <= 1).all())
+
+    def test_player_pose_action_velocity_and_episode_reset(self):
         encoder = ObservationEncoder()
         first = state(1)
-        first.tracks = []
-        for ident in range(20):
-            first.tracks.append(Track(ident, ident % 6, (0, 0, 100, ident + 50), .9, 0, 1))
-        first.tracks[-1].missed = True
-        vector = encoder.encode(first)
-        self.assertAlmostEqual(vector[len(GLOBAL_FIELDS) + SLOT_FIELDS.index("y2")], .68)
+        first.player.estimated_lane = 2
+        first.player.movement = "UNKNOWN"
+        first.player.transitioning = True
+        observation = encoder.encode(first)
+        self.assertEqual(observation[FIELDS.index("player_right")], 1)
+        self.assertEqual(observation[FIELDS.index("player_lane_provisional")], 1)
+        self.assertEqual(observation[FIELDS.index("player_movement_known")], 0)
+        self.assertEqual(observation[FIELDS.index("player_transitioning")], 1)
         second = state(1.2, box=(42, 55, 62, 85))
-        vector = encoder.encode(second, previous_action=2)
-        self.assertAlmostEqual(vector[FIELDS.index("player_vx")], .1)
-        self.assertEqual(vector[FIELDS.index("previous_right")], 1)
-        self.assertEqual(vector[FIELDS.index("player_velocity_known")], 1)
-        self.assertTrue((np.abs(vector) <= 1).all())
+        second.player.movement = "JUMPING"
+        observation = encoder.encode(second, previous_action=2)
+        self.assertAlmostEqual(observation[FIELDS.index("player_vx")], .1)
+        self.assertEqual(observation[FIELDS.index("previous_right")], 1)
+        self.assertEqual(observation[FIELDS.index("player_jumping")], 1)
+        self.assertEqual(observation[FIELDS.index("player_velocity_known")], 1)
         with self.assertRaises(ValueError):
             encoder.encode(second)
         encoder.reset()
-        self.assertEqual(encoder.encode(state(.1))[FIELDS.index("player_velocity_known")], 0)
+        observation = encoder.encode(state(.1))
+        self.assertEqual(observation[FIELDS.index("player_velocity_known")], 0)
+        self.assertEqual(observation[FIELDS.index("dt")], 0)
 
 
 class LifecycleTests(unittest.TestCase):

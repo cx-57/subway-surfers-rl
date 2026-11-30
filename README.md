@@ -187,9 +187,12 @@ versions; current measurements do not assume a future Mac's performance.
 
 RL reads gameplay through the obstacle and player detectors. DQN chooses
 wait, left, right, jump, or roll, and the game receives that action directly.
-Vision provides box, timing, and class features, including separate blocking
-and ramp train labels. The policy learns from survival time and a death penalty.
-Use a fresh run for observation schema v2.
+RL observation schema v3 uses 244 float32 features: player pose and provisional
+lane masks, two obstacle slots per lane, and two slots for unknown or ambiguous
+lanes. It keeps all seven classes and short-term screen-space motion estimates.
+These are not verified collision distances or reliable jump/roll classifications.
+DQN chooses every action directly and still learns from survival and a death penalty.
+Older v2 checkpoints and replay buffers cannot be resumed with v3; start a fresh run.
 
 On macOS, install the RL dependencies and run setup once for each game framing:
 

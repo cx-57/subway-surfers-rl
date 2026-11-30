@@ -40,6 +40,8 @@ def load_model(path, env=None, replay=None):
     if stored != json.loads(json.dumps(schema())):
         raise ValueError("Model observation schema does not match this RL encoder")
     model = DQN.load(path, env=env, device="cpu")
+    if tuple(model.observation_space.shape) != tuple(schema()["shape"]):
+        raise ValueError("Model observation dimensions do not match this RL encoder")
     if replay is not None:
         with Path(replay).open("rb") as stream:
             compressed = stream.read(2) == bytes((31, 139))
@@ -48,6 +50,8 @@ def load_model(path, env=None, replay=None):
                 model.load_replay_buffer(stream)
         else:
             model.load_replay_buffer(replay)
+        if tuple(model.replay_buffer.observation_space.shape) != tuple(schema()["shape"]):
+            raise ValueError("Replay observation dimensions do not match this RL encoder")
     return model
 
 

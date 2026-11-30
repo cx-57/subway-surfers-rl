@@ -123,27 +123,43 @@ Only load trusted local model/replay files (SB3 replay uses pickle).
 
 ## Observation and timing contract
 
-RL schema v2 is **159 float32 values**, bounded to [-1, 1]. It is separate from
-the observer's 141-value v3 lane-centric schema:
+RL schema v3 is **244 float32 values**, bounded to [-1, 1]. It is
+distinct from the read-only observer's 141-value GameState vector. The
+actual DQN uses `agent/rl/observation.py` and `SubwayEnv`.
 
-- 15 globals: player presence, normalized xyxy box, normalized screen-center
-  velocities and their availability mask, observation age, sample interval, and
-  previous action as five one-hot values.
-- Eight obstacle slots with 18 values each: presence, observed/missed status,
-  normalized xyxy, confidence, normalized bottom-edge approach velocity and its
-  mask, time since seen, ambiguous association flag, and seven-class one-hot label (separate blocking and ramp trains).
+- **36 global fields:** player presence, normalized box center/bottom/size,
+  screen-space player velocity and its mask; one-hot lane, lane validity,
+  direct versus provisional lane source, candidate lanes, four movement
+  states plus a known-state mask, transition and validity masks, observation
+  age, time interval, overflow counts, and five previous-action indicators.
+- **Six lane slots:** two per left/center/right lane, each with 26 fields.
+- **Two unknown-lane slots:** preserve ambiguous tracks with candidate-lane
+  masks. Additional tracks are counted in overflow features rather than
+  silently represented as confident occupants of an arbitrary lane.
+- **Each obstacle slot:** presence/observed, all seven object classes, confidence,
+  normalized screen-space horizontal/vertical position and size, player-relative
+  displacement and its validity, bottom-edge approach velocity and validity,
+  age since last sighting, association ambiguity, lane source, and candidates.
 
-Slots prefer observed tracks, then largest screen-bottom coordinate, then track
-ID. This is a screen-proximity ordering, not distance or TTC. Velocities use image
-widths/heights per second and clip at +/-1. Ages and sample intervals clip at one
-second. Missing data has zero values and explicit presence/velocity masks. Player
-velocities require consecutive localized samples and reset each episode. Track
-IDs are used only to break sorting ties; they are not numerical policy inputs.
-The complete ordered schema is saved with every model and checked on load.
+Per-lane slots are ordered by fresh detections first, descending box bottom,
+then track ID. This proximity heuristic is NOT physical distance or a
+calibrated time to collision. Existing geometry candidates are preserved.
+When no geometry estimate exists, the shared live observer's screen-lane
+heuristic supplies a **provisional** hypothesis; uncertain multiple lanes or
+ambiguous associations go into unknown slots, never multiple confirmed lanes.
+Known movements come from state observations, not previous keyboard actions:
+automatic visual jump/roll classification currently remains largely UNKNOWN.
+
+Velocity inputs come from consecutive player boxes or the obstacle tracker;
+the encoder resets player history at every episode. Values and intervals are
+clipped with explicit presence/validity masks. The complete ordered schema is
+saved with model and run metadata and checked on load. A future demonstration
+recorder must call the same encoder and reset it between sessions; it must not
+treat the observer's separate 141-value vector as RL observations.
 
 Actions are `0=no-op, 1=left, 2=right, 3=jump/up, 4=roll/down`. A tap is immediately
 released. The selected action goes directly to the game during training and
-evaluation. Schema v2 requires a new policy and replay buffer.
+evaluation. Schema v3 requires a fresh policy and replay buffer. v2 checkpoints are incompatible.
 
 Capture timestamps and action issue/completion times use `time.monotonic()`.
 The backend captures a new frame only after the action completes plus the action
