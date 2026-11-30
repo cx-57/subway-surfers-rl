@@ -1,0 +1,2 @@
+track_id,lane,outcome,event_start_s,event_end_s,motion_start_s,motion_end_s
+24,2,crashed,31.500,31.700,,

@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 
@@ -103,10 +104,43 @@ def reviewed_frames(frames, marks):
         )
 
 
+def reviewed_encounters(tracks, marks):
+    """Join video-reviewed outcomes to tracks without inventing input times."""
+    by_id = {track[0]: track for track in tracks}
+    for mark in marks:
+        track_id = int(mark["track_id"])
+        if track_id not in by_id:
+            raise ValueError(f"Reviewed track {track_id} was not found in this recording")
+        _, class_id, detected, nearby, warning, action, age = by_id[track_id]
+        start = float(mark["event_start_s"])
+        end = float(mark["event_end_s"])
+        motion_start = mark["motion_start_s"] or None
+        motion_end = mark["motion_end_s"] or None
+        if mark["outcome"] not in ("passed", "crashed") or not 0 <= start <= end < math.inf:
+            raise ValueError(f"Invalid event or outcome for track {track_id}")
+        if bool(motion_start) != bool(motion_end):
+            raise ValueError(f"Track {track_id} requires both motion timestamps or neither")
+        motion_min = motion_max = None
+        if motion_start is not None:
+            motion_start, motion_end = float(motion_start), float(motion_end)
+            if not 0 <= motion_start <= motion_end <= start:
+                raise ValueError(f"Invalid motion interval for track {track_id}")
+            motion_min = round(start - motion_end, 3)
+            motion_max = round(end - motion_start, 3)
+        yield (
+            track_id, class_id, mark["lane"], mark["outcome"], start, end,
+            motion_start, motion_end, detected, nearby, warning, action, age,
+            motion_min, motion_max,
+            None if warning is None else round(start - warning, 3),
+            None if warning is None else round(end - warning, 3),
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording", type=Path, help="Folder containing states.jsonl")
     parser.add_argument("--reviewed-frames", type=Path, help="CSV of visually reviewed video frames")
+    parser.add_argument("--reviewed-encounters", type=Path, help="CSV of visually reviewed outcomes")
     args = parser.parse_args()
     with (args.recording / "states.jsonl").open() as stream:
         rows = list(timeline(stream))
@@ -123,14 +157,33 @@ def main():
         writer.writerows(rows)
     print(output)
     encounters = args.recording / "review_encounters.csv"
+    track_timings = list(encounter_timings(rows))
     with encounters.open("w", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow((
             "track_id", "class_id", "first_detected_s", "first_nearby_s",
             "first_warning_s", "first_warning_action", "warning_frame_age_ms",
         ))
-        writer.writerows(encounter_timings(rows))
+        writer.writerows(track_timings)
     print(encounters)
+    if args.reviewed_encounters:
+        with args.reviewed_encounters.open(newline="") as marks:
+            try:
+                comparisons = list(reviewed_encounters(track_timings, csv.DictReader(marks)))
+            except (ValueError, KeyError) as error:
+                parser.error(str(error))
+        output = args.recording / "review_outcome_comparison.csv"
+        with output.open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow((
+                "track_id", "class_id", "reviewed_lane", "outcome", "event_start_s",
+                "event_end_s", "motion_start_s", "motion_end_s", "first_detected_s",
+                "first_nearby_s", "first_warning_s", "first_warning_action", "warning_frame_age_ms",
+                "observed_motion_lead_min_s", "observed_motion_lead_max_s",
+                "warning_frame_lead_min_s", "warning_frame_lead_max_s",
+            ))
+            writer.writerows(comparisons)
+        print(output)
     if args.reviewed_frames:
         frames = []
         with (args.recording / "states.jsonl").open() as stream:

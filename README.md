@@ -260,6 +260,14 @@ marks are under `docs/validation/`. The optional control check records both
 ends of the key-dispatch interval on the capture clock so it can be aligned to
 the video.
 
+Use `--reviewed-encounters PATH.csv` to join visually reviewed passes and
+crashes to the recorded warning timeline. The resulting
+`review_outcome_comparison.csv` reports lead-time ranges from the marked
+intervals. In the saved examples, visible jump onset led the pass by
+**0.467–0.667 seconds**, and the original train warning frame came
+**0.411–0.611 seconds after impact**. These ranges describe the recorded
+outcomes and do not establish a deadline for the latest successful keypress.
+
 When the capture uses the same crop as RL setup, add
 `--gameplay-hud config/rl.local.json` to restrict live recommendations to
 frames with the configured gameplay HUD. Use the matching crop for this option

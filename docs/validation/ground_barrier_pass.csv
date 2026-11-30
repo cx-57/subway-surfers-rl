@@ -1,0 +1,2 @@
+track_id,lane,outcome,event_start_s,event_end_s,motion_start_s,motion_end_s
+17,1,passed,8.267,8.400,7.733,7.800

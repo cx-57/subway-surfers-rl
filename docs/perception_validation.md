@@ -203,3 +203,18 @@ capture. Subtract the first captured timestamp from both values to align
 the interval to video. Declare success from the recorded obstacle pass,
 since dispatch completion alone cannot establish that the game accepted
 the key.
+
+To reproduce the measured outcome comparisons from the original recordings:
+
+```bash
+.venv/bin/python scripts/review_observation.py models/evaluation/engine_live_1795972680264700000 --reviewed-encounters docs/validation/ground_barrier_pass.csv
+.venv/bin/python scripts/review_observation.py models/evaluation/readme_poki_live --reviewed-encounters docs/validation/blocking_train_crash.csv
+```
+
+The report calculates the minimum lead from the earliest event and latest
+motion time, and the maximum lead from the latest event and earliest motion
+time. Warning lead uses the warning's captured frame time and reports its
+processing age separately. Negative warning lead places that frame after
+the reviewed event. The original jump warning frame was 0.159–0.292 s before
+the reviewed pass and later than visible jump onset. The original train
+warning frame lagged the reviewed crash by 0.411–0.611 s.
