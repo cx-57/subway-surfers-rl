@@ -8,10 +8,10 @@
   proximity thresholds, retained YOLO instance and incomplete-NMS checks.
 - `tracking.py`, `player.py`, `player_vision.py`: bounded timestamp-based
   obstacle tracks and visual player localization.
-- `geometry.py`, `track_geometry.py`: scoped calibration and optional
-  frame-local rail geometry for detailed replay.
+- `geometry.py`: explicit scoped, reviewed calibration for offline replay;
+  no automatic rail extraction or optical rail transport.
 - `pipeline.py`: detailed perception engine, used by replay and RL; automatic
-  rail reconstruction is disabled in the Chrome RL backend. It also owns
+  rail reconstruction has been removed from all engines. It also owns
   state logging. `live_inference.py` is the lightweight live observer with
   provisional screen-lane estimation. The RL encoder reuses its lane heuristic
   when detailed geometry is unavailable.
@@ -41,7 +41,7 @@ unverified. A requested key does not prove a movement occurred.
 The [validation report](perception_validation.md) records the actual evidence.
 
 The detailed replay engine supports scoped manual calibration, optional
-rail geometry and explicit reviewed player observations:
+calibration and explicit reviewed player observations:
 
 ```bash
 .venv/bin/python scripts/calibrate_lanes.py PATH_TO_ORIGINAL.jpg --output config/measured.json

@@ -241,7 +241,7 @@ class ChromeBackend:
         # A new engine clears tracks, player flow, and all episode histories.
         # Ad frames were used only for UI matching, never perception or replay.
         self.engine = Engine(detector=self.detector,
-                             settings=dict(automatic_geometry=False, provisional_lanes=True))
+                             settings=dict(automatic_geometry=False))
         self.engine.player.localizer = self.player_localizer
         frame, state = self._process_fresh(frame)
         self.terminal.reset()

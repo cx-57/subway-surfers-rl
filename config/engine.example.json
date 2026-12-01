@@ -1,7 +1,6 @@
 {
   "distance_filter": true,
   "visual_player": true,
-  "automatic_geometry": true,
   "max_observation_age": 0.5,
   "tracking": {
     "max_age": 0.6,

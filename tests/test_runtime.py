@@ -135,7 +135,7 @@ class RuntimeTests(unittest.TestCase):
                 ))
             output = run(frames, self.args(folder), "replay")
             benchmark = json.loads((output / "benchmark.json").read_text())
-        self.assertIn("rail geometry: Automatic rail geometry unavailable: Image too small", output_text.getvalue())
+        self.assertIn("manual calibration: No measured lane calibration", output_text.getvalue())
         self.assertIn("player: UNKNOWN", output_text.getvalue())
         self.assertEqual(benchmark["vision"]["geometry_valid_frames"], 0)
         self.assertEqual(benchmark["vision"]["geometry_failed_frames"], 25)

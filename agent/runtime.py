@@ -375,7 +375,7 @@ def run(frames, args, mode, mailbox=None):
                         f"{metrics.count/(monotonic()-metrics.started):.1f} FPS | "
                         f"player: {player_status}{player_detail}"
                         + (f" | action: {state.recommendation.action}" if simple_live
-                           else f" | rail geometry: {geometry_status}"),
+                           else f" | manual calibration: {geometry_status}"),
                         flush=True,
                     )
     except KeyboardInterrupt:

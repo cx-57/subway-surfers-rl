@@ -111,49 +111,6 @@ class Geometry:
             right + (right - center) / 2,
         ]
 
-    def provisional_box_lanes(self, bbox, image_shape, frame_id, class_id):
-        """Project a frame-local rail fan; boxes supply hypotheses, not footprints.
-
-        Unlike measured occupancy, modest perspective extrapolation is permitted
-        here. Far/horizon objects and broad train rectangles remain ambiguous.
-        Never promote these candidates to KNOWN ground contact.
-        """
-        reason = self._scope_reason(image_shape, frame_id)
-        if reason:
-            return LaneEstimate(reason=reason)
-        h, w = image_shape[:2]
-        try:
-            x1, y1, x2, y2 = map(float, bbox)
-        except (TypeError, ValueError):
-            return LaneEstimate(reason="Invalid provisional box")
-        if not _finite((x1, y1, x2, y2)) or not 0 <= x1 < x2 <= w or not 0 <= y1 < y2 <= h:
-            return LaneEstimate(reason="Invalid provisional box")
-        y = y2 / h
-        uncertain = LaneEstimate((0, 1, 2), "AMBIGUOUS", "Rail projection unsupported at this depth")
-        if y < .4 or y > 1 or self.rows[0][0] - y > .35:
-            return uncertain
-        a, b = self.rows[:2] if y < self.rows[0][0] else self.rows[-2:]
-        centers = self.lane_centers(y)
-        if centers is None:
-            fraction = (y - a[0]) / (b[0] - a[0])
-            centers = [a[i] + fraction * (b[i] - a[i]) for i in (1, 2, 3)]
-        if min(centers[i+1] - centers[i] for i in (0, 1)) < .04:
-            return uncertain
-        boundaries = self._lane_boundaries(centers)
-        margin = .015 + max(0.0, a[0] - y) * .03
-        left = right = (x1 + x2) / (2 * w)
-        if class_id in TRAIN_CLASS_IDS and ((x2 - x1) / w > .24 or y2 >= h - 1):
-            # The rectangle includes roof/sides: its center is not the front's
-            # track footprint, especially when the player is riding above it.
-            left, right = x1 / w, x2 / w
-        candidates = tuple(lane for lane in range(3)
-                           if right >= boundaries[lane] - margin
-                           and left <= boundaries[lane+1] + margin)
-        if not candidates:
-            return uncertain
-        return LaneEstimate(candidates, "ESTIMATED" if len(candidates) == 1 else "AMBIGUOUS",
-                            "Provisional frame-local rail projection; footprint unverified", y)
-
     def _scope_reason(self, image_shape, frame_id):
         if not self.valid:
             return self.reason

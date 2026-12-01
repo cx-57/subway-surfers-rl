@@ -1,4 +1,10 @@
-# Visual player tracking and rail-based lane candidates
+# Historical visual player tracking and rail-based lane candidates
+
+**Historical report:** automatic rail extraction and optical rail transport are
+no longer part of the active pipeline. The live observer and Chrome RL use the
+horizontal screen-lane tracker. Reviewed manual calibration is retained for
+offline replay. Historical automatic-rail reproduction requires the corresponding
+Git revision; the current code does not implement `agent/track_geometry.py`.
 
 The observer now processes pixels to locate the character and re-estimates track
 geometry on every frame. It no longer depends exclusively on handwritten player

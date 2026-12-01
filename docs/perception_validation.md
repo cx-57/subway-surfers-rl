@@ -344,7 +344,7 @@ jump and roll outcomes ambiguous. The matched comparison returned
 With Chrome focused and the capture area matched to the RL setup, use the
 same schedule in separate runs and vary one tap's offset at a time.
 The offsets are seconds from the first confirmed gameplay HUD frame.
-Wait for `TIMED TRIAL READY` before starting the round.
+Wait for `READY` before starting the round.
 
 ```bash
 printf '%s\n' '[[0.5,"RIGHT"],[1.4,"JUMP"],[2.3,"ROLL"]]' > /tmp/subway-trial.json
@@ -405,3 +405,8 @@ accuracy**. Review the video for movement, collisions, respawns and candidate
 lanes. Commands do not overwrite the estimator or turn UNKNOWN into confirmed
 lanes. This prepares a validation recording; actual keyboard delivery and lane
 correctness must be checked on that recording before autonomous gameplay.
+
+
+## Current implementation note
+
+The automatic rail-projection and optical rail-transport experiment in b7d085d was removed before a new real-game validation. Current live and RL lane estimates again use the original horizontal/depth-dependent screen heuristic; prior rail-based results above are historical only. Explicit reviewed offline calibration remains. Both-model warm-up and the 0.80 live pillar threshold are retained, as is the RL HUD-loss lifecycle fix. No new gameplay performance or accuracy result is claimed. Small obstacles are deferred in initial acceptance, while all seven classes remain supported.

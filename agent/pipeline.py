@@ -8,8 +8,6 @@ from pathlib import Path
 from time import monotonic, perf_counter
 
 from .geometry import Geometry
-from .track_geometry import TrackGeometry, TrackedLaneGeometry
-from .live_inference import assign_provisional_lanes, align_player_to_rails
 from .hazard import HazardEstimator
 from .perception import Detector
 from .player import PlayerEstimator
@@ -24,16 +22,13 @@ class Engine:
         self.detector = detector if detector is not None else Detector()
         self.calibration = calibration or {}
         settings = settings or {}
-        for name in ("distance_filter", "automatic_geometry", "visual_player", "provisional_lanes"):
+        for name in ("distance_filter", "automatic_geometry", "visual_player"):
             if not isinstance(settings.get(name, True), bool):
                 raise ValueError(f"{name} must be true or false")
         self.distance_filter = settings.get("distance_filter", True)
         self.geometry = Geometry(calibration)
         self.configured_geometry = self.geometry
-        self.auto_geometry = TrackGeometry() if settings.get("automatic_geometry", True) else None
-        self.provisional_geometry = TrackedLaneGeometry()
-        self.rail_player_history = (None, None)
-        self.provisional_lanes = settings.get("provisional_lanes", settings.get("automatic_geometry", True))
+        # Legacy automatic_geometry bool is accepted for old config files; no automatic rail extraction remains.
         self.player = PlayerEstimator(calibration, visual=settings.get("visual_player", True))
         self.tracker = ObstacleTracker(**settings.get("tracking", {}))
         self.max_age = float(settings.get("max_observation_age", 0.5))
@@ -68,9 +63,6 @@ class Engine:
         geometry_start = perf_counter()
         self.geometry = self.configured_geometry
         valid, reason = self.geometry.validate_frame(shape, frame_id)
-        if not valid and self.auto_geometry is not None:
-            self.geometry = self.auto_geometry.estimate(frame.image, frame_id)
-            valid, reason = self.geometry.validate_frame(shape, frame_id)
         geometry_ms = (perf_counter() - geometry_start) * 1000
         tracks = self.tracker.update(detections, frame.timestamp, shape)
         for track in tracks:
@@ -82,13 +74,6 @@ class Engine:
         player_start = perf_counter()
         player = self.player.update(frame.image, frame.timestamp, frame_id, shape, self.geometry)
         player_ms = (perf_counter() - player_start) * 1000
-        lane_geometry = self.geometry
-        if self.provisional_lanes and not self.configured_geometry.validate_frame(shape, frame_id)[0]:
-            excluded = [d.bbox for d in detections] + ([player.bbox] if player.bbox is not None else [])
-            lane_geometry = self.provisional_geometry.estimate(frame.image, frame.timestamp, frame_id, excluded)
-        self.rail_player_history = align_player_to_rails(
-            player, lane_geometry, shape, frame_id, self.rail_player_history)
-        assign_provisional_lanes(tracks, shape, player, lane_geometry, frame_id)
         # captured_at is read/capture completion; include capture time in frame age.
         age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
         # Keep distant tracks visible for lookahead, but limit current hazards.

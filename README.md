@@ -1,62 +1,136 @@
-# TASK: Resolve Remaining Perception and Timing Issues
+# Subway Surfers RL
 
-Read the latest acceptance report in `docs/reinforcement_learning.md` and `docs/perception_validation.md`. The RL infrastructure and observation v3 contract have passed their tests. Focus on the remaining demonstrated failures, not redesigning working components.
+A vision-based game-playing agent: screen capture → YOLO player/obstacle
+detection → temporal tracking → lane-relative observation v3 → DQN → keyboard.
+The seven-class obstacle detector distinguishes blocking and ramp trains.
+The diagnostic observer is read-only by default; its recommendations never
+override DQN actions.
 
-## 1. Fix cold-start latency
+## Setup
 
-Cold inference consumed approximately 4.2 seconds, versus 88 ms median observation age when warmed.
+Use Python 3.12 from the repository root.
 
-- Warm both YOLO models before active gameplay begins.
-- Ensure warm-up frames never enter tracking history, RL observations or replay.
-- Apply this consistently across live observation, control validation and RL.
-- Verify multiple cold launches on actual gameplay.
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-rl.txt
+.venv/bin/python -m unittest discover -v
+```
 
-## 2. Improve obstacle lane mapping
+On Windows use `.\.venv\Scripts\python.exe` instead. On macOS grant Screen
+Recording permission to the launching terminal/editor. Explicit keyboard-control
+modes also require Accessibility permission (and, for the control check,
+permission to automate System Events).
 
-This is the primary perception problem. Only 7/10 selected matched obstacles received correct lane hypotheses.
+## Quick commands
 
-- Investigate camera displacement, perspective, obstacle footprints and player-relative geometry.
-- Revisit the right-path ground barrier incorrectly assigned to the center lane and the adjacent train incorrectly assigned left.
-- Reuse existing geometry and tracking components wherever possible.
-- Preserve uncertainty rather than forcing single-lane assignments.
-- Validate against at least 100 independently reviewed obstacle instances across multiple recordings, reporting accuracy AND assignment coverage.
-- Do not overfit individual recorded failures.
+| Task | Command (prefix with `.venv/bin/python`) |
+| --- | --- |
+| Observe live | `scripts/observe_live.py --duration 60` |
+| Headless video | `scripts/observe_live.py --duration 60 --headless` |
+| Record original screenshots | `scripts/gameplay.py` |
+| Replay screenshots | `scripts/replay_gameplay.py data/raw/session_YOUR_ID --start 1 --limit 20` |
+| Review observation | `scripts/review_observation.py models/evaluation/engine_live_YOUR_ID` |
+| Evaluate obstacle detection | `scripts/distance_map.py` |
+| Configure RL capture/UI | `scripts/rl.py setup` |
+| Check RL lifecycle | `scripts/rl.py check` |
+| Train fresh DQN | `scripts/rl.py train --steps 10000` |
+| Evaluate trained DQN | `scripts/rl.py evaluate --model PATH --episodes 5` |
 
-## 3. Improve relevant object detection
+### Live observation
 
-Prioritize early-game obstacles.
+Open Subway Surfers in Chrome. Select opposite corners of the gameplay region
+and press Enter; return to Chrome during the 15-second countdown. Keep the
+observer outside the selected area. Q/Esc, closing the window or Ctrl+C stops
+the run. B/P/S toggle boxes, player and status. Use `--no-video` to disable the
+default annotated MP4 or `--template-player` to compare the template tracker.
+Use `--gameplay-hud config/rl.local.json` with the matching crop to suppress
+diagnostic recommendations when the calibrated gameplay HUD is absent.
 
-- **Pillars:** Investigate the 35 false positives versus 24 true positives.
-- **Ramp trains:** Investigate the 68.75% recall.
-- **Bushes:** Investigate fragmented tracking.
-- **Blocking trains and barriers:** Preserve existing detection performance.
-- **Small obstacles:** Defer this class for now. Keep its existing model class and observation fields, but exclude it from initial readiness requirements.
+The normal observer writes a unique folder under `models/evaluation/`
+containing `states.jsonl`, `observation_schema.json`, `benchmark.json` and
+optionally `observation.mp4` plus its timing sidecar. The observer's 141-value
+diagnostic vector is **not** the RL vector. For keyboard checks, timestamp
+analysis and timed avoidance trials, see [perception validation](docs/perception_validation.md).
 
-Investigate inference thresholds, tracking, annotation quality and representative failures before proposing retraining. Do not retrain YOLO without approval.
+### Reinforcement learning
 
-## 4. Finish live validation
+Run setup for the current Chrome framing. Leave Chrome on the green PLAY
+button on the post-run score screen before running the lifecycle check or
+training; return to Chrome during the countdown. See the
+[RL guide](docs/reinforcement_learning.md) for calibration, reset behavior,
+focus checks and checkpoint commands.
 
-- Verify actual left/right/jump/roll movement.
-- Check threat recognition, inference latency and action timing.
-- Confirm the recently corrected HUD-loss lifecycle behavior remains reliable.
-- Verify that crash, revive, advertisement and menu frames cannot contaminate normal RL transitions.
-- Reassess player localization under camera movement and occlusion. Unknown movement states are acceptable when properly masked.
+The active RL encoder is **schema v3, revision 1: 244 float32 features**.
+It contains player/global state, two obstacle slots per lane and two
+uncertain-lane slots. DQN chooses NO_OP, LEFT, RIGHT, JUMP or ROLL directly.
+Reward remains survival time minus the death penalty. Earlier v2 and
+unrevisioned v3 models/replay buffers are incompatible; start a fresh run.
+Keep the model, replay and their schema sidecars together. Validate locally
+before a long training run.
 
-## 5. Verify and report
+## Models and data
 
-Run the full regression suite, real-frame inference, actual RL observation encoding and fresh live gameplay checks. Compare before/after results using identical evaluation protocols.
+Default obstacle weights:
+`models/blocking_train_audited/weights/best.pt`.
+Default player weights: `models/player_detector/best.pt` when installed.
+Use `--checkpoint` to explicitly select another detector.
+Older unique weights and dataset revisions are retained for reproducibility.
 
-Once the perception and lifecycle checks pass, complete the previously blocked 64-step live DQN smoke test.
+The current seven-class dataset is `data/combined/dataset.yaml` (805 training,
+367 validation images in the lists). Labels, split lists and manifests are
+tracked; original JPEGs are local and must be available before training or
+evaluation. See [dataset instructions](data/README.md).
 
-Update both documentation files with measured results, remaining failures and an evidence-based imitation-learning readiness verdict.
+The primary detection metric is distance-filtered mAP50, applying the same
+class-specific geometry to truth and predictions. The current live cutoff is
+50% confidence; the proximity thresholds are 55% box bottom/6% width for
+barriers and 65%/12% for trains. These are screen-space proxies, not physical
+distances. The AP calculation sweeps confidence separately from the live
+operating point. Historical scores with different classes or labels are not
+directly comparable.
 
-## Constraints
+## Current perception configuration
 
-- Main branch only. Exactly one commit if changes are necessary.
-- Keep the codebase simple; reuse existing modules.
-- Preserve the 244-feature schema, rewards, YOLO checkpoints and production DQN hyperparameters.
-- No rule-based action overrides.
-- No substantial RL training or imitation learning yet.
-- No fabricated metrics or claims based solely on synthetic tests.
+The live observer and Chrome RL agent use horizontal, depth-dependent screen-lane
+estimates and the original player-relative train/barrier correction. Automatic rail
+extraction and optical rail transport are removed. Explicit reviewed calibration
+remains available for offline replay. Both YOLO models are warmed before RL reset;
+the observer prints READY after warming. Live pillar detections require confidence
+0.80; other classes retain 0.50. The original seven-class AP evaluation remains
+unchanged. Small obstacles remain in the model and schema but are deferred for
+initial readiness. See the RL guide for the current implementation and limits.
 
-**Immediate objective: reliable perception and execution during the first 10–30 seconds of gameplay, not perfect performance across the entire game.**
+## Current evidence and limits
+
+- Seven-class distance-filtered mAP50: 75.8% on 367 validation frames.
+- Saved M1 live recording: 1,031 frames at 17.1 FPS.
+- Nine visually selected player-lane samples matched; they do not establish
+  general lane accuracy. Automatic movement and foot-contact remain unverified.
+- Updated diagnostic train and barrier warnings improved on saved observations,
+  but latest safe keypress timing and actual autonomous avoidance remain unmeasured.
+- No imitation-learning trainer is implemented yet.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `agent/` | Capture, detector, tracking, geometry and diagnostic perception |
+| `agent/rl/` | Shared RL observation encoder, environment, Chrome backend and DQN |
+| `scripts/` | Recording, replay, evaluation, dataset preparation and RL commands |
+| `data/` | Labels, manifests, split definitions and local screenshots |
+| `models/` | Detector weights; local RL and evaluation outputs |
+| `config/` | Example calibration and player template assets; local RL configuration |
+| `tests/` | Automated regression and integration tests |
+
+Read the [architecture and development rules](docs/game_state_engine.md),
+[RL guide](docs/reinforcement_learning.md) and
+[perception validation report](docs/perception_validation.md) before modifying
+the pipeline. Historical [player tracking](docs/player_tracking.md) and
+[proximity evaluation](docs/proximity_results.md) results remain available.
+
+Keep source images and unique checkpoints intact, preserve split provenance,
+never infer confirmed lanes or poses from unverified evidence, and never
+introduce rule-based DQN action overrides. Work on main with one tested commit
+per change. Original implementation plans and older audit reports are
+available in the [pre-cleanup Git history](https://github.com/cx-57/subway-surfers-rl/tree/de3e0796aad2d58396807ccd7d8b80d2688505f4).

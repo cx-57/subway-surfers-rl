@@ -759,3 +759,14 @@ Evidence is under `models/evaluation/acceptance_20261130/`. Existing checkpoints
 datasets, calibration and the user's README edit were preserved. The report
 also documents interrupted disk-full control captures and authorized cache
 cleanup, rather than treating incomplete output as a successful trial.
+
+
+## Current configuration: horizontal lane estimation restored
+
+The intermediate commit [b7d085d](https://github.com/cx-57/subway-surfers-rl/commit/b7d085d50305fd38e0f3eb60cfab4a9e177289a8) introduced rail projection and optical-flow rail transport, plus shared two-model warm-up and a live pillar score threshold of 0.80. The rail changes have been removed at the user's direction. The normal observer uses its original depth-dependent horizontal screen columns and existing player-relative path correction. ChromeBackend again constructs Engine with no automatic rail geometry; its actual RL encoder uses the same screen-lane helpers for fresh tracks with no reviewed candidates. Explicit scoped calibration remains available to offline replay, but normal live/RL runs do not use it. The legacy automatic_geometry Boolean is accepted in older settings files but cannot enable deleted automatic rail extraction.
+
+No rail lane diagnostics or transported geometry enter the current RL vector. Player screen-lane tracking uses existing reviewed normalized x anchors and stability/transition information; the encoder continues to read screen_lane diagnostics. A single lane hypothesis remains provisional, not a guaranteed physical lane. Missing and ambiguous tracks preserve the existing masks and slot ordering. The observation schema remains v3 revision 1, with the same 244 fields; this restores the earlier horizontal feature-generation method. Do not mix intermediate rail-derived observations/replay with horizontal runs, despite the same schema shape and revision. Use a fresh training run. No YOLO weights, rewards, DQN defaults or lifecycle guards were changed.
+
+Retained from b7d085d: warm_models warms both learned models (discard predictions, never advance template flow or tracker histories); the live observer prints READY and records warmup_ms; ChromeBackend warms before reset. The live pillar threshold is 0.80, all other classes 0.50. Standard AP and uniform-confidence historical evaluation remain distinct from the new live operating point. The threshold's actual precision/recall and cold-start improvements still need local validation. Small obstacle remains in the detector/schema but is deferred for the first 10–30 s objective, not asserted absent.
+
+For local checks run the full unittest suite and repeat the real-frame actual RL encoder harness in the acceptance protocol using horizontal features; compare with the earlier results. The prior selected review (7/10 obstacle matches) is evidence of remaining uncertainty, not proof of perfect horizontal lane accuracy. Do not claim live validation from a source-only change.
