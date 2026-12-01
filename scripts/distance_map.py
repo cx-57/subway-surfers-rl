@@ -11,7 +11,7 @@ import numpy as np
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.detection import CLASS_NAMES, DEFAULT_OBSTACLE_CHECKPOINT, nearby_indexes, complete_nms
+from agent.detection import CLASS_NAMES, DEFAULT_OBSTACLE_CHECKPOINT, nearby_indexes, complete_nms, default_device
 from scripts.evaluate import match_objects, write_json
 from scripts.train import ROOT, file_sha256
 
@@ -70,7 +70,6 @@ def select_nearby(objects, image_shape):
 def evaluate_distance(checkpoint, dataset):
     """Score nearby labels and predictions with the live geometry thresholds."""
     from ultralytics import YOLO
-    import torch
     from agent.detection import CONFIDENCE, validate_checkpoint_classes
 
     checkpoint, dataset = Path(checkpoint).resolve(), Path(dataset).resolve()
@@ -83,7 +82,7 @@ def evaluate_distance(checkpoint, dataset):
     model = YOLO(str(checkpoint))
     names = validate_checkpoint_classes(model.names)
     records = []
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = default_device()
     checksum = file_sha256(checkpoint)
     for path in paths:
         with complete_nms():

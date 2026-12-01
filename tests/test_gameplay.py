@@ -200,7 +200,6 @@ class GameplayTests(unittest.TestCase):
                 g.save_image(published[0], np.ones((8, 8, 3), np.uint8))
             self.assertEqual(published[0].read_bytes(), before)
 
-    @unittest.skipUnless(hasattr(signal, "pthread_sigmask"), "requires macOS/POSIX signals")
     def test_ctrl_c_after_publication_keeps_metadata_count_correct(self):
         real_link = os.link
 
@@ -215,6 +214,44 @@ class GameplayTests(unittest.TestCase):
             self.assertEqual(metadata["status"], "interrupted")
             self.assertEqual(metadata["frames_saved"], len(frames))
             self.assertEqual(len(frames), 1)
+
+    def test_windows_signal_fallback_restores_handler_and_defers_interrupt(self):
+        import types
+
+        handlers = {signal.SIGINT: signal.default_int_handler}
+
+        def install(signum, handler):
+            previous = handlers[signum]
+            handlers[signum] = handler
+            return previous
+
+        def interrupt(signum):
+            handlers[signum](signum, None)
+
+        windows_signals = types.SimpleNamespace(
+            SIGINT=signal.SIGINT, signal=install, raise_signal=interrupt)
+        counted = False
+        with patch.object(g, "signal", windows_signals):
+            with self.assertRaises(KeyboardInterrupt):
+                with g.finish_frame_before_stopping():
+                    interrupt(signal.SIGINT)
+                    counted = True
+        self.assertTrue(counted)
+        self.assertIs(handlers[signal.SIGINT], signal.default_int_handler)
+
+    def test_posix_signal_mask_is_restored_after_write_failure(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        mask = Mock(return_value={signal.SIGINT})
+        posix_signals = SimpleNamespace(
+            SIGINT=signal.SIGINT, SIG_BLOCK=0, SIG_SETMASK=2, pthread_sigmask=mask)
+        with patch.object(g, "signal", posix_signals):
+            with self.assertRaisesRegex(OSError, "write failed"):
+                with g.finish_frame_before_stopping():
+                    raise OSError("write failed")
+        self.assertEqual(mask.call_args_list[0].args, (0, {signal.SIGINT}))
+        self.assertEqual(mask.call_args_list[1].args, (2, {signal.SIGINT}))
 
     def test_metadata_write_failure_preserves_previous_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:

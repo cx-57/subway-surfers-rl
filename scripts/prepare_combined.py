@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent.detection import SPLIT_TRAIN_CLASS_NAMES, validate_checkpoint_classes
+from agent.detection import SPLIT_TRAIN_CLASS_NAMES, validate_checkpoint_classes, default_device
 from scripts.train import training_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,7 +131,6 @@ if __name__ == "__main__":
     dataset = prepare()
     if "--train" in sys.argv[1:]:
         from ultralytics import YOLO
-        import torch
 
         settings = training_settings()
         settings.update(epochs=10, patience=0)
@@ -142,7 +141,7 @@ if __name__ == "__main__":
         model.train(
             data=str(dataset),
             **settings,
-            device="mps" if torch.backends.mps.is_available() else "cpu",
+            device=default_device(),
             workers=0,
             cache=False,
             project=str(ROOT / "models"),

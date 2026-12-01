@@ -96,11 +96,29 @@ def save_metadata(folder, metadata):
 @contextmanager
 def finish_frame_before_stopping():
     """Defer Ctrl+C until the saved frame has also been counted."""
-    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+    if hasattr(signal, "pthread_sigmask"):
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT})
+        try:
+            yield
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+        return
+
+    # Windows has no POSIX signal masks. Defer the Python handler instead so a
+    # Ctrl+C between publishing the JPEG and counting it cannot lose a frame.
+    interrupted = False
+
+    def defer(signum, frame):
+        nonlocal interrupted
+        interrupted = True
+
+    previous = signal.signal(signal.SIGINT, defer)
     try:
         yield
     finally:
-        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+        signal.signal(signal.SIGINT, previous)
+        if interrupted:
+            signal.raise_signal(signal.SIGINT)
 
 
 def main():

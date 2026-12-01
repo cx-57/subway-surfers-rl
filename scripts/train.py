@@ -10,7 +10,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.detection import CLASS_NAMES, complete_nms
+from agent.detection import CLASS_NAMES, complete_nms, default_device
 
 # Keep settings here instead of adding command-line options.
 ROOT = Path(__file__).resolve().parents[1]
@@ -212,7 +212,7 @@ def main():
         checkpoint_sha256=file_sha256(MODEL),
         inputs=fingerprints,
     )
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = default_device()
     models = ROOT / "models"
     models.mkdir(exist_ok=True)
     model = YOLO(MODEL)

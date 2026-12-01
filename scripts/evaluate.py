@@ -11,7 +11,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.train import ROOT, read_labels, verify_images, file_sha256
-from agent.detection import CLASS_NAMES, CONFIDENCE, NEARBY_LIMITS, nearby_indexes, overlap, complete_nms
+from agent.detection import CLASS_NAMES, CONFIDENCE, NEARBY_LIMITS, nearby_indexes, overlap, complete_nms, default_device
 
 
 def barrier_strokes(predictions, image_shape):
@@ -125,7 +125,7 @@ def evaluate(checkpoint, dataset, split="val", output=None):
     verify_images(batch)
     # Equal-size coordinate edits otherwise leave Ultralytics' scan cache stale.
     (batch / "labels.cache").unlink(missing_ok=True)
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    device = default_device()
     model = YOLO(checkpoint)
     with complete_nms():
         result = model.val(

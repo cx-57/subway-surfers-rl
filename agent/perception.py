@@ -9,7 +9,7 @@ import numpy as np
 from .state import Detection
 from .detection import (
     CONFIDENCE, DEFAULT_OBSTACLE_CHECKPOINT, IncompleteNMS,
-    complete_nms, validate_checkpoint_classes, live_detection_accepted,
+    complete_nms, validate_checkpoint_classes, live_detection_accepted, default_device,
 )
 
 
@@ -51,9 +51,7 @@ class Detector:
         if imgsz <= 0 or not 0 <= confidence <= 1:
             raise ValueError("Invalid detector resolution/confidence")
         if device == "auto":
-            import torch
-
-            device = "mps" if torch.backends.mps.is_available() else "cpu"
+            device = default_device()
         self.device, self.imgsz, self.confidence = device, imgsz, confidence
         self.last_timings = {}
         self.image_shape = None

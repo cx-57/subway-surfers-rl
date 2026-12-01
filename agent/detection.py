@@ -17,6 +17,13 @@ CONFIDENCE = 0.5
 LIVE_PILLAR_CONFIDENCE = 0.8
 
 
+def default_device():
+    """Retain macOS MPS acceleration and the portable CPU default elsewhere."""
+    import torch
+
+    return "mps" if torch.backends.mps.is_available() else "cpu"
+
+
 def live_detection_accepted(class_id, confidence, base_confidence=CONFIDENCE):
     """Apply the live class operating point without changing raw evaluation."""
     threshold = max(base_confidence, LIVE_PILLAR_CONFIDENCE) if class_id == 5 else base_confidence

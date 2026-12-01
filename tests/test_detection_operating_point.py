@@ -1,10 +1,16 @@
 """The live pillar threshold must not alter other class operating points or AP."""
 
 import unittest
-from agent.detection import CONFIDENCE, live_detection_accepted
+from unittest.mock import patch
+from agent.detection import CONFIDENCE, live_detection_accepted, default_device
 
 
 class LiveDetectionOperatingPointTests(unittest.TestCase):
+    def test_default_device_preserves_mps_and_cpu_backends(self):
+        for available, expected in ((True, "mps"), (False, "cpu")):
+            with patch("torch.backends.mps.is_available", return_value=available):
+                self.assertEqual(default_device(), expected)
+
     def test_rejects_pillar_false_positive_score_band(self):
         self.assertFalse(live_detection_accepted(5, 0.5))
         self.assertFalse(live_detection_accepted(5, 0.799999))
