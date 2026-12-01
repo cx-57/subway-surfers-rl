@@ -32,7 +32,6 @@ permission to automate System Events).
 | Replay screenshots | `scripts/replay_gameplay.py data/raw/session_YOUR_ID --start 1 --limit 20` |
 | Review observation | `scripts/review_observation.py models/evaluation/engine_live_YOUR_ID` |
 | Evaluate obstacle detection | `scripts/distance_map.py` |
-| Stress-test retained validation images | `scripts/benchmark_detection.py --available-only` |
 | Configure RL capture/UI | `scripts/rl.py setup` |
 | Check RL lifecycle | `scripts/rl.py check` |
 | Train fresh DQN | `scripts/rl.py train --steps 10000` |
@@ -103,9 +102,6 @@ unchanged. Small obstacles remain in the model and schema but are deferred for
 initial readiness. See the RL guide for the current implementation and limits.
 
 ## Current evidence and limits
-
-See the [current detector robustness audit](docs/detection_robustness.md) for
-partial local validation coverage, synthetic stress results and platform checks.
 
 - Seven-class distance-filtered mAP50: 75.8% on 367 validation frames.
 - Saved M1 live recording: 1,031 frames at 17.1 FPS.
