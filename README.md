@@ -36,6 +36,7 @@ permission to automate System Events).
 | Check RL lifecycle | `scripts/rl.py check` |
 | Train fresh DQN | `scripts/rl.py train --steps 10000` |
 | Evaluate trained DQN | `scripts/rl.py evaluate --model PATH --episodes 5` |
+| Offline recording report | `scripts/offline_report.py models/evaluation --replay-encoder --output models/evaluation/offline_NEW` |
 
 ### Live observation
 
@@ -54,6 +55,10 @@ diagnostic vector is **not** the RL vector. For keyboard checks, timestamp
 analysis and timed avoidance trials, see [perception validation](docs/perception_validation.md).
 
 ### Reinforcement learning
+
+For saved-log summaries and RL feature regression checks that leave your desktop
+free, see [offline evaluation](docs/offline_evaluation.md). These checks send no
+input and do not require the game to be open.
 
 Run setup for the current Chrome framing. Leave Chrome on the green PLAY
 button on the post-run score screen before running the lifecycle check or
@@ -100,6 +105,11 @@ the observer prints READY after warming. Live pillar detections require confiden
 0.80; other classes retain 0.50. The original seven-class AP evaluation remains
 unchanged. Small obstacles remain in the model and schema but are deferred for
 initial readiness. See the RL guide for the current implementation and limits.
+
+Nearby compact trains now retain multiple provisional lane candidates when stable
+player-relative alignment contradicts fixed screen columns. This prevents selected
+wrong single-lane assignments at the cost of additional ambiguity; it does not
+establish physical-lane accuracy. See the [reviewed cases](docs/train_lane_review.md).
 
 ## Current evidence and limits
 

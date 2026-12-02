@@ -1,0 +1,503 @@
+{
+  "provenance": "AI-assisted visual review of original screenshots on 2026-12-01. Player boxes from actual learned player localizer; stability from a distinct preceding image within 12 frame IDs, synthetic 0.2 s review interval (not live timing). Obstacle boxes from retained fixed-checkpoint validation predictions. Selected development/diagnostic examples, not an independent accuracy sample.",
+  "cases": [
+    {
+      "source": "data/training/images/frame_000885.jpg",
+      "source_sha256": "5b105bcc1f1db9f2bab87db7c2f3685d4c33a94020bc7da064f6ab0ce809c75d",
+      "reviewed_train_lane": 0,
+      "review_note": "negative control: train on left, runner on right roof",
+      "image_shape": [
+        814,
+        1412
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          744.7556457519531,
+          548.66064453125,
+          808.6929321289062,
+          654.0077514648438
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.8036628365516663,
+        "lane_candidates": [
+          2
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 2,
+            "candidates": [
+              2
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.5500880233289163,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.0016119766710837036
+          }
+        },
+        "estimated_lane": 2
+      },
+      "track": {
+        "id": 0,
+        "class_id": 0,
+        "bbox": [
+          443.7763366699219,
+          269.15887451171875,
+          612.8089599609375,
+          501.0862731933594
+        ],
+        "confidence": 0.9186884760856628,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        0
+      ]
+    },
+    {
+      "source": "data/training/images/frame_001013.jpg",
+      "source_sha256": "64459b07dfb2bf7f0d6d42fa348e3fa85d8686bd38432fb8596d16535351fc73",
+      "reviewed_train_lane": 1,
+      "review_note": "development: train on middle rails, runner on right",
+      "image_shape": [
+        814,
+        1412
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          740.95947265625,
+          546.1744384765625,
+          809.1827392578125,
+          672.3336181640625
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.7536512017250061,
+        "lane_candidates": [
+          2
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 2,
+            "candidates": [
+              2
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.5489172138505887,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.002782786149411298
+          }
+        },
+        "estimated_lane": 2
+      },
+      "track": {
+        "id": 1,
+        "class_id": 0,
+        "bbox": [
+          325.63360595703125,
+          202.9171905517578,
+          669.6351928710938,
+          608.1021118164062
+        ],
+        "confidence": 0.8556956648826599,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        0
+      ]
+    },
+    {
+      "source": "data/training/images/session_1795570682988894000_frame_000604.jpg",
+      "source_sha256": "491873f3a6c2d405c0d73136b77b5ead311c801976aa9e4105d76e7c67da3553",
+      "reviewed_train_lane": 2,
+      "review_note": "additional clip: selected box is right train, yellow-front train is center",
+      "image_shape": [
+        826,
+        1338
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          567.0469818115234,
+          539.2561645507812,
+          634.8566284179688,
+          652.37255859375
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.8480021953582764,
+        "lane_candidates": [
+          0
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 0,
+            "candidates": [
+              0
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.4491418573353857,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.0038418573353857233
+          }
+        },
+        "estimated_lane": 0
+      },
+      "track": {
+        "id": 2,
+        "class_id": 0,
+        "bbox": [
+          798.5645141601562,
+          213.6404266357422,
+          1093.0450439453125,
+          474.4205627441406
+        ],
+        "confidence": 0.9244314432144165,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        2
+      ]
+    },
+    {
+      "source": "data/training/images/session_1795570682988894000_frame_000608.jpg",
+      "source_sha256": "8ed5c6b8be4b4e34e6feccb0542a05d70e2683894ad463ade321baef6ba5b8ce",
+      "reviewed_train_lane": 1,
+      "review_note": "additional clip: selected yellow-front train is center, red train is right",
+      "image_shape": [
+        826,
+        1338
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          565.41552734375,
+          545.0810546875,
+          630.2964172363281,
+          658.9779052734375
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.7677420973777771,
+        "lane_candidates": [
+          0
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 0,
+            "candidates": [
+              0
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.4468280809342594,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.0015280809342594348
+          }
+        },
+        "estimated_lane": 0
+      },
+      "track": {
+        "id": 1,
+        "class_id": 0,
+        "bbox": [
+          682.4293823242188,
+          215.04017639160156,
+          921.6786499023438,
+          533.1682739257812
+        ],
+        "confidence": 0.9563388824462891,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        2
+      ]
+    },
+    {
+      "source": "data/training/images/session_1795570682988894000_frame_001161.jpg",
+      "source_sha256": "d70e60c67ca3ce4e2a8312ebda2a9aad6abd13f18522884bbfae0348586e603b",
+      "reviewed_train_lane": 2,
+      "review_note": "negative control: right train, left runner, center scenery pillar",
+      "image_shape": [
+        826,
+        1338
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          530.0227508544922,
+          481.93548583984375,
+          596.0696105957031,
+          594.5736694335938
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.7349119186401367,
+        "lane_candidates": [
+          0
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 0,
+            "candidates": [
+              0
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.4208117942638996,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.024488205736100388
+          }
+        },
+        "estimated_lane": 0
+      },
+      "track": {
+        "id": 0,
+        "class_id": 0,
+        "bbox": [
+          757.7949829101562,
+          208.95596313476562,
+          975.3889770507812,
+          508.5108947753906
+        ],
+        "confidence": 0.9588193893432617,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        2
+      ]
+    },
+    {
+      "source": "data/training/images/session_1795666372799776000_frame_000621.jpg",
+      "source_sha256": "4e594e45f8d35a9422fb18a660bcf8f808949c2bbc4b861f80086904df518374",
+      "reviewed_train_lane": 1,
+      "review_note": "additional clip: train on middle rails, runner on right",
+      "image_shape": [
+        822,
+        1340
+      ],
+      "player": {
+        "lane": null,
+        "movement": "UNKNOWN",
+        "confidence": null,
+        "source": "player YOLO",
+        "timestamp": 1.2,
+        "transitioning": null,
+        "bbox": [
+          687.2672424316406,
+          530.9036865234375,
+          763.4754028320312,
+          666.3057861328125
+        ],
+        "bbox_kind": "fullbody",
+        "match_score": 0.6175830364227295,
+        "lane_candidates": [
+          2
+        ],
+        "lane_reason": "Provisional screen-column lane, NOT verified ground contact",
+        "localization": {
+          "score_margin": null,
+          "flow_features": null,
+          "flow_fb_error": null,
+          "identity_age": null,
+          "footpoint_valid": false,
+          "provenance": null,
+          "template_source": null,
+          "screen_lane": {
+            "lane": 2,
+            "candidates": [
+              2
+            ],
+            "stable": true,
+            "transitioning": false,
+            "provisional": true,
+            "reason": "Provisional screen-column lane, NOT verified ground contact",
+            "normalized_x": 0.5413218825610716,
+            "boundaries": [
+              0.468,
+              0.523
+            ],
+            "anchor_error": 0.010378117438928358
+          }
+        },
+        "estimated_lane": 2
+      },
+      "track": {
+        "id": 0,
+        "class_id": 0,
+        "bbox": [
+          436.8494873046875,
+          213.03965759277344,
+          609.537353515625,
+          478.8058776855469
+        ],
+        "confidence": 0.8972108960151672,
+        "first_seen": 1.2,
+        "last_seen": 1.2,
+        "history": [],
+        "missed": false,
+        "lane": {
+          "candidates": [],
+          "status": "UNKNOWN",
+          "reason": "No calibrated footprint",
+          "depth": null,
+          "footprint": null
+        },
+        "velocity_y": null,
+        "association_ambiguous": false
+      },
+      "old_candidates": [
+        0
+      ]
+    }
+  ]
+}

@@ -27,8 +27,45 @@ def screen_lane_candidates(box, shape):
     return (1,)
 
 
+def train_lane_disagreement(track, shape, player, candidates):
+    """Keep a second hypothesis when nearby train/player alignment contradicts columns.
+
+    A compact train's width is only a rough screen-space separation cue. It cannot
+    establish a physical lane, so this broadens candidates rather than replacing
+    one unverified singleton with another. Long/clipped trains and moving players
+    cannot supply this cross-check.
+    """
+    lane = player.lane if player.lane is not None else player.estimated_lane
+    screen = player.localization.get("screen_lane", {})
+    if (track.class_id != 0 or track.missed or track.association_ambiguous
+            or lane not in (0, 1, 2) or player.bbox is None
+            or player.bbox_kind != "fullbody" or player.transitioning is True
+            or screen.get("transitioning") is True or screen.get("stable") is False
+            or (player.lane is None and screen.get("stable") is not True)):
+        return candidates
+    height, width = shape
+    left, _, right, bottom = track.bbox
+    train_width = right - left
+    gap = player.bbox[3] - bottom
+    if not (0 < left < right < width - 2 and train_width <= .28 * width
+            and .45 * height <= bottom < height - 2
+            and .025 * height <= gap <= .25 * height):
+        return candidates
+    offset = (left + right - player.bbox[0] - player.bbox[2]) / 2
+    if abs(offset) <= .5 * train_width:
+        relative_lane = lane
+    elif .75 * train_width <= abs(offset) <= 1.25 * train_width:
+        relative_lane = lane + (1 if offset > 0 else -1)
+    else:
+        return candidates
+    if relative_lane not in (0, 1, 2):
+        return candidates
+    return tuple(sorted(set(candidates) | {relative_lane}))
+
+
 def obstacle_lanes(track, shape, player):
     candidates = screen_lane_candidates(track.bbox, shape)
+    fallback = train_lane_disagreement(track, shape, player, candidates)
     lane = player.lane if player.lane is not None else player.estimated_lane
     screen = player.localization.get("screen_lane", {})
     train = track.class_id == 0 and lane not in candidates
@@ -36,10 +73,11 @@ def obstacle_lanes(track, shape, player):
     if (
         lane not in (0, 1, 2) or not (train or overhead)
         or player.bbox_kind != "fullbody" or player.bbox is None
-        or player.transitioning is True or screen.get("stable") is False
+        or player.transitioning is True or screen.get("transitioning") is True
+        or screen.get("stable") is False
         or track.association_ambiguous or track.velocity_y is None
     ):
-        return candidates
+        return fallback
     height, width = shape
     left, _, right, bottom = track.bbox
     player_x = (player.bbox[0] + player.bbox[2]) / 2
@@ -54,7 +92,7 @@ def obstacle_lanes(track, shape, player):
         and 0.025 * height <= gap <= max_gap * height and bottom < height - 2
     ):
         return (lane,)
-    return candidates
+    return fallback
 
 
 def approaching_ground_barrier(track, player, shape):
