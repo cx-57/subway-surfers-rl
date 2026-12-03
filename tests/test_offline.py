@@ -9,9 +9,10 @@ import tempfile
 import unittest
 from agent.offline import (build_report, compare_replay, distribution, evaluation_report,
                            markdown_report, observation_report)
-from scripts.review import encounter_timings, reviewed_encounters, reviewed_frames
+from scripts.review import (
+    encounter_timings, reviewed_encounters, reviewed_frames, load_attempt, timing_range,
+)
 from tempfile import TemporaryDirectory
-from scripts.review import load_attempt, timing_range
 
 
 def frame(timestamp=1, age=.1):

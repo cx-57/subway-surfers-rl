@@ -4,12 +4,11 @@ import time
 import unittest
 import threading
 import numpy as np
-from agent.capture import Frame, LatestFrame
+from agent.capture import Frame, LatestFrame, VideoRecorder
 import json
 from pathlib import Path
 import tempfile
 import cv2
-from agent.capture import VideoRecorder
 import contextlib
 import importlib.util
 import io

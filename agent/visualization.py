@@ -89,22 +89,18 @@ def _lane_curves(geometry):
     config = getattr(geometry, "config", geometry if isinstance(geometry, dict) else {})
     rows = config.get("lane_rows", []) if isinstance(config, dict) else []
     if rows:
-        depths = []
-        for row in rows:
-            depths.append(row[0])
+        depths = [row[0] for row in rows]
         lo, hi = min(depths), max(depths)
     else:
         lo, hi = 0.15, 1.0
     samples = []
+    calibrated = hasattr(geometry, "lane_centers")
+    columns = np.asarray(sorted(rows)).T if rows and not calibrated else None
     for y in np.linspace(lo, hi, 45):
-        if hasattr(geometry, "lane_centers"):
+        if calibrated:
             centers = geometry.lane_centers(float(y))
-        elif rows:
-            ordered = sorted(rows)
-            columns = np.asarray(ordered).T
-            centers = []
-            for lane in range(3):
-                centers.append(np.interp(y, columns[0], columns[lane + 1]))
+        elif columns is not None:
+            centers = [np.interp(y, columns[0], columns[lane + 1]) for lane in range(3)]
         else:
             return []
         if centers is None or len(centers) != 3:
@@ -131,9 +127,7 @@ def render(image, state, geometry=None, toggles=None, detector_classes=None):
             points = np.array(points, dtype=np.int32)
             if len(points) > 1:
                 cv2.polylines(output, [points], False, INFERRED, 1, cv2.LINE_AA)
-    hazards = {}
-    for hazard in state.hazards:
-        hazards[hazard.track_id] = hazard
+    hazards = {hazard.track_id: hazard for hazard in state.hazards}
     for track in state.tracks:
         # Show early detections; proximity gates hazards, not box visibility.
         distant = state.nearby_track_ids is not None and track.id not in state.nearby_track_ids

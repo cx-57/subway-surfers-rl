@@ -51,6 +51,32 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def publish_frame(source, target, label, rows, checksum, conflict):
+    """Keep original pixels intact and replace a completed label atomically."""
+    if target.exists():
+        if file_sha256(target) != checksum:
+            raise ValueError(conflict)
+    else:
+        os.link(source, target)
+    text = "\n".join(rows) + ("\n" if rows else "")
+    temporary = label.with_suffix(".pending")
+    temporary.write_text(text)
+    temporary.replace(label)
+    return text
+
+
+def publish_dataset(destination, splits, manifest):
+    """Write the shared seven-class split format without changing its class order."""
+    for split, images in splits.items():
+        (destination / (split + ".txt")).write_text("\n".join(images) + "\n")
+    dataset = destination / "dataset.yaml"
+    dataset.write_text(json.dumps(dict(train="train.txt", val="val.txt",
+                                       names=list(SPLIT_TRAIN_CLASS_NAMES)), indent=2) + "\n")
+    (destination / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print({split: len(images) for split, images in splits.items()})
+    return dataset
+
+
 def integrate(root=ROOT):
     dataset = root / 'data/training'
     annotations = root / 'models/evaluation/obstacle_labels'
@@ -137,7 +163,8 @@ def integrate(root=ROOT):
                 raise ValueError('Recording would cross train/validation splits')
             destination = dataset / 'images' / unique_name
             label = dataset / 'labels' / Path(unique_name).with_suffix('.txt')
-            updates.append((label, '\n'.join(rows) + ('\n' if rows else '')))
+            label_text = '\n'.join(rows) + ('\n' if rows else '')
+            updates.append((label, label_text))
             appearances = [box['appearance'] for box in item['boxes'] if box.get('appearance')]
             frames[unique_name] = dict(image=unique_name, source=str(source.relative_to(root)),
                 source_session=session, source_frame=number, sha256=checksum, width=width, height=height,
@@ -147,7 +174,7 @@ def integrate(root=ROOT):
                 annotation_file=str(annotation_file.relative_to(root)), review_notes=item.get('notes', ''),
                 object_appearances=appearances,
                 annotation_sha256=annotation_checksum,
-                label_sha256=hashlib.sha256(('\n'.join(rows) + ('\n' if rows else '')).encode()).hexdigest())
+                label_sha256=hashlib.sha256(label_text.encode()).hexdigest())
             if unique_name not in splits[split]:
                 splits[split].append(unique_name)
             imported[session] += 1
@@ -168,11 +195,9 @@ def integrate(root=ROOT):
                     splits[split].remove(name)
 
     # Reject leaks before changing labels, classes, manifests or active image files.
-    train_hashes = set()
     if set(splits['train']) & set(splits['val']):
         raise ValueError('Training and validation splits overlap')
-    for name in splits['train']:
-        train_hashes.add(frames[name]['sha256'])
+    train_hashes = {frames[name]['sha256'] for name in splits['train']}
     for name in splits['val']:
         if frames[name]['sha256'] in train_hashes:
             raise ValueError('An identical screenshot occurs in training and validation')
@@ -208,11 +233,9 @@ def integrate(root=ROOT):
                   label_quality='AI-assisted visual drafts; not independently human-verified.',
                   validation_note='Whole recordings stay in one split. Clips may continue or revisit the same game, so this is not an independent unseen test.')
     for split in ('train', 'val'):
-        counts, image_counts = {}, {}
+        counts = dict.fromkeys(CLASS_NAMES, 0)
+        image_counts = dict.fromkeys(CLASS_NAMES, 0)
         appearance_counts = {}
-        for name in CLASS_NAMES:
-            counts[name] = 0
-            image_counts[name] = 0
         for name in splits[split]:
             for appearance in frames[name].get('object_appearances', []):
                 appearance_counts[appearance] = appearance_counts.get(appearance, 0) + 1
@@ -270,31 +293,16 @@ def import_new_sessions():
             hashes[split].add(checksum)
             name = session + "_" + source.name
             target = destination / "images" / name
-            if target.exists():
-                if file_sha256(target) != checksum:
-                    raise ValueError("Existing image changed")
-            else:
-                os.link(source, target)
             label = destination / "labels" / Path(name).with_suffix(".txt")
-            # Replace completed labels together; iCloud can stall overwriting in place.
-            temporary = label.with_suffix(".pending")
-            temporary.write_text(
-                "\n".join(rows) + ("\n" if rows else "")
-            )
-            temporary.replace(label)
+            publish_frame(source, target, label, rows, checksum, "Existing image changed")
             splits[split].append("./images/" + name)
             records.append(dict(image=name, source=str(source.relative_to(ROOT)), sha256=checksum,
                                 split=split, annotation_file=str(document.relative_to(ROOT))))
     if hashes["train"] & hashes["val"]:
         raise ValueError("Identical screenshot crosses splits")
-    for split, images in splits.items():
-        if not images:
-            raise ValueError("Empty split")
-        (destination / (split + ".txt")).write_text("\n".join(images) + "\n")
-    (destination / "dataset.yaml").write_text(json.dumps(
-        dict(train="train.txt", val="val.txt", names=list(SPLIT_TRAIN_CLASS_NAMES)), indent=2) + "\n")
-    (destination / "manifest.json").write_text(json.dumps(dict(frames=records), indent=2) + "\n")
-    print({split: len(images) for split, images in splits.items()})
+    if not all(splits.values()):
+        raise ValueError("Empty split")
+    publish_dataset(destination, splits, dict(frames=records))
 
 
 # Publish the active combined dataset.
@@ -373,39 +381,21 @@ def prepare_combined():
                 continue
             hashes[split].add(checksum)
             target = OUTPUT / "images" / name
-            if target.exists():
-                if file_sha256(target) != checksum:
-                    raise ValueError("Conflicting curated image: " + name)
-            else:
-                os.link(source, target)
             label = OUTPUT / "labels" / Path(name).with_suffix(".txt")
-            temporary = label.with_suffix(".pending")
-            temporary.write_text(
-                "\n".join(lines) + ("\n" if lines else "")
-            )
-            temporary.replace(label)
+            label_text = publish_frame(source, target, label, lines, checksum,
+                                       "Conflicting curated image: " + name)
             splits[split].append("./images/" + name)
             records.append(dict(image=name, split=split, sha256=checksum,
                                 source=str(source.relative_to(ROOT)),
-                                label_sha256=hashlib.sha256(
-                                    ("\n".join(lines) + ("\n" if lines else "")).encode()
-                                ).hexdigest()))
+                                label_sha256=hashlib.sha256(label_text.encode()).hexdigest()))
     if hashes["train"] & hashes["val"]:
         raise ValueError("Identical image crosses train/validation splits")
-    for split, names in splits.items():
-        (OUTPUT / (split + ".txt")).write_text("\n".join(names) + "\n")
-    dataset = OUTPUT / "dataset.yaml"
-    dataset.write_text(json.dumps(dict(train="train.txt", val="val.txt",
-                                      names=list(SPLIT_TRAIN_CLASS_NAMES)), indent=2) + "\n")
-    (OUTPUT / "manifest.json").write_text(json.dumps(
-        dict(classes=list(SPLIT_TRAIN_CLASS_NAMES), frames=records,
-             excluded_ambiguous_images=sorted(excluded),
-             box_corrections=corrections,
-             train_label_corrections=label_corrections,
-             ramp_relabels=[dict(image=name, row=index) for name, index in sorted(ramps)]),
-        indent=2) + "\n")
-    print({split: len(names) for split, names in splits.items()})
-    return dataset
+    return publish_dataset(OUTPUT, splits, dict(
+        classes=list(SPLIT_TRAIN_CLASS_NAMES), frames=records,
+        excluded_ambiguous_images=sorted(excluded),
+        box_corrections=corrections,
+        train_label_corrections=label_corrections,
+        ramp_relabels=[dict(image=name, row=index) for name, index in sorted(ramps)]))
 
 
 def main():

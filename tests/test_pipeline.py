@@ -7,24 +7,17 @@ import time
 import unittest
 import cv2
 import numpy as np
-from agent.capture import Frame
-from agent.state import Detection
-from agent.pipeline import Engine, StateLog
-from agent.capture import ReplaySource
+from agent.capture import Frame, ReplaySource
+from agent.state import Detection, PlayerState, GameState, Track, LaneEstimate
+from agent.pipeline import (
+    Engine, StateLog, LiveEngine, screen_lane_candidates, recommend, obstacle_lanes,
+)
 from time import monotonic
 from unittest.mock import Mock
-from agent.pipeline import LiveEngine, screen_lane_candidates
-from agent.pipeline import Engine
 from agent.rl.observation import ObservationEncoder, FIELDS
-from agent.state import Detection, PlayerState
-from agent.state import GameState, PlayerState, Track
-from agent.pipeline import LiveEngine, recommend
 from agent.visualization import render_live
 from copy import deepcopy
-from agent.pipeline import obstacle_lanes, recommend, screen_lane_candidates
 from agent.offline import restore_state
-from agent.rl.observation import FIELDS, ObservationEncoder
-from agent.state import GameState, LaneEstimate, PlayerState, Track
 
 
 class ExampleDetector:

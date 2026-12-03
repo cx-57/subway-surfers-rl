@@ -11,12 +11,10 @@ import unittest
 from unittest.mock import patch
 import numpy as np
 from agent.capture import Frame
-from agent.runtime import Metrics, live_arguments, run
-from agent.runtime import ControlValidation, read_schedule
+from agent.runtime import Metrics, live_arguments, run, ControlValidation, read_schedule
 from agent.state import GameState
 from agent import detection
 from agent.player_vision import LearnedPlayerLocalizer
-from agent.runtime import run
 
 
 class EmptyDetector:

@@ -9,10 +9,46 @@ from scripts import train
 import cv2
 import numpy as np
 from agent.detection import CLASS_NAMES
-from scripts.prepare import integrate, label_rows
+from scripts.prepare import integrate, label_rows, publish_dataset, publish_frame
 
 
 class DatasetTests(unittest.TestCase):
+    def test_shared_dataset_publisher_preserves_class_order_and_split_format(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            splits = dict(train=["./images/a.jpg"], val=["./images/b.jpg"])
+            manifest = dict(frames=[dict(image="a.jpg", split="train")])
+            dataset = publish_dataset(root, splits, manifest)
+            self.assertEqual(dataset, root / "dataset.yaml")
+            self.assertEqual(json.loads(dataset.read_text()), dict(
+                train="train.txt", val="val.txt",
+                names=["blocking_train", "ground_barrier", "overhead_barrier",
+                       "bush", "small_obstacle", "pillar", "ramp_train"]))
+            self.assertEqual((root / "train.txt").read_text(), "./images/a.jpg\n")
+            self.assertEqual((root / "val.txt").read_text(), "./images/b.jpg\n")
+            self.assertEqual(json.loads((root / "manifest.json").read_text()), manifest)
+
+    def test_shared_frame_publisher_preserves_pixels_and_rejects_conflicts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, target, label = root / "source.jpg", root / "target.jpg", root / "label.txt"
+            source.write_bytes(b"original")
+            checksum = train.file_sha256(source)
+            text = publish_frame(source, target, label, ["0 .5 .5 .2 .2"], checksum, "conflict")
+            self.assertEqual(text, "0 .5 .5 .2 .2\n")
+            self.assertEqual(target.read_bytes(), source.read_bytes())
+            self.assertEqual(label.read_text(), text)
+            self.assertEqual(publish_frame(source, target, label, [], checksum, "conflict"), "")
+            self.assertEqual(label.read_bytes(), b"")
+            self.assertFalse(label.with_suffix(".pending").exists())
+            target.unlink()
+            target.write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "conflict"):
+                publish_frame(source, target, label, ["wrong"], checksum, "conflict")
+            self.assertEqual(source.read_bytes(), b"original")
+            self.assertEqual(label.read_bytes(), b"")
+
+
     def test_shared_curated_image_can_be_verified_without_optional_raw_clip(self):
         with tempfile.TemporaryDirectory() as folder:
             batch = Path(folder)

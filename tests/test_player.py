@@ -1,11 +1,10 @@
 """Related regression tests, grouped by subsystem."""
 
 import unittest
-from agent.player import PlayerEstimator, PlayerLaneTracker
+from agent.player import PlayerEstimator, PlayerLaneTracker, PlayerMovementTracker
 from agent.state import GameState
 import cv2
 import numpy as np
-from agent.player import PlayerMovementTracker
 import tempfile
 from pathlib import Path
 from agent.player_vision import PlayerLocalizer

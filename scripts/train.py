@@ -103,9 +103,7 @@ def prepare_data(batch=DATA, output=DATA):
         selected = manifest["splits"]
         if set(selected["train"]) & set(selected["val"]):
             raise ValueError("Training and validation splits overlap")
-        by_name = {}
-        for frame in manifest["frames"]:
-            by_name[frame["image"]] = frame
+        by_name = {frame["image"]: frame for frame in manifest["frames"]}
         groups = {}
         for split in ("train", "val"):
             groups[split] = []
@@ -119,31 +117,19 @@ def prepare_data(batch=DATA, output=DATA):
                 groups[split].append(frame)
         training, validation = groups["train"], groups["val"]
     else:
-        frames = []
-        for frame in manifest["frames"]:
-            if frame["training_eligible"] is True:
-                frames.append(frame)
-        frames.sort(key=source_frame_number)
+        frames = sorted((frame for frame in manifest["frames"] if frame["training_eligible"] is True),
+                        key=source_frame_number)
         # Neighboring frames are almost identical. Keep one in three for training.
-        training, validation = [], []
-        for frame in frames:
-            if frame["source_frame"] <= TRAIN_END:
-                training.append(frame)
-            if frame["source_frame"] >= VAL_START and not frame.get("annotation_uncertain", False):
-                validation.append(frame)
+        training = [frame for frame in frames if frame["source_frame"] <= TRAIN_END]
+        validation = [frame for frame in frames if frame["source_frame"] >= VAL_START
+                      and not frame.get("annotation_uncertain", False)]
         # A later time block and a gap reduce overlap; this is still one session.
         # Filter after sampling so an uncertain frame does not shift later selections.
-        sampled = training[::FRAME_STEP]
-        training = []
-        for frame in sampled:
-            if not frame.get("annotation_uncertain", False):
-                training.append(frame)
+        training = [frame for frame in training[::FRAME_STEP]
+                    if not frame.get("annotation_uncertain", False)]
     if not training or not validation:
         raise ValueError("Need usable frames in both training and validation time ranges.")
-    train_hashes = set()
-    for frame in training:
-        if "sha256" in frame:
-            train_hashes.add(frame["sha256"])
+    train_hashes = {frame["sha256"] for frame in training if "sha256" in frame}
     for frame in validation:
         if "sha256" in frame and frame["sha256"] in train_hashes:
             raise ValueError("An identical screenshot occurs in training and validation.")

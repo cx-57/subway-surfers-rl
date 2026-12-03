@@ -1,17 +1,12 @@
 """Related regression tests, grouped by subsystem."""
 
 import unittest
-from agent.diagnostics import Geometry
-from agent.state import Detection
-from agent.diagnostics import HazardEstimator
-from agent.state import Track, LaneEstimate, PlayerState
-from agent.diagnostics import ShadowPolicy
-from agent.state import GameState, PlayerState, Hazard, Track, LaneEstimate
+from agent.diagnostics import Geometry, HazardEstimator, ShadowPolicy
+from agent.state import Detection, Track, LaneEstimate, PlayerState, GameState, Hazard
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
-from agent.state import GameState, Track, LaneEstimate, Hazard
 from agent.visualization import render, toggle_key
 from scripts.calibrate import calibration_config, collect_points
 

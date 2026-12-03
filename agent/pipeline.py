@@ -16,6 +16,11 @@ from .state import (
 )
 
 
+def frame_age(frame):
+    # captured_at marks capture completion; include the capture duration.
+    return max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
+
+
 def nearby_tracks(tracks, shape):
     """One proximity filter for live and calibrated observations."""
     observed = [track for track in tracks if not track.missed]
@@ -78,8 +83,7 @@ class Engine:
         player_start = perf_counter()
         player = self.player.update(frame.image, frame.timestamp, frame_id, shape, self.geometry)
         player_ms = (perf_counter() - player_start) * 1000
-        # captured_at is read/capture completion; include capture time in frame age.
-        age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
+        age = frame_age(frame)
         # Keep distant tracks visible for lookahead, but limit current hazards.
         active = tracks
         nearby_ids = None
@@ -380,7 +384,7 @@ class LiveEngine:
                     self.player.lane_tracker.reset()
                 return GameState(
                     frame.timestamp, shape, valid=False,
-                    observation_age=max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000),
+                    observation_age=frame_age(frame),
                     max_observation_age=self.max_age, timestamp_quality=frame.timestamp_quality,
                     recommendation=Recommendation(reason="Waiting for the gameplay HUD"),
                     timings=dict(capture_ms=frame.capture_ms, state_ms=(perf_counter() - started) * 1000),
@@ -394,7 +398,7 @@ class LiveEngine:
             candidates = obstacle_lanes(track, shape, player)
             track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
         nearby = [track.id for track in nearby_tracks(observed, shape)]
-        age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
+        age = frame_age(frame)
         state = GameState(
             frame.timestamp, shape, player=player, tracks=observed,
             nearby_track_ids=nearby, observation_age=age,

@@ -7,14 +7,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import numpy as np
-from scripts.distance import operating_counts, transform, validation_frames
-from agent.detection import CONFIDENCE, live_detection_accepted, default_device
-from scripts.distance import score_records
-from scripts.distance import match_objects, write_json, check_coverage, complete_nms
+from scripts.distance import (
+    operating_counts, transform, validation_frames, score_records, match_objects, write_json, check_coverage, complete_nms,
+)
+from agent.detection import (
+    CONFIDENCE, live_detection_accepted, default_device, Detector, ObstacleTracker,
+)
 from types import SimpleNamespace
-from agent.detection import Detector
 from agent.state import Detection
-from agent.detection import ObstacleTracker
 
 
 class BenchmarkDetectionTests(unittest.TestCase):

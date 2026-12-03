@@ -2,8 +2,9 @@
 
 import unittest
 import numpy as np
-from agent.state import GameState, Track, LaneEstimate, Hazard, PlayerState, OBSERVATION_FIELDS, OBSERVATION_SCHEMA_VERSION
-from agent.state import GameState, LaneEstimate, PlayerState, Track
+from agent.state import (
+    GameState, Track, LaneEstimate, Hazard, PlayerState, OBSERVATION_FIELDS, OBSERVATION_SCHEMA_VERSION,
+)
 from agent.rl.observation import FIELDS, GLOBAL_FIELDS, SLOT_FIELDS, ObservationEncoder
 
 
