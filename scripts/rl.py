@@ -10,7 +10,7 @@ from time import time_ns
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import cv2
-from agent.sources import ScreenSource, select_region
+from agent.capture import ScreenSource, select_region
 from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT
 from scripts.gameplay import countdown, select_area
 
@@ -46,7 +46,7 @@ def select_point(image, label="START button position"):
 
 
 def configure_ui(config, path, source, delay, start_image=None):
-    from agent.rl.lifecycle import GameOverDetector
+    from agent.capture import GameOverDetector
 
     if start_image is None:
         prompt_capture("Reload manually and leave Chrome on the initial START menu after any ad ends.", delay)
@@ -102,7 +102,7 @@ def calibrate_ui(args):
 
 
 def setup(args):
-    from agent.rl.lifecycle import GameOverDetector
+    from agent.capture import GameOverDetector
 
     path = args.config.resolve()
     template_path = path.with_suffix(".game_over.png")

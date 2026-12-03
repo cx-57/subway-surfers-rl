@@ -12,7 +12,6 @@ Use Python 3.12 from the repository root.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m pip install -r requirements-rl.txt
 .venv/bin/python -m unittest discover -v
 ```
@@ -29,15 +28,17 @@ permission to automate System Events).
 | Observe live | `scripts/observe_live.py --duration 60` |
 | Headless video | `scripts/observe_live.py --duration 60 --headless` |
 | Record original screenshots | `scripts/gameplay.py` |
-| Replay screenshots | `scripts/replay_gameplay.py data/raw/session_YOUR_ID --start 1 --limit 20` |
-| Review observation | `scripts/review_observation.py models/evaluation/engine_live_YOUR_ID` |
+| Replay screenshots | `scripts/observe_live.py replay data/raw/session_YOUR_ID --start 1 --limit 20` |
+| Review observation | `scripts/review.py timeline models/evaluation/engine_live_YOUR_ID` |
 | Evaluate obstacle detection | `scripts/distance_map.py` |
+| Stress-test detection | `scripts/distance_map.py benchmark` |
+| Rebuild combined dataset | `scripts/prepare_data.py combined` |
 | Configure RL capture/UI | `scripts/rl.py setup` |
 | Check RL lifecycle | `scripts/rl.py check` |
 | Train fresh DQN | `scripts/rl.py train --steps 10000` |
 | Evaluate trained DQN | `scripts/rl.py evaluate --model PATH --episodes 5` |
-| Offline recording report | `scripts/offline_report.py models/evaluation --replay-encoder --output models/evaluation/offline_NEW` |
-| Replay player movement | `scripts/evaluate_player_movement.py models/evaluation/engine_live_YOUR_ID/observation.mp4 --output models/evaluation/player_movement.json` |
+| Offline recording report | `scripts/review.py report models/evaluation --replay-encoder --output models/evaluation/offline_NEW` |
+| Replay player movement | `scripts/review.py movement models/evaluation/engine_live_YOUR_ID/observation.mp4 --output models/evaluation/player_movement.json` |
 
 ### Live observation
 
@@ -148,9 +149,9 @@ See [player tracking](docs/player_tracking.md), the [recorded replay results](do
 
 | Path | Purpose |
 | --- | --- |
-| `agent/` | Capture, detector, tracking, geometry and diagnostic perception |
+| `agent/` | Capture, detection/tracking, player, pipeline and read-only diagnostics |
 | `agent/rl/` | Shared RL observation encoder, environment, Chrome backend and DQN |
-| `scripts/` | Recording, replay, evaluation, dataset preparation and RL commands |
+| `scripts/` | Eight command modules for recording, observation, review, training and evaluation |
 | `data/` | Labels, manifests, split definitions and local screenshots |
 | `models/` | Detector weights; local RL and evaluation outputs |
 | `config/` | Example calibration and player template assets; local RL configuration |
@@ -166,3 +167,5 @@ Keep source images, unique checkpoints and split provenance intact. Do not turn
 provisional lanes or poses into confirmed measurements or override DQN actions.
 Work only on main with one tested commit per change. Superseded recovery files
 and development plans remain available in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/53c0266bfaa75c7fd51b48cfcbd30be89b08c889).
+
+The source modules and command entry points were consolidated without intending to change the observation or action contract. Older command names remain available in [the previous Git revision](https://github.com/cx-57/subway-surfers-rl/tree/530d66cddd2a92cd6cbcf8bea88d3d6e6fdb91c7).

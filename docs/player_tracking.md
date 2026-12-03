@@ -5,7 +5,7 @@ The shared player estimator now reports visual `RUNNING`, `JUMPING`, and
 The default learned player detector is used by both the observer/replay runtime
 and Chrome RL. The upper-body template fallback keeps movement `UNKNOWN`.
 
-`agent/player_movement.py` combines red/white-cap appearance, connected cap/body
+`agent/player.py` combines red/white-cap appearance, connected cap/body
 orientation, and normalized vertical motion. A red patch alone cannot establish
 a roll: coin effects and upright views of the cap are regression negatives.
 The detector score must be at least 0.20 for a pose estimate, while localization
@@ -60,7 +60,7 @@ particularly near takeoff, so onset boundaries are not treated as exact labels.
 Replay the actual retained detector and new estimator without controlling Chrome:
 
 ```bash
-.venv/bin/python scripts/evaluate_player_movement.py \
+.venv/bin/python scripts/review.py movement \
   models/evaluation/engine_live_1795828433554420000/observation.mp4 \
   models/evaluation/engine_live_1795972680264700000/observation.mp4 \
   models/evaluation/engine_live_1795801083516647000/observation.mp4 \

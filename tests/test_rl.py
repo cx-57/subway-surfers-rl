@@ -17,7 +17,7 @@ except ModuleNotFoundError as exc:
     raise unittest.SkipTest("Install requirements-rl.txt to run RL tests") from exc
 from agent.state import GameState, PlayerState, Track
 from agent.rl.env import Sample, SubwayEnv
-from agent.rl.lifecycle import GameOverDetector
+from agent.capture import GameOverDetector
 from agent.rl.observation import FIELDS, schema
 from agent.rl.learning import evaluate, load_model, train
 

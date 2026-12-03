@@ -1,13 +1,13 @@
 # Offline evaluation and feature regression checks
 
-`scripts/offline_report.py` reads existing `states.jsonl` and
+`scripts/review.py report` reads existing `states.jsonl` and
 `evaluation_episodes.jsonl` files. Folder inputs are searched recursively and
 overlapping inputs are deduplicated. It performs no capture, detector inference,
 browser operations, keyboard input, training, or checkpoint/replay-pickle loading.
 You can use your computer normally while it runs.
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/offline_report.py models/evaluation --replay-encoder --output models/evaluation/offline_NEW
+.\.venv\Scripts\python.exe scripts/review.py report models/evaluation --replay-encoder --output models/evaluation/offline_NEW
 ```
 
 The new output folder contains `report.md` and `report.json`. Existing reports
@@ -35,8 +35,8 @@ Choose a nonempty recording or a folder containing only the nonempty recordings
 you want to freeze. First create a baseline, then rerun after changing code:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/offline_report.py models/evaluation/YOUR_RECORDING --replay-encoder --output models/evaluation/features_before
-.\.venv\Scripts\python.exe scripts/offline_report.py models/evaluation/YOUR_RECORDING --replay-encoder --baseline models/evaluation/features_before/report.json --output models/evaluation/features_after
+.\.venv\Scripts\python.exe scripts/review.py report models/evaluation/YOUR_RECORDING --replay-encoder --output models/evaluation/features_before
+.\.venv\Scripts\python.exe scripts/review.py report models/evaluation/YOUR_RECORDING --replay-encoder --baseline models/evaluation/features_before/report.json --output models/evaluation/features_after
 ```
 
 Replay reconstructs saved player/track states and calls the actual current RL

@@ -11,12 +11,10 @@ from time import monotonic, sleep
 import cv2
 import numpy as np
 from agent.pipeline import Engine
-from agent.perception import Detector, warm_models
-from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
-from agent.sources import ScreenSource
+from agent.detection import Detector, warm_models, DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
+from agent.capture import ScreenSource, GameOverDetector
 from agent.state import GameState
 from .env import Sample
-from .lifecycle import GameOverDetector
 
 DESKTOP_LOCK = Lock()
 KEYS = (None, "left", "right", "up", "down")

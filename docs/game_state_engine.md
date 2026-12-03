@@ -2,29 +2,19 @@
 
 ## Active components
 
-- `capture.py`, `sources.py`: timestamped BGR frames, live latest-frame
-  capture and offline replay.
-- `detection.py`, `perception.py`: shared detector defaults, class mapping,
-  proximity thresholds, retained YOLO instance and incomplete-NMS checks.
-- `tracking.py`, `player.py`, `player_vision.py`, `player_movement.py`: bounded
-  obstacle tracks, player localization, provisional lanes and movement estimates.
-- `geometry.py`: explicit scoped, reviewed calibration for offline replay;
-  no automatic rail extraction or optical rail transport.
-- `pipeline.py`: detailed perception engine, used by replay and RL; automatic
-  rail reconstruction has been removed from all engines. It also owns
-  state logging. `live_inference.py` is the lightweight live observer with
-  provisional screen-lane estimation. The RL encoder reuses its lane heuristic
-  when detailed geometry is unavailable.
-- `hazard.py`, `rule_policy.py`: diagnostic suggestions only.
-- `runtime.py`, `visualization.py`, `video.py`: observer CLI, rendering and
-  timing logs. `control_validation.py` is an explicit, bounded diagnostic
-  keyboard mode.
-- `rl/chrome.py`, `rl/lifecycle.py`, `rl/env.py`: focused browser controls,
-  calibrated UI recognition, capture boundaries and Gymnasium transitions.
-- `rl/observation.py`: 244-value RL v3 revision 1; this is the only feature
-  encoder intended for DQN and future human demonstrations.
-- `rl/learning.py`: training, evaluation and strict checkpoint/replay schema
-  compatibility. Action selection remains independent.
+| Module | Purpose |
+| --- | --- |
+| `capture.py` | Timestamped capture, replay, video preview and UI matching |
+| `detection.py` | YOLO inference, proximity thresholds, warmup and obstacle identity |
+| `player.py`, `player_vision.py` | Player lane/movement and visual localization |
+| `pipeline.py` | Live and calibrated replay/RL engines; shared screen-lane heuristics and logging |
+| `diagnostics.py` | Scoped manual calibration, hazard estimates and read-only action suggestions |
+| `state.py` | State contracts and diagnostic log vector |
+| `runtime.py`, `visualization.py` | Observer, rendering, timings and opt-in keyboard diagnostics |
+| `offline.py` | Saved-log statistics and deterministic encoder checks |
+| `rl/chrome.py`, `rl/env.py` | Focused browser controls, lifecycle and Gymnasium transitions |
+| `rl/observation.py` | 244-feature RL encoder (v3 revision 1) |
+| `rl/learning.py` | DQN training, evaluation and checkpoint compatibility |
 
 The two perception paths exist for different purposes; they are not
 interchangeable with the same accuracy guarantees. The observer's
@@ -45,7 +35,7 @@ calibration and explicit reviewed player observations:
 
 ```bash
 .venv/bin/python scripts/calibrate_lanes.py PATH_TO_ORIGINAL.jpg --output config/measured.json
-.venv/bin/python scripts/replay_gameplay.py data/raw/session_YOUR_ID --calibration config/measured.json --headless --video
+.venv/bin/python scripts/observe_live.py replay data/raw/session_YOUR_ID --calibration config/measured.json --headless --video
 ```
 
 Calibration rows must be measured in the original image. Do not extrapolate

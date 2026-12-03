@@ -280,12 +280,11 @@ git pull --ff-only origin main
 .venv/bin/python -m pip check
 .venv/bin/python -m compileall -q agent scripts tests
 .venv/bin/python -m unittest discover -v
-.venv/bin/python -m unittest tests.test_rl_observation tests.test_rl tests.test_control_validation tests.test_runtime tests.test_live_inference tests.test_perception tests.test_distance_map tests.test_evaluate -v
+.venv/bin/python -m unittest tests.test_state tests.test_rl tests.test_runtime tests.test_pipeline tests.test_detection -v
 .venv/bin/python scripts/rl.py --help
 .venv/bin/python scripts/observe_live.py --help
-.venv/bin/python scripts/replay_gameplay.py --help
+.venv/bin/python scripts/observe_live.py replay --help
 .venv/bin/python scripts/distance_map.py --help
-.venv/bin/python scripts/evaluate.py --help
 ```
 
 If local changes prevent a clean pull, preserve them and report the conflict;
@@ -394,7 +393,7 @@ An earlier warning alone does not establish successful avoidance.
 For a separate detailed-observer replay smoke test:
 
 ```bash
-.venv/bin/python scripts/replay_gameplay.py data/raw/session_YOUR_ID --start 1 --limit 80 --headless --video
+.venv/bin/python scripts/observe_live.py replay data/raw/session_YOUR_ID --start 1 --limit 80 --headless --video
 ```
 
 Replace the placeholder with a downloaded recording. Compare overlays and
@@ -415,7 +414,7 @@ send inputs to another app/tab or bypass OS permission checks.
 Use a matching crop. Play manually for several rounds including all attainable
 obstacle types, lane changes, jumps, rolls, a visible crash and menu/revive
 screens. Review observation.mp4, states.jsonl and benchmark.json with
-`scripts/review_observation.py RUN_FOLDER`. Repeat on a fresh recording
+`scripts/review.py timeline RUN_FOLDER`. Repeat on a fresh recording
 without relying only on previously inspected examples. Confirm actual player
 and obstacle boxes, class labels, lane estimates, detection persistence,
 observation age, measured FPS, and warning timing. Report median/p95 latency

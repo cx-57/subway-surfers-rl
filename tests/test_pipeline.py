@@ -1,4 +1,4 @@
-"""Real pipeline boundaries and replay timing; no screen or model download needed."""
+"""Related regression tests, grouped by subsystem."""
 
 import json
 from pathlib import Path
@@ -12,7 +12,7 @@ import numpy as np
 from agent.capture import Frame
 from agent.state import Detection
 from agent.pipeline import Engine, StateLog
-from agent.sources import ReplaySource
+from agent.capture import ReplaySource
 
 
 class ExampleDetector:
@@ -144,3 +144,300 @@ class PipelineTests(unittest.TestCase):
                 with StateLog(log):
                     pass
             self.assertEqual(log.read_text(), "keep")
+
+
+import unittest
+from time import monotonic
+from unittest.mock import Mock
+import numpy as np
+from agent.capture import Frame
+from agent.pipeline import LiveEngine, screen_lane_candidates
+from agent.pipeline import Engine
+from agent.rl.observation import ObservationEncoder, FIELDS
+from agent.state import Detection, PlayerState
+
+
+class HorizontalLaneTests(unittest.TestCase):
+    def test_both_paths_encode_horizontal_lanes_without_rail_extraction(self):
+        for cls in (Engine, LiveEngine):
+            with self.subTest(engine=cls.__name__):
+                detector = Mock(last_timings={})
+                detector.detect.return_value = [
+                    Detection(1, .9, (20, 50, 32, 80), 1.),
+                    Detection(2, .9, (68, 50, 80, 80), 1.),
+                ]
+                engine = cls(detector, settings={'automatic_geometry': False}) if cls is Engine else cls(detector)
+                engine.player.update = Mock(return_value=PlayerState(
+                    estimated_lane=1, bbox=(46, 75, 54, 95), bbox_kind='fullbody',
+                    localization={'screen_lane': {'stable': True, 'transitioning': False}}))
+                state = engine.process(Frame(np.zeros((100, 100, 3), np.uint8), 1., monotonic(), frame_id='f'))
+                v = ObservationEncoder().encode(state)
+                for field in ('lane0.slot0.ground_barrier', 'lane2.slot0.overhead_barrier',
+                              'lane0.slot0.lane_provisional', 'lane2.slot0.lane_provisional',
+                              'player_center', 'player_lane_provisional', 'player_transition_known'):
+                    self.assertEqual(v[FIELDS.index(field)], 1, field)
+                self.assertEqual(v[FIELDS.index('player_transitioning')], 0)
+                self.assertEqual(v[FIELDS.index('lane0.slot0.lane_observed')], 0)
+                self.assertFalse(state.calibration_valid)
+                self.assertFalse(hasattr(engine, 'provisional_geometry'))
+                self.assertFalse(hasattr(engine, 'auto_geometry'))
+
+    def test_horizontal_boundary_preserves_two_candidates(self):
+        self.assertEqual(screen_lane_candidates((34, 45, 46, 85), (100, 100)), (0, 1))
+
+    def test_legacy_automatic_geometry_setting_does_not_enable_rails(self):
+        engine = Engine(Mock(last_timings={}), settings={'automatic_geometry': True})
+        self.assertFalse(hasattr(engine, 'auto_geometry'))
+        self.assertFalse(hasattr(engine, 'provisional_geometry'))
+
+
+import unittest
+from time import monotonic
+from unittest.mock import Mock
+
+import numpy as np
+
+from agent.capture import Frame
+from agent.state import GameState, PlayerState, Track
+from agent.pipeline import LiveEngine, recommend
+from agent.visualization import render_live
+
+
+class LiveInferenceTests(unittest.TestCase):
+    def state(self, class_id=1, box=(43, 50, 57, 75)):
+        return GameState(
+            1.0, (100, 100),
+            player=PlayerState(estimated_lane=1, bbox=(46, 75, 54, 95)),
+            tracks=[Track(1, class_id, box, 0.9, 0.0, 1.0)],
+            nearby_track_ids=[1],
+        )
+
+    def test_ground_barrier_only_recommends_jump_without_calibration(self):
+        state = self.state()
+        self.assertFalse(state.calibration_valid)
+        self.assertEqual(recommend(state).action, "JUMP")
+
+    def test_approaching_center_barrier_can_warn_before_nearby_cutoff(self):
+        state = GameState(
+            1.0, (823, 1427),
+            player=PlayerState(estimated_lane=1, bbox_kind="fullbody",
+                               bbox=(671, 523, 739, 637)),
+            tracks=[Track(17, 1, (639, 301, 743, 378), 0.96, 0, 1, velocity_y=154)],
+            nearby_track_ids=[],
+        )
+        self.assertEqual(recommend(state).action, "JUMP")
+        state.tracks[0].velocity_y = 40
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[0].velocity_y = 154
+        state.tracks[0].bbox = (500, 301, 604, 378)
+        self.assertEqual(recommend(state).action, "NO_OP")
+
+    def test_other_lane_ground_barrier_does_not_trigger_jump(self):
+        self.assertEqual(recommend(self.state(box=(65, 50, 79, 75))).action, "NO_OP")
+
+    def test_overhead_roll_and_ramp_continue(self):
+        self.assertEqual(recommend(self.state(2)).action, "ROLL")
+        self.assertEqual(recommend(self.state(6)).action, "NO_OP")
+
+    def test_uncertain_obstacle_in_other_lanes_does_not_block_a_jump(self):
+        state = self.state(box=(65, 50, 79, 75))
+        state.player.estimated_lane = 2
+        state.tracks.append(Track(2, 0, (34, 50, 49, 75), 0.9, 0, 1))
+        state.nearby_track_ids.append(2)
+        self.assertEqual(recommend(state).action, "JUMP")
+
+    def test_blocking_train_avoids_occupied_adjacent_lane(self):
+        state = self.state(0)
+        state.tracks.append(Track(2, 5, (21, 50, 35, 75), 0.9, 0, 1))
+        state.nearby_track_ids.append(2)
+        self.assertEqual(recommend(state).action, "RIGHT")
+
+    def test_poki_train_in_runner_path_with_camera_offset(self):
+        state = GameState(
+            1.0, (822, 1428),
+            player=PlayerState(
+                estimated_lane=2, bbox_kind="fullbody", bbox=(740, 613, 809, 719),
+            ),
+            tracks=[
+                Track(21, 6, (287, 322, 659, 822), 0.9, 0, 1),
+                Track(24, 0, (646, 276, 831, 674), 0.83, 0, 1, velocity_y=344),
+            ],
+            nearby_track_ids=[21, 24],
+        )
+        self.assertEqual(recommend(state).action, "LEFT")
+        state.tracks[1].velocity_y = 0
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[1].velocity_y = 344
+        state.tracks[1].bbox = (570, 276, 755, 674)
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[1].bbox = (646, 276, 831, 715)
+        self.assertEqual(recommend(state).action, "NO_OP")
+
+    def test_poki_overhead_barrier_aligns_with_runner_in_ambiguous_columns(self):
+        state = GameState(
+            1.0, (793, 1365),
+            player=PlayerState(
+                estimated_lane=2, bbox_kind="fullbody", bbox=(741, 513, 802, 628),
+            ),
+            tracks=[Track(26, 2, (656, 171, 848, 445), 0.98, 0, 1, velocity_y=225)],
+            nearby_track_ids=[26],
+        )
+        self.assertEqual(recommend(state).action, "ROLL")
+        state.tracks[0].velocity_y = 0
+        self.assertEqual(recommend(state).action, "UNKNOWN")
+
+    def test_blocking_train_only_allows_inward_moves_at_the_edges(self):
+        for lane, box, action in (
+            (0, (21, 50, 35, 75), "RIGHT"),
+            (2, (65, 50, 79, 75), "LEFT"),
+        ):
+            with self.subTest(lane=lane):
+                state = self.state(0, box)
+                state.player.estimated_lane = lane
+                self.assertEqual(recommend(state).action, action)
+
+    def test_missing_low_confidence_and_distant_boxes_are_ignored(self):
+        state = self.state()
+        state.tracks[0].missed = True
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[0].missed = False
+        state.tracks[0].confidence = 0.4
+        self.assertEqual(recommend(state).action, "NO_OP")
+        state.tracks[0].confidence = 0.9
+        state.nearby_track_ids = []
+        self.assertEqual(recommend(state).action, "NO_OP")
+
+    def test_stale_or_unlocalized_player_does_not_get_action(self):
+        state = self.state()
+        state.observation_age = 1.0
+        self.assertEqual(recommend(state).action, "UNKNOWN")
+        state.observation_age = 0
+        state.player.bbox = None
+        self.assertEqual(recommend(state).action, "UNKNOWN")
+
+    def test_live_engine_does_not_construct_geometry(self):
+        detector = Mock(last_timings={})
+        detector.detect.return_value = []
+        engine = LiveEngine(detector)
+        engine.player.update = Mock(return_value=self.state().player)
+        state = engine.process(Frame(np.zeros((100, 100, 3), np.uint8), 1, monotonic()))
+        self.assertIsNone(engine.geometry)
+        self.assertEqual(state.recommendation.action, "NO_OP")
+
+    def test_missing_gameplay_hud_suppresses_cutscene_recommendation(self):
+        detector = Mock(last_timings={})
+        hud = Mock()
+        hud.update.return_value = (False, 0.3)
+        engine = LiveEngine(detector, gameplay_hud=hud)
+        state = engine.process(Frame(np.zeros((100, 100, 3), np.uint8), 1, monotonic()))
+        self.assertEqual(state.recommendation.action, "UNKNOWN")
+        self.assertFalse(state.valid)
+        detector.detect.assert_not_called()
+        hud.update.return_value = (True, 0.99)
+        detector.detect.return_value = []
+        engine.player.update = Mock(return_value=self.state().player)
+        state = engine.process(Frame(np.zeros((100, 100, 3), np.uint8), 2, monotonic()))
+        self.assertTrue(state.valid)
+        self.assertEqual(state.recommendation.action, "NO_OP")
+
+    def test_clean_overlay_drops_missing_boxes_and_preserves_original(self):
+        state = self.state()
+        state.tracks[0].missed = True
+        state.player.bbox = None
+        image = np.zeros((100, 100, 3), np.uint8)
+        drawn = render_live(image, state, toggles={"status": False, "player": False})
+        np.testing.assert_array_equal(drawn, image)
+        self.assertFalse(np.shares_memory(drawn, image))
+
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import unittest
+
+from agent.pipeline import obstacle_lanes, recommend, screen_lane_candidates
+from agent.offline import restore_state
+from agent.rl.observation import FIELDS, ObservationEncoder
+from agent.state import GameState, LaneEstimate, PlayerState, Track
+
+
+CASES = json.loads((Path(__file__).parent / "fixtures/train_lane_cases.json").read_text())["cases"]
+
+
+def sample(case):
+    return restore_state(dict(timestamp=1.2, image_shape=case["image_shape"],
+                              player=case["player"], tracks=[case["track"]]))
+
+
+class TrainLaneDisagreementTests(unittest.TestCase):
+    def test_reviewed_errors_become_ambiguous_and_controls_keep_true_lane(self):
+        changed = 0
+        for case in CASES:
+            with self.subTest(source=case["source"]):
+                state = sample(case)
+                candidates = obstacle_lanes(state.tracks[0], state.image_shape, state.player)
+                self.assertIn(case["reviewed_train_lane"], candidates)
+                self.assertTrue(set(case["old_candidates"]).issubset(candidates))
+                if case["reviewed_train_lane"] not in case["old_candidates"]:
+                    self.assertGreater(len(candidates), 1)
+                    changed += 1
+                if "negative control" in case["review_note"]:
+                    self.assertEqual(candidates, tuple(case["old_candidates"]))
+        self.assertEqual(changed, 3)
+
+    def test_actual_rl_encoder_uses_unknown_slot_and_preserves_candidate_masks(self):
+        case = next(case for case in CASES if case["source"].endswith("frame_001013.jpg"))
+        state = sample(case)
+        vector = ObservationEncoder().encode(state)
+        for name in ("unknown.slot0.present", "unknown.slot0.blocking_train",
+                     "unknown.slot0.candidate_left", "unknown.slot0.candidate_center"):
+            self.assertEqual(vector[FIELDS.index(name)], 1, name)
+        for name in ("lane0.slot0.present", "lane1.slot0.present", "unknown.slot0.lane_observed",
+                     "unknown.slot0.candidate_right"):
+            self.assertEqual(vector[FIELDS.index(name)], 0, name)
+        # Reviewed, unambiguous geometry continues to take precedence in RL.
+        state.tracks[0].lane = LaneEstimate((1,), "KNOWN")
+        vector = ObservationEncoder().encode(state)
+        self.assertEqual(vector[FIELDS.index("lane1.slot0.lane_observed")], 1)
+
+    def test_fresh_compact_train_requires_stable_full_body_player(self):
+        case = next(case for case in CASES if case["source"].endswith("frame_001013.jpg"))
+        original = sample(case)
+        mutations = [
+            lambda state: setattr(state.player, "bbox", None),
+            lambda state: setattr(state.player, "bbox_kind", "upperbody"),
+            lambda state: setattr(state.player, "transitioning", True),
+            lambda state: state.player.localization["screen_lane"].update(transitioning=True),
+            lambda state: state.player.localization["screen_lane"].update(stable=False),
+            lambda state: state.player.localization.clear(),
+            lambda state: setattr(state.tracks[0], "missed", True),
+            lambda state: setattr(state.tracks[0], "association_ambiguous", True),
+            lambda state: setattr(state.tracks[0], "bbox", (100, 200, 800, 608)),
+            lambda state: setattr(state.tracks[0], "bbox", (325, 200, 670, 814)),
+            lambda state: setattr(state.tracks[0], "bbox", (325, 200, 670, 700)),
+        ]
+        for index, mutation in enumerate(mutations):
+            with self.subTest(mutation=index):
+                state = deepcopy(original)
+                mutation(state)
+                # Compare against the column result for the possibly mutated box.
+                self.assertEqual(obstacle_lanes(state.tracks[0], state.image_shape, state.player),
+                                 screen_lane_candidates(state.tracks[0].bbox, state.image_shape))
+
+    def test_mirrored_layout_and_diagnostic_abstention(self):
+        case = next(case for case in CASES if case["source"].endswith("frame_001013.jpg"))
+        state = sample(case)
+        width = state.image_shape[1]
+        def mirror(box):
+            return (width - box[2], box[1], width - box[0], box[3])
+        state.player.bbox = mirror(state.player.bbox)
+        state.player.estimated_lane = 0
+        state.tracks[0].bbox = mirror(state.tracks[0].bbox)
+        self.assertEqual(obstacle_lanes(state.tracks[0], state.image_shape, state.player), (1, 2))
+        # If a possible train lane includes the runner, diagnostics abstain.
+        state = GameState(1, (100, 100), player=PlayerState(
+            estimated_lane=2, bbox=(51, 75, 59, 95), bbox_kind="fullbody",
+            localization={"screen_lane": {"stable": True, "transitioning": False}}),
+            tracks=[Track(1, 0, (40, 40, 58, 85), .9, 1, 1)], nearby_track_ids=[1])
+        self.assertEqual(obstacle_lanes(state.tracks[0], state.image_shape, state.player), (1, 2))
+        self.assertEqual(recommend(state).action, "UNKNOWN")

@@ -112,9 +112,9 @@ were unavailable for these encounters.
 ## Reproduction
 
 ```bash
-.venv/bin/python scripts/replay_gameplay.py data/raw/session_1795889006289432000 --limit 80 --headless --video
+.venv/bin/python scripts/observe_live.py replay data/raw/session_1795889006289432000 --limit 80 --headless --video
 .venv/bin/python scripts/observe_live.py --duration 60
-.venv/bin/python scripts/review_observation.py models/evaluation/engine_live_YOUR_ID
+.venv/bin/python scripts/review.py timeline models/evaluation/engine_live_YOUR_ID
 .venv/bin/python scripts/distance_map.py models/blocking_train_audited/weights/best.pt data/combined/dataset.yaml
 ```
 
@@ -276,8 +276,8 @@ bound the latest successful input against the same obstacle.
 To reproduce the measured outcome comparisons from the original recordings:
 
 ```bash
-.venv/bin/python scripts/review_observation.py models/evaluation/engine_live_1795972680264700000 --reviewed-encounters docs/validation/ground_barrier_pass.csv
-.venv/bin/python scripts/review_observation.py models/evaluation/readme_poki_live --reviewed-encounters docs/validation/blocking_train_crash.csv
+.venv/bin/python scripts/review.py timeline models/evaluation/engine_live_1795972680264700000 --reviewed-encounters docs/validation/ground_barrier_pass.csv
+.venv/bin/python scripts/review.py timeline models/evaluation/readme_poki_live --reviewed-encounters docs/validation/blocking_train_crash.csv
 ```
 
 The report calculates the minimum lead from the earliest event and latest
@@ -299,7 +299,7 @@ Record a round with `.venv/bin/python scripts/observe_live.py --duration 60`.
 Play manually and include deliberate lane changes, jumps, and rolls. Then run:
 
 ```bash
-.venv/bin/python scripts/review_observation.py "models/evaluation/engine_live_YOUR_ID"
+.venv/bin/python scripts/review.py timeline "models/evaluation/engine_live_YOUR_ID"
 ```
 
 Open `review_timeline.csv` beside `observation.mp4`. The generated
@@ -362,7 +362,7 @@ and approach speed before interpreting a difference as a timing limit.
 Compare reviewed trials with:
 
 ```bash
-.venv/bin/python scripts/review_avoidance_trials.py docs/validation/avoidance_trials.csv
+.venv/bin/python scripts/review.py avoidance docs/validation/avoidance_trials.csv
 ```
 
 Use one row per reviewed attempt. Reuse the scenario name only when the

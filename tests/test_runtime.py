@@ -1,4 +1,4 @@
-"""Runner logging, GUI controls and error shutdown using controlled input frames."""
+"""Related regression tests, grouped by subsystem."""
 
 from contextlib import redirect_stdout
 import io
@@ -59,7 +59,7 @@ class RuntimeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, patch(
             "agent.runtime.Detector", return_value=EmptyDetector()
-        ), patch("agent.control_validation.send_arrow"), redirect_stdout(io.StringIO()):
+        ), patch("agent.runtime.send_arrow"), redirect_stdout(io.StringIO()):
             args = self.args(folder)
             args.validate_controls = True
             output = run(frames(), args, "live")
@@ -226,3 +226,236 @@ class RuntimeTests(unittest.TestCase):
             report = json.loads((Path(folder) / "result/benchmark.json").read_text())
             self.assertEqual(report["status"], "failed")
             self.assertIsNone(report["video"])
+
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from agent.runtime import ControlValidation, read_schedule
+from agent.state import GameState
+
+
+class ControlValidationTests(unittest.TestCase):
+    def test_timed_trial_stops_if_gameplay_hud_disappears(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sent = []
+            validation = ControlValidation(Path(folder), sent.append,
+                                           schedule=((0.5, "JUMP", None),))
+            state = GameState(10, (100, 100))
+            validation.update(state, "playing")
+            state.timestamp = 10.4
+            validation.update(state, "score_screen", gameplay_visible=False)
+            state.timestamp = 10.5
+            validation.update(state, "later_hud")
+            self.assertTrue(validation.aborted)
+            self.assertEqual(sent, [])
+
+    def test_timed_trial_uses_custom_schedule_and_aborts_late_dispatch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            schedule_path = path / "trial.json"
+            schedule_path.write_text('[[1.0, "JUMP"], [2.0, "ROLL"]]')
+            schedule = read_schedule(schedule_path, 3.0)
+            sent = []
+            validation = ControlValidation(path, sent.append, schedule=schedule, max_lateness=0.15)
+            state = GameState(10.0, (100, 100))
+            validation.update(state, "menu", gameplay_visible=False)
+            self.assertFalse((path / "controls.jsonl").exists())
+            validation.update(state, "start")
+            state.timestamp = 11.05
+            with patch("agent.runtime.monotonic", side_effect=[11.10, 11.12]):
+                validation.update(state, "jump")
+            state.timestamp = 12.2
+            validation.update(state, "late")
+            self.assertEqual(sent, ["JUMP"])
+            self.assertTrue(validation.aborted)
+            commands = [
+                json.loads(line) for line in (path / "controls.jsonl").read_text().splitlines()
+            ]
+            self.assertEqual(commands[1]["scheduled_offset_s"], 1.0)
+            self.assertIsNone(commands[1]["command_expected_lane"])
+
+    def test_timed_trial_rejects_late_actual_dispatch_even_if_capture_is_timely(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sent = []
+            validation = ControlValidation(Path(folder), sent.append,
+                                           schedule=((0.5, "JUMP", None),), max_lateness=.15)
+            state = GameState(10, (100, 100))
+            validation.update(state, "start")
+            state.timestamp = 10.55
+            with patch("agent.runtime.monotonic", side_effect=[10.75, 10.76]):
+                validation.update(state, "late_processing")
+            self.assertTrue(validation.aborted)
+            self.assertEqual(sent, [])
+
+    def test_schedule_rejects_unknown_actions_and_out_of_order_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "trial.json"
+            for contents in ('[[1, "SPACE"]]', '[[2, "LEFT"], [1, "RIGHT"]]', '[[3, "JUMP"]]'):
+                path.write_text(contents)
+                with self.assertRaises(ValueError):
+                    read_schedule(path, 3.0)
+
+    def test_dispatch_log_brackets_the_keypress(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            validation = ControlValidation(path, lambda action: None)
+            state = GameState(100.0, (100, 100))
+            validation.update(state, "start")
+            state.timestamp = 105.0
+            with patch("agent.runtime.monotonic", side_effect=[105.08, 105.13]):
+                validation.update(state, "before_keypress")
+            event = json.loads((path / "controls.jsonl").read_text().splitlines()[-1])
+            self.assertEqual(event["issued_at"], 105.08)
+            self.assertEqual(event["dispatch_finished_at"], 105.13)
+
+    def test_commands_are_bounded_and_observations_are_not_ground_truth(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sent = []
+            validation = ControlValidation(Path(folder), sent.append)
+            state = GameState(100.0, (100, 100))
+            validation.update(state, "first")
+            state.timestamp = 105.0
+            validation.update(state, "left")
+            validation.update(state, "same_frame")
+            self.assertEqual(sent, ["LEFT"])
+            state.timestamp = 105.7
+            state.player.lane_candidates = (0,)
+            validation.update(state, "settled")
+            events = []
+            for x in (Path(folder) / "controls.jsonl").read_text().splitlines():
+                events.append(json.loads(x))
+            observation = next(x for x in events if x["event"] == "observation")
+            self.assertEqual(observation["command_expected_lane"], 0)
+            self.assertEqual(observation["lane_candidates"], [0])
+            self.assertIsNone(state.player.lane)
+            state.timestamp = 140.0
+            validation.update(state, "late")
+            self.assertEqual(sent, ["LEFT"])  # Never burst overdue commands.
+
+    def test_focus_failure_aborts_remaining_commands(self):
+        with tempfile.TemporaryDirectory() as folder:
+
+            def failed(action):
+                raise RuntimeError("Chrome is not focused")
+
+            validation = ControlValidation(Path(folder), failed)
+            state = GameState(0.0, (100, 100))
+            validation.update(state, "start")
+            state.timestamp = 5.0
+            validation.update(state, "attempt")
+            self.assertTrue(validation.aborted)
+            state.timestamp = 8.0
+            validation.update(state, "later")
+            events = []
+            for x in (Path(folder) / "controls.jsonl").read_text().splitlines():
+                events.append(json.loads(x))
+            self.assertEqual(sum(x["event"] == "command" for x in events), 1)
+            self.assertFalse(events[-1]["sent"])
+
+
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import tempfile
+from time import monotonic
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from agent import detection
+from agent.capture import Frame
+from agent.player_vision import LearnedPlayerLocalizer
+from agent.runtime import run
+
+
+class RecordingDetector:
+    device = "cpu"
+    fallback_reason = None
+    last_timings = {}
+
+    def __init__(self):
+        self.inputs = []
+
+    def detect(self, image, timestamp):
+        self.inputs.append((image.shape, timestamp))
+        return []
+
+
+class EmptyPlayerModel:
+    def __init__(self):
+        self.inputs = []
+
+    def predict(self, image, **options):
+        self.inputs.append((image.shape, options))
+        return [SimpleNamespace(boxes=[])]
+
+
+def player_localizer():
+    # Avoid checkpoint loading; run the real learned localizer preprocessing.
+    player = LearnedPlayerLocalizer.__new__(LearnedPlayerLocalizer)
+    player.model = EmptyPlayerModel()
+    player.device = "cpu"
+    player.last_diagnostics = {}
+    return player
+
+
+class WarmupTests(unittest.TestCase):
+    def test_both_models_receive_their_actual_live_preprocessing_shape(self):
+        detector = RecordingDetector()
+        player = player_localizer()
+        elapsed = detection.warm_models(detector, player, np.zeros((480, 1000, 3), np.uint8), 7.0)
+        self.assertEqual(detector.inputs, [((480, 1000, 3), 7.0)])
+        shape, options = player.model.inputs[0]
+        self.assertEqual(shape, (480, 440, 3))
+        self.assertEqual(options["imgsz"], 384)
+        self.assertGreaterEqual(elapsed, 0)
+
+    def test_template_localizer_is_not_advanced_by_warmup(self):
+        class StatefulTemplate:
+            def locate(self, image, timestamp):
+                raise AssertionError("Warmup contaminated template optical-flow history")
+
+        detector = RecordingDetector()
+        detection.warm_models(detector, StatefulTemplate(), np.zeros((60, 100, 3), np.uint8))
+        self.assertEqual(len(detector.inputs), 1)
+
+    def test_all_live_modes_drop_warm_frame_before_processing_or_controls(self):
+        for controls, schedule in ((False, None), (True, None), (True, ((5.0, "LEFT", 0),))):
+            with self.subTest(controls=controls, schedule=schedule), tempfile.TemporaryDirectory() as folder:
+                detector = RecordingDetector()
+                player = player_localizer()
+                args = SimpleNamespace(
+                    output=Path(folder) / "result", calibration=None, settings=None,
+                    checkpoint="unused", device="cpu", headless=True,
+                    preview_every=0, speed=0.0, validate_controls=controls,
+                    trial_schedule=schedule, player_checkpoint="unused-player",
+                )
+
+                def frames():
+                    for timestamp in (7.0, 10.0):
+                        yield Frame(np.zeros((60, 100, 3), np.uint8), timestamp,
+                                    monotonic(), frame_id=str(timestamp))
+
+                console = io.StringIO()
+                with patch("agent.runtime.Detector", return_value=detector), patch(
+                    "agent.player_vision.LearnedPlayerLocalizer.__init__",
+                    lambda instance, *args: instance.__dict__.update(player.__dict__)
+                ), patch("agent.runtime.send_arrow", side_effect=AssertionError("Unexpected key")), redirect_stdout(console):
+                    output = run(frames(), args, "live")
+                rows = [json.loads(row) for row in (output / "states.jsonl").read_text().splitlines()]
+                self.assertEqual([row["state"]["timestamp"] for row in rows], [10.0])
+                self.assertEqual(len(player.model.inputs), 2)
+                self.assertIn("READY", console.getvalue())
+                benchmark = json.loads((output / "benchmark.json").read_text())
+                self.assertEqual(benchmark["timings"]["processed_frames"], 1)
+                self.assertGreaterEqual(benchmark["warmup_ms"], 0)
+                if controls:
+                    events = [json.loads(row) for row in (output / "controls.jsonl").read_text().splitlines()]
+                    self.assertEqual([event["event"] for event in events], ["start"])

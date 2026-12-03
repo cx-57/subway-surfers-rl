@@ -3,7 +3,7 @@
 import math
 import numpy as np
 from agent.detection import SPLIT_TRAIN_CLASS_NAMES
-from agent.live_inference import obstacle_lanes, screen_lane_candidates
+from agent.pipeline import obstacle_lanes, screen_lane_candidates
 from agent.state import ACTIONS, MOVEMENTS
 
 VERSION = 3

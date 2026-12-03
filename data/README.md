@@ -4,7 +4,7 @@
 
 The active detector uses `combined/dataset.yaml`: 1,172 selected images (805 training, 367 validation). The seven classes are blocking_train, ground_barrier, overhead_barrier, bush, small_obstacle, pillar and ramp_train. The combined manifest and dataset report record the exact split and class counts. `training/` and `obstacles/` remain source datasets for rebuilding the combined labels; repeated labels across these revisions are intentional.
 
-Git tracks labels, split lists and provenance, not the source JPEGs. Restore the local image folders before running evaluation or training. Do not delete the local original images or raw recordings. For rebuilding the current dataset, use `scripts/prepare_combined.py` with its required local source data and reviews; `--train` requests a separate seven-class training run. Run the current evaluation with `scripts/distance_map.py`. The six-class training workflow below is historical, not the active detector.
+Git tracks labels, split lists and provenance, not the source JPEGs. Restore the local image folders before running evaluation or training. Do not delete the local original images or raw recordings. For rebuilding the current dataset, use `scripts/prepare_data.py combined` with its required local source data and reviews; `--train` requests a separate seven-class training run. Run the current evaluation with `scripts/distance_map.py`. The six-class training workflow below is historical, not the active detector.
 
 ## Earlier six-class dataset
 
@@ -109,7 +109,7 @@ Reviewed native-pixel annotation JSONs live in
 `models/evaluation/obstacle_labels/session_*/annotations.json`. Rebuild using:
 
 ```bash
-.venv/bin/python scripts/prepare_obstacles.py
+.venv/bin/python scripts/prepare_data.py legacy
 ```
 
 The importer checks hashes, bounds, class order, reviewed negatives and split

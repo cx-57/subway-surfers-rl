@@ -69,7 +69,7 @@ screen, so these clips must not be presented as a blind holdout evaluation.
 ## Verification and remaining limits
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest tests.test_train_lane_disagreement tests.test_live_inference tests.test_horizontal_lanes tests.test_rl_observation -v
+.\.venv\Scripts\python.exe -m unittest tests.test_pipeline tests.test_state -v
 ```
 
 Tests exercise actual RL unknown-slot routing, candidate masks, reviewed-geometry
