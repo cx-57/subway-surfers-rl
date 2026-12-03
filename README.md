@@ -78,75 +78,38 @@ before a long training run.
 
 ## Models and data
 
-Default obstacle weights:
-`models/blocking_train_audited/weights/best.pt`.
-Default player weights: `models/player_detector/best.pt` when installed.
-Use `--checkpoint` to explicitly select another detector.
-The active tree retains the two current detectors and the two historical training
-seeds still referenced by source code. Retired baseline and six-class run
-artifacts are recoverable from [Git history](https://github.com/cx-57/subway-surfers-rl/tree/cd49e7417e34ca0ac3969fcec9e21d2b1c6d090a/models).
+| Folder | Purpose |
+| --- | --- |
+| `models/7class/` | Active obstacle detector |
+| `models/player/` | Active player detector |
+| `models/7class_seed/` | Seven-class training seed |
+| `models/3class/` | Historical three-class checkpoint; not used by the active pipeline |
+| `models/evaluation/` | Evaluation outputs and reviewed annotations |
 
-The current seven-class dataset is `data/combined/dataset.yaml` (805 training,
-367 validation images in the lists). Labels, split lists and manifests are
-tracked; original JPEGs are local and must be available before training or
-evaluation. See [dataset instructions](data/README.md).
+All checkpoints are named `best.pt`. The seven-class dataset
+(`data/combined/dataset.yaml`) contains 805 training and 367 validation frames.
+JPEGs remain local; Git tracks labels, fixed splits and provenance. See
+[dataset instructions](data/README.md). Train the detector with
+`scripts/train.py`; it starts from the seven-class seed and writes a new run.
 
-The primary detection metric is distance-filtered mAP50, applying the same
-class-specific geometry to truth and predictions. The current live cutoff is
-50% confidence; the proximity thresholds are 55% box bottom/6% width for
-barriers and 65%/12% for trains. These are screen-space proxies, not physical
-distances. The AP calculation sweeps confidence separately from the live
-operating point. Historical scores with different classes or labels are not
-directly comparable.
+## Perception and evidence
 
-## Current perception configuration
+The four core inputs are obstacle class, obstacle lane, proximity and player
+lane. Movement estimates remain optional evidence. Both detectors warm before
+live inference. The live cutoff is 0.50 (pillar 0.80); nearby box bottom/width
+thresholds are 0.55/0.06 for barriers and 0.65/0.12 for trains. Lanes and
+proximity are screen-space estimates, not physical distances or collision times.
 
-The live observer and Chrome RL agent use horizontal, depth-dependent screen-lane
-estimates and the original player-relative train/barrier correction. Automatic rail
-extraction and optical rail transport are removed. Explicit reviewed calibration
-remains available for offline replay. Both YOLO models are warmed before RL reset;
-the observer prints READY after warming. Live pillar detections require confidence
-0.80; other classes retain 0.50. The original seven-class AP evaluation remains
-unchanged. Small obstacles remain in the model and schema but are deferred for
-initial readiness. See the RL guide for the current implementation and limits.
+- Historical nearby mAP50: 75.78%; precision 86.92%, recall 86.37% on 367 frames
+  at the uniform 0.50 cutoff.
+- Player lane: nine selected cases matched; general accuracy is unmeasured.
+- Obstacle lane: six selected train cases retain the correct candidate; ambiguity
+  remains. See the [latest live evaluation](docs/validation/live_lane_identity_distance_2026-12-02.md).
+- Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player_tracking.md).
+- No imitation-learning trainer or validated live DQN performance yet.
 
-Nearby compact trains now retain multiple provisional lane candidates when stable
-player-relative alignment contradicts fixed screen columns. This prevents selected
-wrong single-lane assignments at the cost of additional ambiguity; it does not
-establish physical-lane accuracy. See the [reviewed cases](docs/train_lane_review.md).
-
-## Current evidence and limits
-
-Latest lane/identity review: [live trials](docs/validation/live_lane_identity_distance_2026-12-02.md) and [distance-aware replay](docs/validation/lane_identity_distance_reevaluation_2026-12-02.md). These are availability and selected-case checks, not independent accuracy estimates.
-
-- Seven-class distance-filtered mAP50: 75.8% on 367 validation frames.
-- Saved M1 live recording: 1,031 frames at 17.1 FPS.
-- Nine visually selected player-lane samples matched; they do not establish
-  general lane accuracy.
-- Player movement tracking now classifies RUNNING, JUMPING and ROLLING from the
-  existing player detector's image crop and short motion history. It reports
-  UNKNOWN when the player is obscured or the evidence is weak; it does not
-  establish foot contact or train support. The current visual rules target the
-  red/white-cap avatar.
-- Three saved 450-frame recordings were replayed (1,350 frames). Six selected
-  roll frames and three selected jump frames passed regression checks. These
-  are development examples, not an independent accuracy set.
-- Four bounded live Chrome trials captured 608 frames. A left-lane move was
-  visually confirmed; a subsequent jump was visible and classified JUMPING in
-  11 frames. A visible roll was classified ROLLING in one trial; a later roll
-  behind the policeman was missed and remained UNKNOWN. Six false jump labels
-  caused by lane-change hops were removed in replay after the lateral-motion
-  fix. The first three trials used the earlier tracker; the last used the fix.
-- **Movement accuracy is not yet quantified**: the full recordings have no
-  frame-by-frame ground-truth pose labels. Prediction counts and commanded
-  actions are not accuracy measures. Live rolling remains intermittent under
-  occlusion. The December 2 pre-consolidation suite ran 273 tests (one skipped); the
-  reorganized suite still requires a fresh local run.
-- Updated diagnostic train and barrier warnings improved on saved observations,
-  but latest safe keypress timing and actual autonomous avoidance remain unmeasured.
-- No imitation-learning trainer is implemented yet.
-
-See [player tracking](docs/player_tracking.md), the [recorded replay results](docs/validation/player_movement_results.json), and the [live trial results](docs/validation/player_movement_live_results.json) for methods and per-trial counts.
+The [validation summary](docs/perception_validation.md) links measured results
+and historical evidence. Run local regression tests after any refactor.
 
 ## Project layout
 
@@ -157,14 +120,14 @@ See [player tracking](docs/player_tracking.md), the [recorded replay results](do
 | `scripts/` | Eight command modules for recording, observation, review, training and evaluation |
 | `data/` | Labels, manifests, split definitions and local screenshots |
 | `models/` | Detector weights; local RL and evaluation outputs |
-| `config/` | Example calibration and player template assets; local RL configuration |
+| `config/` | Player template assets and machine-specific RL configuration |
 | `tests/` | Automated regression and integration tests |
 
 Read the [architecture and development rules](docs/game_state_engine.md),
 [RL guide](docs/reinforcement_learning.md) and
 [perception validation report](docs/perception_validation.md) before modifying
 the pipeline. Historical [player tracking](docs/player_tracking.md) and
-[proximity evaluation](docs/proximity_results.md) results remain available.
+[historical proximity evaluation](https://github.com/cx-57/subway-surfers-rl/blob/cd1d105b8d918241d8132f83b651dc52e10471a4/docs/proximity_results.md) results remain available.
 
 Keep source images, active checkpoints and split provenance intact. Retain
 historical checkpoints in Git history. Do not turn

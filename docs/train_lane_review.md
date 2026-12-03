@@ -58,7 +58,7 @@ image above. This is a change count, not an accuracy measurement; the adjacent
 001012/001014 frames were not independently labeled. Obstacles came from retained
 `models/evaluation/robustness_1796095494146791900/original.json` predictions at
 confidence >= 0.50. Player localization was rerun on actual original pixels with
-`models/player_detector/best.pt`. A distinct preceding original within 12 frame
+`models/player/best.pt`. A distinct preceding original within 12 frame
 IDs supplied player stability, using synthetic 0.2-second review intervals.
 No obstacle approach velocity or live timing was inferred from those intervals.
 The disposable screen outputs are in

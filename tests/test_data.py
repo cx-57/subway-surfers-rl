@@ -32,6 +32,7 @@ class DatasetTests(unittest.TestCase):
             label.write_text('6 .5 .5 .2 .2\n')
             with self.assertRaises(ValueError):
                 train.read_labels(label)
+            self.assertEqual(len(train.read_labels(label, 7)), 1)
 
     def test_valid_edge_boxes_and_empty_background_labels(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -39,9 +39,9 @@ calibration and explicit reviewed player observations:
 ```
 
 Calibration rows must be measured in the original image. Do not extrapolate
-hidden lanes or reuse calibration outside its source scope. Example configs
-are under `config/`. For regular live observation no manual calibration is
-required. Use the matching gameplay HUD crop for menu filtering.
+hidden lanes or reuse calibration outside its source scope. The calibration tool writes the JSON. Historical example configurations are
+available in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/cd1d105b8d918241d8132f83b651dc52e10471a4/config).
+Regular live observation does not need calibration. Use the matching gameplay HUD crop for menu filtering.
 
 ## Development requirements
 

@@ -16,6 +16,13 @@ from .state import (
 )
 
 
+def nearby_tracks(tracks, shape):
+    """One proximity filter for live and calibrated observations."""
+    observed = [track for track in tracks if not track.missed]
+    boxes = [dict(class_id=t.class_id, confidence=t.confidence, xyxy=t.bbox) for t in observed]
+    return [observed[index] for index in nearby_indexes(boxes, shape)]
+
+
 class Engine:
     def __init__(self, detector=None, calibration=None, settings=None):
         self.detector = detector if detector is not None else Detector()
@@ -26,7 +33,6 @@ class Engine:
                 raise ValueError(f"{name} must be true or false")
         self.distance_filter = settings.get("distance_filter", True)
         self.geometry = Geometry(calibration)
-        self.configured_geometry = self.geometry
         # Legacy automatic_geometry bool is accepted for old config files; no automatic rail extraction remains.
         self.player = PlayerEstimator(calibration, visual=settings.get("visual_player", True))
         self.tracker = ObstacleTracker(**settings.get("tracking", {}))
@@ -60,7 +66,6 @@ class Engine:
         shape = frame.image.shape[:2]
         frame_id = str(frame.frame_id)
         geometry_start = perf_counter()
-        self.geometry = self.configured_geometry
         valid, reason = self.geometry.validate_frame(shape, frame_id)
         geometry_ms = (perf_counter() - geometry_start) * 1000
         tracks = self.tracker.update(detections, frame.timestamp, shape)
@@ -80,10 +85,7 @@ class Engine:
         nearby_ids = None
         if self.distance_filter:
             # Retain missed tracks for uncertainty/history, not current nearby counts.
-            observed = [track for track in tracks if not track.missed]
-            predictions = [dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
-                           for track in observed]
-            active = [observed[index] for index in nearby_indexes(predictions, shape)]
+            active = nearby_tracks(tracks, shape)
             nearby_ids = [track.id for track in active]
         hazards = self.hazards.estimate(active, player, shape, age, valid)
         visibility = self.calibration.get("lane_visibility", {}).get(
@@ -386,16 +388,12 @@ class LiveEngine:
         detections = self.detector.detect(frame.image, frame.timestamp)
         tracks = self.tracker.update(detections, frame.timestamp, shape)
         player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
-        # Expired observations stay internal to association, never on the overlay.
-        observed = []
-        for track in tracks:
-            if not track.missed:
-                candidates = obstacle_lanes(track, shape, player)
-                track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
-                observed.append(track)
-        predictions = [dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
-                       for track in observed]
-        nearby = [observed[index].id for index in nearby_indexes(predictions, shape)]
+        # Keep missed tracks in the tracker, not in the live overlay.
+        observed = [track for track in tracks if not track.missed]
+        for track in observed:
+            candidates = obstacle_lanes(track, shape, player)
+            track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
+        nearby = [track.id for track in nearby_tracks(observed, shape)]
         age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
         state = GameState(
             frame.timestamp, shape, player=player, tracks=observed,

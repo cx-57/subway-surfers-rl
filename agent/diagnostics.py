@@ -436,14 +436,11 @@ class ShadowPolicy:
                 threats.append(hazard)
         if not threats:
             return Recommendation("NO_OP", "No observed path threat", actionable=False)
-        threat = threats[0]
-        for hazard in threats:
-            if hazard.ttc is None or not math.isfinite(hazard.ttc) or hazard.ttc <= 0:
-                return Recommendation(
-                    reason="Collision deadline unavailable; relative urgency cannot schedule an action"
-                )
-            if hazard.ttc < threat.ttc:
-                threat = hazard
+        if any(h.ttc is None or not math.isfinite(h.ttc) or h.ttc <= 0 for h in threats):
+            return Recommendation(
+                reason="Collision deadline unavailable; relative urgency cannot schedule an action"
+            )
+        threat = min(threats, key=lambda h: h.ttc)
         for action in ("JUMP", "ROLL", "LEFT", "RIGHT"):
             duration = self.durations.get(action)
             if duration is None:
@@ -469,22 +466,12 @@ class ShadowPolicy:
                 visibility = getattr(state, "lane_visibility", [None, None, None])
                 if len(visibility) != 3 or visibility[target] is not True:
                     continue
-                occupied = False
-                for track in state.tracks:
-                    if target in track.lane.candidates:
-                        occupied = True
-                        break
-                if occupied:
+                if any(target in track.lane.candidates for track in state.tracks):
                     continue
             # Simultaneous class conflicts are reflected by the intersection of
             # feasible actions above; never choose based only on the first box.
-            track_ids = []
-            repeated = False
-            for hazard in threats:
-                track_ids.append(hazard.track_id)
-                if hazard.track_id in self.seen:
-                    repeated = True
-            key = tuple(sorted(track_ids))
+            key = tuple(sorted(hazard.track_id for hazard in threats))
+            repeated = any(track_id in self.seen for track_id in key)
             if not repeated:
                 self.seen.extend(key)
             return Recommendation(

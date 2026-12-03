@@ -107,8 +107,7 @@ def slot_values(track, candidates, observed_lane, state, player_box):
     velocity_known = (not track.missed and not track.association_ambiguous
                       and track.velocity_y is not None and math.isfinite(track.velocity_y))
     values = [1.0, float(not track.missed)]
-    for class_id in range(len(SPLIT_TRAIN_CLASS_NAMES)):
-        values.append(float(track.class_id == class_id))
+    values.extend(float(track.class_id == class_id) for class_id in range(len(SPLIT_TRAIN_CLASS_NAMES)))
     values.extend((
         finite(track.confidence, 0), finite(relative_x), finite(relative_bottom),
         finite(center_x, 0), finite(bottom, 0), finite((x2 - x1) / width, 0),
@@ -118,8 +117,7 @@ def slot_values(track, candidates, observed_lane, state, player_box):
         float(track.association_ambiguous), float(observed_lane),
         float(bool(candidates) and not observed_lane),
     ))
-    for lane in range(LANES):
-        values.append(float(lane in candidates))
+    values.extend(float(lane in candidates) for lane in range(LANES))
     return values
 
 
@@ -177,13 +175,10 @@ class ObservationEncoder:
         else:
             values.extend((0.0, 0.0, 0.0, 0.0))
         values.extend((finite(vx), finite(vy), float(velocity_known)))
-        for index in range(LANES):
-            values.append(float(lane == index))
+        values.extend(float(lane == index) for index in range(LANES))
         values.extend((float(lane is not None), float(observed_lane), float(provisional_lane)))
-        for index in range(LANES):
-            values.append(float(index in candidate_lanes))
-        for movement in MOVEMENTS:
-            values.append(float(player.movement == movement))
+        values.extend(float(index in candidate_lanes) for index in range(LANES))
+        values.extend(float(player.movement == movement) for movement in MOVEMENTS)
         values.extend((float(player.movement in MOVEMENTS), float(transition is True),
                        float(type(transition) is bool), finite(state.observation_age, 0),
                        finite(dt, 0)))

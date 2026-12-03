@@ -18,19 +18,19 @@ import cv2
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.detection import CLASS_NAMES, SPLIT_TRAIN_CLASS_NAMES, validate_checkpoint_classes, default_device
-from scripts.train import prepare_data, read_labels, file_sha256, training_settings
+from agent.detection import CLASS_NAMES, SPLIT_TRAIN_CLASS_NAMES
+from scripts.train import prepare_data, read_labels, file_sha256, train_detector
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data/combined"
 
 
-def label_rows(boxes, width, height):
+def label_rows(boxes, width, height, class_count=len(CLASS_NAMES)):
     """Convert reviewed native-pixel boxes to YOLO coordinates without resizing images."""
     rows = []
     for box in boxes:
         class_id = box['class_id']
-        if not isinstance(class_id, int) or isinstance(class_id, bool) or not 0 <= class_id < len(CLASS_NAMES):
+        if not isinstance(class_id, int) or isinstance(class_id, bool) or not 0 <= class_id < class_count:
             raise ValueError('Unsupported class ID')
         left, top, right, bottom = box['xyxy']
         for value in (left, top, right, bottom):
@@ -56,15 +56,11 @@ def integrate(root=ROOT):
     dataset = root / 'data/training'
     annotations = root / 'models/evaluation/obstacle_labels'
     manifest = json.loads((dataset / 'manifest.json').read_text())
-    frames = {}
-    for frame in manifest['frames']:
-        frames[frame['image']] = frame
+    frames = {frame['image']: frame for frame in manifest['frames']}
     splits = manifest['splits']
     legacy = json.loads((annotations / 'legacy_new_objects.json').read_text())
     legacy_reviewed = set(legacy['reviewed'])
-    legacy_uncertain = {}
-    for item in legacy.get('uncertain', []):
-        legacy_uncertain[item['image']] = item['reason']
+    legacy_uncertain = {item['image']: item['reason'] for item in legacy.get('uncertain', [])}
     updates = []
     assets = []
 
@@ -105,9 +101,7 @@ def integrate(root=ROOT):
         review = json.loads((source_folder / 'review.json').read_text())
         # A whole recording stays in one split, including every adjacent rare-object view.
         split = 'val' if review.get('reserved_for_validation') else 'train'
-        source_hashes = {}
-        for record in review['files']:
-            source_hashes[record['image']] = record['sha256']
+        source_hashes = {record['image']: record['sha256'] for record in review['files']}
         annotation_bytes = annotation_file.read_bytes()
         document = json.loads(annotation_bytes)
         annotation_checksum = hashlib.sha256(annotation_bytes).hexdigest()
@@ -145,10 +139,7 @@ def integrate(root=ROOT):
             destination = dataset / 'images' / unique_name
             label = dataset / 'labels' / Path(unique_name).with_suffix('.txt')
             updates.append((label, '\n'.join(rows) + ('\n' if rows else '')))
-            appearances = []
-            for box in item['boxes']:
-                if box.get('appearance'):
-                    appearances.append(box['appearance'])
+            appearances = [box['appearance'] for box in item['boxes'] if box.get('appearance')]
             frames[unique_name] = dict(image=unique_name, source=str(source.relative_to(root)),
                 source_session=session, source_frame=number, sha256=checksum, width=width, height=height,
                 training_eligible=True, annotation_uncertain=False, split=split,
@@ -271,14 +262,7 @@ def import_new_sessions():
             if image is None:
                 raise ValueError("Unreadable image: " + str(source))
             height, width = image.shape[:2]
-            rows = []
-            for box in frame["boxes"]:
-                class_id = box["class_id"]
-                if type(class_id) is not int or not 0 <= class_id < len(SPLIT_TRAIN_CLASS_NAMES):
-                    raise ValueError("Invalid class ID")
-                checked = dict(box, class_id=0 if class_id == 6 else class_id)
-                row = label_rows([checked], width, height)[0]
-                rows.append(str(class_id) + row[row.index(" "):])
+            rows = label_rows(frame["boxes"], width, height, len(SPLIT_TRAIN_CLASS_NAMES))
             if not rows and not frame.get("verified_background"):
                 raise ValueError("Unverified empty label")
             checksum = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -346,10 +330,7 @@ def prepare_combined():
         if index not in reviewed.get(name, set()):
             raise ValueError("Ramp correction refers to an unreviewed train")
     splits = {"train": [], "val": []}
-    source_splits = {}
-    for split, names in original["splits"].items():
-        for name in names:
-            source_splits[name] = split
+    source_splits = {name: split for split, names in original["splits"].items() for name in names}
     hashes = {"train": set(), "val": set()}
     records = []
     for kind in ("images", "labels"):
@@ -428,18 +409,6 @@ def prepare_combined():
     return dataset
 
 
-def train_combined(dataset):
-    from ultralytics import YOLO
-
-    settings = training_settings()
-    settings.update(epochs=10, patience=0)
-    model = YOLO(str(ROOT / "models/train_split/best.pt"))
-    if validate_checkpoint_classes(model.names) != SPLIT_TRAIN_CLASS_NAMES:
-        raise ValueError("Combined training requires the seven-class checkpoint")
-    model.train(data=str(dataset), **settings, device=default_device(), workers=0,
-                cache=False, project=str(ROOT / "models"), name="combined_training", plots=False)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=("combined", "new", "legacy"), nargs="?", default="combined")
@@ -454,7 +423,7 @@ def main():
     else:
         dataset = prepare_combined()
         if args.train:
-            train_combined(dataset)
+            train_detector(dataset)
 
 
 if __name__ == "__main__":

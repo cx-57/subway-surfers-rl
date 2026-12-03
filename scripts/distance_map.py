@@ -19,22 +19,12 @@ from agent.detection import (
     CLASS_NAMES, CONFIDENCE, DEFAULT_OBSTACLE_CHECKPOINT, nearby_indexes, overlap,
     complete_nms, default_device, live_detection_accepted, validate_checkpoint_classes,
 )
-from scripts.train import ROOT, file_sha256
+from scripts.train import ROOT, file_sha256, check_coverage, dataset_frames, read_labels
 
 
 def write_json(path, value):
     # Ultralytics includes NumPy integer scalars in some metric summaries.
     path.write_text(json.dumps(value, indent=2, default=methodcaller("item")) + "\n")
-
-
-def check_coverage(expected, seen):
-    """Reject incomplete, duplicated or unexpected inference results."""
-    if (
-        len(expected) != len(set(expected))
-        or len(seen) != len(set(seen))
-        or set(expected) != set(seen)
-    ):
-        raise ValueError("Prediction coverage does not match the requested split.")
 
 
 def match_objects(truth, predictions, iou_threshold=0.5):
@@ -131,10 +121,7 @@ def evaluate_distance(checkpoint, dataset):
             raise RuntimeError("Detection cap reached; AP would be incomplete")
         height, width = result.orig_shape
         truth = []
-        for line in label.read_text().splitlines():
-            class_id, x, y, w, h = map(float, line.split())
-            if int(class_id) != class_id or not 0 <= class_id < len(names):
-                raise ValueError("Label class differs from checkpoint")
+        for class_id, x, y, w, h in read_labels(label, len(names)):
             truth.append(dict(class_id=int(class_id), xyxy=[
                 (x-w/2)*width, (y-h/2)*height, (x+w/2)*width, (y+h/2)*height]))
         predictions = []
@@ -171,42 +158,7 @@ def evaluate_distance(checkpoint, dataset):
 
 # Optional image stress conditions use the same matching and proximity metric.
 def validation_frames(dataset):
-    """Resolve only declared validation sources; verify original pixels and labels."""
-    dataset = Path(dataset).resolve()
-    config = json.loads(dataset.read_text())
-    manifest = json.loads((dataset.parent / "manifest.json").read_text())
-    entries = {frame["image"]: frame for frame in manifest["frames"]}
-    available, missing = [], []
-    listing = dataset.parent / config["val"]
-    seen = set()
-    for line in listing.read_text().splitlines():
-        if not line.strip():
-            continue
-        name = Path(line).name
-        if name in seen:
-            raise ValueError(f"Duplicate validation image: {name}")
-        seen.add(name)
-        entry = entries[name]
-        if entry["split"] != "val":
-            raise ValueError(f"Non-validation frame in validation list: {name}")
-        image = listing.parent / line
-        if not image.is_file():
-            image = ROOT / entry["source"]
-        label = dataset.parent / "labels" / Path(name).with_suffix(".txt")
-        if not image.is_file():
-            missing.append(name)
-            continue
-        if file_sha256(image) != entry["sha256"]:
-            raise ValueError(f"Manifest hash mismatch: {image}")
-        # Git can check text labels out as CRLF on Windows; preserve image bytes.
-        label_hash = hashlib.sha256(label.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-        # Earlier source revisions lack a recorded label hash.
-        if entry.get("label_sha256") is not None and label_hash != entry["label_sha256"]:
-            raise ValueError(f"Manifest hash mismatch: {label}")
-        available.append((image, label))
-    # A shortened val.txt must not silently improve the reported score.
-    check_coverage([frame["image"] for frame in manifest["frames"] if frame["split"] == "val"], list(seen))
-    return available, missing
+    return dataset_frames(dataset, "val", root=ROOT, source_fallback=True)
 
 
 def transform(image, condition):
@@ -288,10 +240,7 @@ def benchmark(args):
                 raise ValueError(f"Cannot decode {path}")
             height, width = image.shape[:2]
             truth = []
-            for line in label.read_text().splitlines():
-                class_id, x, y, w, h = map(float, line.split())
-                if class_id != int(class_id) or not 0 <= class_id < len(names):
-                    raise ValueError(f"Invalid class in {label}")
+            for class_id, x, y, w, h in read_labels(label, len(names)):
                 truth.append(dict(class_id=int(class_id), xyxy=[
                     (x-w/2)*width, (y-h/2)*height, (x+w/2)*width, (y+h/2)*height]))
             changed = transform(image, condition)
