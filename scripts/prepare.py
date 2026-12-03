@@ -33,9 +33,8 @@ def label_rows(boxes, width, height, class_count=len(CLASS_NAMES)):
         if not isinstance(class_id, int) or isinstance(class_id, bool) or not 0 <= class_id < class_count:
             raise ValueError('Unsupported class ID')
         left, top, right, bottom = box['xyxy']
-        for value in (left, top, right, bottom):
-            if not math.isfinite(value):
-                raise ValueError('Box coordinates must be finite')
+        if not all(math.isfinite(value) for value in (left, top, right, bottom)):
+            raise ValueError('Box coordinates must be finite')
         if not (0 <= left < right <= width and 0 <= top < bottom <= height):
             raise ValueError('Box outside original image')
         x = (left + right) / (2 * width)
@@ -265,14 +264,14 @@ def import_new_sessions():
             rows = label_rows(frame["boxes"], width, height, len(SPLIT_TRAIN_CLASS_NAMES))
             if not rows and not frame.get("verified_background"):
                 raise ValueError("Unverified empty label")
-            checksum = hashlib.sha256(source.read_bytes()).hexdigest()
+            checksum = file_sha256(source)
             if checksum in hashes[split]:
                 continue
             hashes[split].add(checksum)
             name = session + "_" + source.name
             target = destination / "images" / name
             if target.exists():
-                if hashlib.sha256(target.read_bytes()).hexdigest() != checksum:
+                if file_sha256(target) != checksum:
                     raise ValueError("Existing image changed")
             else:
                 os.link(source, target)
@@ -339,7 +338,7 @@ def prepare_combined():
         for frame in frames:
             name = frame["image"]
             source = batch / "images" / name
-            checksum = hashlib.sha256(source.read_bytes()).hexdigest()
+            checksum = file_sha256(source)
             if checksum != frame["sha256"]:
                 raise ValueError("Original changed: " + name)
             lines = (batch / "labels" / Path(name).with_suffix(".txt")).read_text().splitlines()
@@ -375,7 +374,7 @@ def prepare_combined():
             hashes[split].add(checksum)
             target = OUTPUT / "images" / name
             if target.exists():
-                if hashlib.sha256(target.read_bytes()).hexdigest() != checksum:
+                if file_sha256(target) != checksum:
                     raise ValueError("Conflicting curated image: " + name)
             else:
                 os.link(source, target)

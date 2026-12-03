@@ -10,7 +10,7 @@ The diagnostic recommendations never gate or replace DQN's selected action.
 ## Install and configure (Windows PowerShell)
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-rl.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/rl.py setup
 ```
 

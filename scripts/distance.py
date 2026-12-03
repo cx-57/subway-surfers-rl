@@ -1,7 +1,6 @@
 """Detection evaluation and stress testing on reviewed validation images."""
 
 import argparse
-import hashlib
 import json
 from operator import methodcaller
 from pathlib import Path
@@ -65,8 +64,7 @@ def score_records(records, distance=True, names=CLASS_NAMES):
             true_positive.append([i in hits])
             scores.append(p["confidence"])
             classes.append(p["class_id"])
-        for obj in truth:
-            targets.append(obj["class_id"])
+        targets.extend(obj["class_id"] for obj in truth)
     values = ap_per_class(
         np.asarray(true_positive, dtype=bool).reshape(-1, 1),
         np.asarray(scores),

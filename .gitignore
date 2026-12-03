@@ -13,7 +13,8 @@ old-repo-conflicts/
 models/*
 !models/class/
 models/class/*
-!models/class/*.pt
+!models/class/best.pt
+!models/class/seed.pt
 !models/class/*.csv
 !models/class/*.json
 !models/class/args.yaml

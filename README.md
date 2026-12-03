@@ -12,7 +12,7 @@ Use Python 3.12 from the repository root.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-rl.txt
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m unittest discover -v
 ```
 
@@ -83,10 +83,9 @@ before a long training run.
 | `models/class/best.pt` | Active obstacle detector |
 | `models/player/` | Active player detector |
 | `models/class/seed.pt` | Seven-class training seed |
-| `models/class/3class.pt` | Historical three-class checkpoint; not used by the active pipeline |
 | `models/evaluation/` | Evaluation outputs and reviewed annotations |
 
-Active checkpoints are named `best.pt`. The seven-class dataset
+Active checkpoints are named `best.pt`. The retired three-class checkpoint remains in [Git history](https://github.com/cx-57/subway-surfers-rl/blob/2ec48964cb9c0a4210e63ebf64e807f69abea320/models/class/3class.pt). The seven-class dataset
 (`data/combined/dataset.yaml`) contains 805 training and 367 validation frames.
 JPEGs remain local; Git tracks labels, fixed splits and provenance. See
 [dataset instructions](data/README.md). Train the detector with

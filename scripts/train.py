@@ -39,9 +39,8 @@ def read_labels(path, class_count=len(CLASS_NAMES)):
         values = list(map(float, line.split()))
         if len(values) != 5:
             raise ValueError(f"Invalid YOLO row in {path}: {line}")
-        for value in values:
-            if not math.isfinite(value):
-                raise ValueError(f"Invalid YOLO row in {path}: {line}")
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError(f"Invalid YOLO row in {path}: {line}")
         c, x, y, w, h = values
         if (
             c != int(c) or not 0 <= c < class_count
