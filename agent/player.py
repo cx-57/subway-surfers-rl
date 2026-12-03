@@ -107,11 +107,8 @@ class PlayerLaneTracker:
                 self.reset()
         self.last_timestamp = timestamp
         x = (x1 + x2) / (2 * w)
-        distances = []
-        for lane, center in enumerate(self.centers):
-            distances.append((abs(x - center), lane))
-        distances.sort()
-        error = distances[0][0]
+        # Only the nearest anchor's distance is used, not its rank or lane.
+        error = min(abs(x - center) for center in self.centers)
         left_boundary, right_boundary = self.boundaries
         result["normalized_x"] = x
         result["boundaries"] = self.boundaries

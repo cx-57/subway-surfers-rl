@@ -60,9 +60,10 @@ def validate_checkpoint_classes(names):
 
 
 # Minimum normalized box bottom and width; proximity estimates, not meters.
-NEARBY_LIMITS = {0: (0.65, 0.12), 1: (0.55, 0.06), 2: (0.55, 0.06),
-                 3: (0.55, 0.06), 4: (0.55, 0.06), 5: (0.55, 0.06)}
-NEARBY_LIMITS[RAMP_TRAIN_ID] = NEARBY_LIMITS[0]
+NEARBY_LIMITS = {
+    class_id: (0.65, 0.12) if class_id in TRAIN_CLASS_IDS else (0.55, 0.06)
+    for class_id in range(len(SPLIT_TRAIN_CLASS_NAMES))
+}
 
 
 class IncompleteNMS(RuntimeError):

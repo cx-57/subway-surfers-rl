@@ -114,6 +114,8 @@ establish physical-lane accuracy. See the [reviewed cases](docs/train_lane_revie
 
 ## Current evidence and limits
 
+Latest lane/identity review: [live trials](docs/validation/live_lane_identity_distance_2026-12-02.md) and [distance-aware replay](docs/validation/lane_identity_distance_reevaluation_2026-12-02.md). These are availability and selected-case checks, not independent accuracy estimates.
+
 - Seven-class distance-filtered mAP50: 75.8% on 367 validation frames.
 - Saved M1 live recording: 1,031 frames at 17.1 FPS.
 - Nine visually selected player-lane samples matched; they do not establish
@@ -160,8 +162,7 @@ Read the [architecture and development rules](docs/game_state_engine.md),
 the pipeline. Historical [player tracking](docs/player_tracking.md) and
 [proximity evaluation](docs/proximity_results.md) results remain available.
 
-Keep source images and unique checkpoints intact, preserve split provenance,
-never infer confirmed lanes or poses from unverified evidence, and never
-introduce rule-based DQN action overrides. Work on main with one tested commit
-per change. Original implementation plans and older audit reports are
-available in the [pre-cleanup Git history](https://github.com/cx-57/subway-surfers-rl/tree/de3e0796aad2d58396807ccd7d8b80d2688505f4).
+Keep source images, unique checkpoints and split provenance intact. Do not turn
+provisional lanes or poses into confirmed measurements or override DQN actions.
+Work only on main with one tested commit per change. Superseded recovery files
+and development plans remain available in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/53c0266bfaa75c7fd51b48cfcbd30be89b08c889).

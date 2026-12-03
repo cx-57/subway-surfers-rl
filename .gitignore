@@ -5,8 +5,10 @@ __pycache__/
 data/raw/
 data/labeling/*/images/
 data/labeling/*/review/
-# Curated images, labels and portable split files are shared through GitHub.
+# Keep labels, manifests and split lists in Git; original JPEGs stay local.
 data/cleanup.json
+# Local recovery material is not active source code.
+old-repo-conflicts/
 # Share actual checkpoint bytes, not Git LFS pointers.
 models/*
 !models/train_split/

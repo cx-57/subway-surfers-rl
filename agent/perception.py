@@ -120,8 +120,7 @@ class Detector:
                 int(class_id), float(confidence), tuple(map(float, box)), float(timestamp)
             )
             detections.append(detection)
-        self.last_timings = {}
-        for stage in ("preprocess", "inference", "postprocess"):
-            self.last_timings[stage + "_ms"] = float(result.speed.get(stage, 0))
+        self.last_timings = {stage + "_ms": float(result.speed.get(stage, 0))
+                             for stage in ("preprocess", "inference", "postprocess")}
         self.last_timings.update(total_ms=(perf_counter() - start) * 1000, device=self.device)
         return detections

@@ -45,20 +45,13 @@ class HazardEstimator:
                 continue
             hazard.status = "THREAT"
             depth = track.lane.depth
-            deltas = []
-            for (ta, ba), (tb, bb) in zip(track.history, track.history[1:]):
-                if tb > ta:
-                    deltas.append((bb[3] - ba[3]) / (tb - ta))
-            positive = False
-            nonpositive = False
-            all_approaching = bool(deltas)
-            for speed in deltas:
-                if speed > 0:
-                    positive = True
-                if speed <= 0:
-                    nonpositive = True
-                if not math.isfinite(speed) or speed <= 0:
-                    all_approaching = False
+            # Require consistent, finite approach velocities before assigning urgency.
+            deltas = [(bb[3] - ba[3]) / (tb - ta)
+                      for (ta, ba), (tb, bb) in zip(track.history, track.history[1:])
+                      if tb > ta]
+            positive = any(speed > 0 for speed in deltas)
+            nonpositive = any(speed <= 0 for speed in deltas)
+            all_approaching = bool(deltas) and all(math.isfinite(speed) and speed > 0 for speed in deltas)
             unstable = positive and nonpositive
             if unstable:
                 hazard.reason = "Path conflict; unstable apparent motion; relative urgency only"

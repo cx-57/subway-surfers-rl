@@ -34,15 +34,14 @@ SLOT_FIELDS = (
     "lane_observed", "lane_provisional",
     "candidate_left", "candidate_center", "candidate_right",
 )
-FIELDS = list(GLOBAL_FIELDS)
-for lane in range(LANES):
-    for slot in range(SLOTS_PER_LANE):
-        for field in SLOT_FIELDS:
-            FIELDS.append(f"lane{lane}.slot{slot}.{field}")
-for slot in range(UNKNOWN_SLOTS):
-    for field in SLOT_FIELDS:
-        FIELDS.append(f"unknown.slot{slot}.{field}")
-FIELDS = tuple(FIELDS)
+# Feature order is a checkpoint contract: global, left/center/right, unknown.
+FIELDS = GLOBAL_FIELDS + tuple(
+    f"lane{lane}.slot{slot}.{field}"
+    for lane in range(LANES) for slot in range(SLOTS_PER_LANE) for field in SLOT_FIELDS
+) + tuple(
+    f"unknown.slot{slot}.{field}"
+    for slot in range(UNKNOWN_SLOTS) for field in SLOT_FIELDS
+)
 
 
 def finite(value, low=-1.0, high=1.0):
@@ -68,11 +67,7 @@ def valid_box(box, shape):
 
 
 def lane_candidates(values):
-    candidates = []
-    for value in values:
-        if valid_lane(value) and value not in candidates:
-            candidates.append(value)
-    return tuple(sorted(candidates))
+    return tuple(sorted({value for value in values if valid_lane(value)}))
 
 
 def candidates_for(track, state, player_box):

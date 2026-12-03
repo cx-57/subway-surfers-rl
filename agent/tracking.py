@@ -79,10 +79,9 @@ class ObstacleTracker:
                 dt = t1 - t0
                 if dt > 0:
                     horizon = min(timestamp - t1, self.max_age)
-                    predicted = []
-                    for coordinate in range(4):
-                        velocity = (b1[coordinate] - b0[coordinate]) / dt
-                        predicted.append(b1[coordinate] + velocity * horizon)
+                    # Extrapolate each box edge from the last two observations.
+                    predicted = [end + (end - start) / dt * horizon
+                                 for start, end in zip(b0, b1)]
             for j, detection in enumerate(detections):
                 if detection.class_id != track.class_id:
                     continue
@@ -161,7 +160,4 @@ class ObstacleTracker:
             del self._tracks[ident]
             self.metrics["capacity_evictions"] += 1
         # Track IDs are the dictionary keys, so no custom sorting function is needed.
-        tracks = []
-        for ident in sorted(self._tracks):
-            tracks.append(self._tracks[ident])
-        return tracks
+        return [self._tracks[ident] for ident in sorted(self._tracks)]

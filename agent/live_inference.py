@@ -147,10 +147,8 @@ def recommend(state):
             threats.append(track)
     if not threats:
         return Recommendation("NO_OP", "No nearby obstacle in your estimated lane")
-    threat = threats[0]
-    for track in threats[1:]:
-        if track.bbox[3] > threat.bbox[3]:
-            threat = track
+    # Largest screen-space bottom wins; ties retain the first threat.
+    threat = max(threats, key=lambda track: track.bbox[3])
     action = "NO_OP"
     if threat.class_id in (1, 3, 4):
         # Ground barriers, lane bushes, and small obstacles always use jump.
@@ -175,12 +173,9 @@ def recommend(state):
         for direction, target in (("LEFT", lane - 1), ("RIGHT", lane + 1)):
             if target not in (0, 1, 2):
                 continue
-            blocked = False
-            for other, candidates in obstacles:
-                # A ramp can be entered, but a nearer barrier in that lane cannot.
-                if target in candidates and (other.class_id != 6 or len(candidates) > 1):
-                    blocked = True
-                    break
+            # A ramp can be entered, but an ambiguous ramp or barrier blocks the lane.
+            blocked = any(target in candidates and (other.class_id != 6 or len(candidates) > 1)
+                          for other, candidates in obstacles)
             if not blocked:
                 action = direction
                 break
@@ -234,12 +229,9 @@ class LiveEngine:
                 candidates = obstacle_lanes(track, shape, player)
                 track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
                 observed.append(track)
-        predictions = []
-        for track in observed:
-            predictions.append(dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox))
-        nearby = []
-        for index in nearby_indexes(predictions, shape):
-            nearby.append(observed[index].id)
+        predictions = [dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
+                       for track in observed]
+        nearby = [observed[index].id for index in nearby_indexes(predictions, shape)]
         age = max(0.0, monotonic() - frame.captured_at + frame.capture_ms / 1000)
         state = GameState(
             frame.timestamp, shape, player=player, tracks=observed,

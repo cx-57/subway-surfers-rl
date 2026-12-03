@@ -80,26 +80,18 @@ class Engine:
         active = tracks
         nearby_ids = None
         if self.distance_filter:
-            predictions = []
-            for track in tracks:
-                predictions.append(
-                    dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
-                )
-            active = []
-            nearby_ids = []
-            for index in nearby_indexes(predictions, shape):
-                active.append(tracks[index])
-                nearby_ids.append(tracks[index].id)
+            predictions = [dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
+                           for track in tracks]
+            active = [tracks[index] for index in nearby_indexes(predictions, shape)]
+            nearby_ids = [track.id for track in active]
         hazards = self.hazards.estimate(active, player, shape, age, valid)
         visibility = self.calibration.get("lane_visibility", {}).get(
             Path(frame_id).name, [None, None, None]
         )
         if not valid or not isinstance(visibility, list) or len(visibility) != 3:
             visibility = [None, None, None]
-        visibility = list(visibility)
-        for index, value in enumerate(visibility):
-            if not isinstance(value, bool):
-                visibility[index] = None
+        # Preserve explicit visibility only; all other values remain unknown.
+        visibility = [value if isinstance(value, bool) else None for value in visibility]
         state = GameState(
             frame.timestamp,
             shape,
