@@ -56,3 +56,72 @@ sequence with `previous_action=NO_OP` as an unknown-action placeholder; the repl
 must not be treated as RL training data. Recommendations are counted separately
 and never substituted for actual actions. Availability counts can include menus
 and cannot establish lane or movement accuracy without reviewed gameplay labels.
+
+## Proximity review (implemented; evaluation not yet run)
+
+### December 3 short live review
+
+Three Chrome gameplay captures were inspected: `chrome_check_1796314806520366000/run1`,
+`chrome_check_1796314841055285000/run3`, and that folder's `run4` under
+`models/evaluation/`. Ads, menus and revive frames were excluded. An audit of
+34 pre-terminal gameplay states (10/15/9 respectively) found zero disagreements
+between logged nearby IDs and recomputation of the existing class-specific
+confidence/bottom/width gate. This measures implementation agreement, not
+independently labeled proximity precision or recall.
+
+Visual review showed distant trains and ramps initially outside the nearby set,
+with approaching ramps/trains entering as their boxes grew. In the first run,
+two ramp tracks entered at capture-relative 2.551 s and 3.013 s. In the third,
+a train entered at 2.926 s. These offsets start at capture, not gameplay onset.
+Sampled observation ages were approximately 58–61 ms; no measured keyboard
+latency or last-safe-intervention labels were collected, so reaction budgets
+and successful-avoidance accuracy remain unmeasured.
+
+The third run's center barrier stayed below the 0.55 bottom cutoff (about
+0.51 with width 0.089 near the end), so its distant flag follows the configured
+gate. Earlier detections included multiple IDs, but the main barrier ID did
+persist; this is not evidence of a missing nearby detection or a barrier-caused
+crash. The runner moved left beside a train before the revive screen. Collision
+cause and last-safe timing were not independently resolved. A screen-space
+nearby label for a train in another lane is not itself a premature warning.
+
+These three short runs support basic gate operation. They do not establish
+reaction sufficiency, independent proximity accuracy, all-seven-class coverage,
+or readiness for initial DQN training. No proximity thresholds were changed.
+
+Use the existing review command on a completed standard `states.jsonl` recording:
+
+```bash
+.venv/bin/python scripts/review.py proximity models/evaluation/YOUR_RECORDING/states.jsonl --template models/evaluation/proximity_marks.csv
+.venv/bin/python scripts/review.py proximity models/evaluation/YOUR_RECORDING/states.jsonl --marks models/evaluation/proximity_marks.csv
+```
+
+The template leaves `nearby` blank for independent visual review. Enter `1` for
+reviewed nearby and `0` for reviewed distant; leave uncertain or non-gameplay rows
+blank. Review original footage before consulting predictions. The CSV hash binds
+labels to the exact recording. Templates never overwrite an existing file.
+
+The scorer reports per-class precision/recall, false positives/negatives, distinct
+track encounters, and flips between reviewed eligible observations. Missed,
+association-ambiguous, stale and unknown-gate observations are reported separately
+and excluded from accuracy. Encounter counts are track IDs within one recording;
+identity fragmentation can inflate them and must be independently audited.
+
+Optional `event_timestamp` is a reviewed collision or required-intervention time
+on the log's absolute timestamp clock. Keep it consistent within an encounter.
+Optional `keyboard_latency_seconds` must be independently measured, nonnegative,
+and consistent for that encounter. Reaction budget subtracts observation age
+(which already includes capture/inference) and keyboard latency from event lead.
+Negative budgets remain visible. Lead and budget distributions include median
+and p95; a nearby crossing is the first eligible *reviewed* nearby observation,
+so sparse review cannot establish its exact time. No latency is invented when
+measurements are absent. Supply one completed recording per invocation.
+
+This evaluates logged detected instances, not detector recall. False positives
+and negatives alone do not establish premature or late intervention. Use existing
+`review.py avoidance` for controlled avoidance outcomes. Physical-distance truth,
+detection misses, identity errors, lane errors, speed/scenario coverage, timing
+annotation and computational latency measurements still require separate review.
+The implementation does not decide whether proximity is ready for DQN training;
+that requires running the independent evaluation. Baseline proximity thresholds,
+classifiers, lanes, action selection and observation schema are unchanged.

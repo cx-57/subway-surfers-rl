@@ -277,6 +277,100 @@ def markdown_report(report):
     return "\n".join(lines) + "\n"
 
 
+def proximity_samples(path):
+    """Retain missed/ambiguous observations for audits; never invent review labels."""
+    samples = {}
+    for _, row in rows(path):
+        state = row['state']
+        for track in state['tracks']:
+            key = str(row['frame_id']), track['id']
+            if key in samples:
+                raise ValueError(f'Duplicate frame/track: {key}')
+            age = float(state['observation_age'])
+            if not math.isfinite(age) or age < 0:
+                raise ValueError('Invalid observation age')
+            timestamp = float(state['timestamp'])
+            max_age = float(state.get('max_observation_age', .5))
+            if not math.isfinite(timestamp) or not math.isfinite(max_age) or max_age <= 0:
+                raise ValueError('Invalid capture timestamp or freshness limit')
+            samples[key] = dict(timestamp=state['timestamp'], class_id=track['class_id'],
+                nearby=(None if state.get('nearby_track_ids') is None else
+                        track['id'] in state['nearby_track_ids']),
+                eligible=not (track.get('missed', False)
+                              or track.get('association_ambiguous', False)
+                              or not state.get('valid', True) or age > max_age),
+                age=age)
+    return samples
+
+
+def score_proximity(samples, marks, *, log_sha256):
+    """Score explicit frame labels; encounter timing requires independently reviewed clocks.
+
+    event_timestamp is collision/required-intervention time on the log clock.
+    Supply keyboard_latency_seconds only when measured. Age already includes
+    capture/inference time, so subtract it once from threshold-to-event lead.
+    """
+    counts, seen, encounters, flips, leads, budgets = {}, set(), {}, [], [], []
+    skipped = invalid = 0
+    for mark in marks:
+        if mark.get('log_sha256') != log_sha256:
+            raise ValueError('Review CSV belongs to another recording')
+        key = str(mark['frame_id']), int(mark['track_id'])
+        if key not in samples or key in seen:
+            raise ValueError(f'Unknown or duplicate frame/track: {key}')
+        seen.add(key)
+        label = str(mark.get('nearby', '')).strip()
+        if not label:
+            skipped += 1
+            continue
+        if label not in ('0', '1'):
+            raise ValueError('Reviewed nearby must be 0 or 1; blank means unreviewed')
+        s = samples[key]
+        encounters.setdefault(key[1], []).append((s, mark))
+        if not s['eligible'] or s['nearby'] is None:
+            invalid += 1
+            continue
+        truth, pred = label == '1', s['nearby']
+        outcome = ('true_positive' if pred else 'false_negative') if truth else (
+                   'false_positive' if pred else 'true_negative')
+        for group in ('overall', f'class_{s["class_id"]}'):
+            counts.setdefault(group, Counter()).update([outcome])
+    if not encounters:
+        raise ValueError('No independently reviewed proximity labels')
+    for observations in encounters.values():
+        observations.sort(key=lambda pair: pair[0]['timestamp'])
+        valid = [s for s, _ in observations if s['eligible'] and s['nearby'] is not None]
+        flips.append(sum(a['nearby'] != b['nearby'] for a, b in zip(valid, valid[1:])))
+        crossings = [s for s in valid if s['nearby']]
+        events = {float(m['event_timestamp']) for _, m in observations if m.get('event_timestamp', '').strip()}
+        if any(not math.isfinite(t) for t in events) or len(events) > 1:
+            raise ValueError('Encounter event timestamps must be finite and consistent')
+        latencies = {float(m['keyboard_latency_seconds']) for _, m in observations
+                     if m.get('keyboard_latency_seconds', '').strip()}
+        if any(not math.isfinite(t) or t < 0 for t in latencies) or len(latencies) > 1:
+            raise ValueError('Keyboard latency must be finite, nonnegative and consistent')
+        if crossings and events:
+            first = crossings[0]
+            lead = next(iter(events)) - first['timestamp']
+            leads.append(lead)
+            if latencies:
+                budgets.append(lead - first['age'] - next(iter(latencies)))
+    groups = {}
+    for group, c in counts.items():
+        tp, fp, fn = c['true_positive'], c['false_positive'], c['false_negative']
+        groups[group] = dict({name: c[name] for name in
+                             ('true_positive', 'false_positive', 'true_negative', 'false_negative')},
+                            precision=tp / (tp + fp) if tp + fp else None,
+                            recall=tp / (tp + fn) if tp + fn else None)
+    return dict(groups=groups, encounters=len(encounters), unreviewed=skipped,
+                ineligible_or_unknown=invalid, reviewed_sequence_flips=distribution(flips),
+                threshold_to_event_seconds=distribution(leads),
+                reaction_budget_seconds=distribution(budgets),
+                note='Detected logged instances only; detection misses require separate labels. '
+                     'First nearby among reviewed samples is interval-sampled, not exact crossing. '
+                     'False positives/negatives alone do not prove premature/late intervention.')
+
+
 def lane_samples(path):
     """Index active, logged detections by exact frame and persistent track ID."""
     samples = {}

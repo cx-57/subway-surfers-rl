@@ -196,6 +196,75 @@ class EncounterTimingsTests(unittest.TestCase):
 
 
 class AvoidanceTrialTests(unittest.TestCase):
+    def test_proximity_cli_template_round_trip(self):
+        from scripts.review import proximity_main
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import csv
+        with TemporaryDirectory() as folder:
+            log, marks = Path(folder) / 'states.jsonl', Path(folder) / 'marks.csv'
+            state = dict(timestamp=1., observation_age=.1, tracks=[
+                dict(id=1, class_id=0, missed=False)], nearby_track_ids=[1])
+            log.write_text(json.dumps(dict(frame_id='f', state=state)) + '\n')
+            proximity_main([str(log), '--template', str(marks)])
+            with marks.open(newline='') as stream:
+                reader = csv.DictReader(stream)
+                fields, entries = reader.fieldnames, list(reader)
+            self.assertEqual(entries[0]['nearby'], '')
+            entries[0]['nearby'] = '1'
+            with marks.open('w', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(entries)
+            output = StringIO()
+            with redirect_stdout(output):
+                proximity_main([str(log), '--marks', str(marks)])
+            report = json.loads(output.getvalue())
+            self.assertEqual(report['groups']['overall']['precision'], 1.)
+            self.assertEqual(report['groups']['overall']['false_negative'], 0)
+
+    def test_proximity_rejects_empty_review_and_invalid_latency_without_crossing(self):
+        from agent.offline import score_proximity
+        sample = {('f', 1): dict(class_id=0, nearby=False, eligible=True,
+                                timestamp=1., age=.1)}
+        mark = dict(log_sha256='x', frame_id='f', track_id='1', nearby='')
+        with self.assertRaisesRegex(ValueError, 'reviewed'):
+            score_proximity(sample, [mark], log_sha256='x')
+        mark.update(nearby='0', keyboard_latency_seconds='-1')
+        with self.assertRaisesRegex(ValueError, 'latency'):
+            score_proximity(sample, [mark], log_sha256='x')
+
+    def test_proximity_reviews_do_not_infer_truth_or_latency(self):
+        from agent.offline import score_proximity
+        samples = {('f1', 2): dict(class_id=0, nearby=True, eligible=True,
+                                  timestamp=10., age=.1),
+                   ('f2', 2): dict(class_id=0, nearby=False, eligible=True,
+                                  timestamp=11., age=.1)}
+        marks = [dict(log_sha256='abc', frame_id='f1', track_id='2', nearby='0'),
+                 dict(log_sha256='abc', frame_id='f2', track_id='2', nearby='1')]
+        result = score_proximity(samples, marks, log_sha256='abc')
+        self.assertEqual(result['groups']['overall']['false_positive'], 1)
+        self.assertEqual(result['groups']['overall']['false_negative'], 1)
+        self.assertEqual(result['encounters'], 1)
+        self.assertIsNone(result['reaction_budget_seconds']['median'])
+        with self.assertRaises(ValueError):
+            score_proximity(samples, marks, log_sha256='wrong')
+
+    def test_proximity_reaction_budget_and_ineligible_observation(self):
+        from agent.offline import score_proximity
+        samples = {('f1', 2): dict(class_id=1, nearby=True, eligible=True,
+                                  timestamp=10., age=.2),
+                   ('f2', 3): dict(class_id=0, nearby=True, eligible=False,
+                                  timestamp=10., age=1.)}
+        marks = [dict(log_sha256='x', frame_id='f1', track_id='2', nearby='1',
+                      event_timestamp='11', keyboard_latency_seconds='.1'),
+                 dict(log_sha256='x', frame_id='f2', track_id='3', nearby='0')]
+        result = score_proximity(samples, marks, log_sha256='x')
+        self.assertAlmostEqual(result['reaction_budget_seconds']['median'], .7)
+        self.assertEqual(result['ineligible_or_unknown'], 1)
+        self.assertEqual(result['groups']['overall']['true_positive'], 1)
+        self.assertNotIn('class_0', result['groups'])
+
     def test_uses_video_clock_and_dispatch_interval(self):
         with TemporaryDirectory() as folder:
             run = Path(folder)

@@ -14,7 +14,8 @@ from time import perf_counter
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.offline import build_report, compare_replay, markdown_report, lane_samples, score_lanes
+from agent.offline import (build_report, compare_replay, markdown_report, lane_samples,
+                           score_lanes, proximity_samples, score_proximity)
 
 
 def report_main(argv):
@@ -410,10 +411,41 @@ def lanes_main(argv):
         parser.error(str(error))
 
 
+def proximity_main(argv):
+    parser = argparse.ArgumentParser(description='Review logged proximity without controlling gameplay.')
+    parser.add_argument('log', type=Path)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--template', type=Path)
+    group.add_argument('--marks', type=Path)
+    args = parser.parse_args(argv)
+    try:
+        digest = hashlib.sha256(args.log.read_bytes()).hexdigest()
+        samples = proximity_samples(args.log)
+        if digest != hashlib.sha256(args.log.read_bytes()).hexdigest():
+            raise ValueError('Recording changed during review; use a completed log')
+        if args.template:
+            with args.template.open('x', newline='', encoding='utf-8') as stream:
+                writer = csv.writer(stream)
+                writer.writerow(('log_sha256', 'frame_id', 'track_id', 'timestamp',
+                                 'class_id', 'predicted_nearby', 'eligible', 'nearby',
+                                 'event_timestamp', 'keyboard_latency_seconds'))
+                for (frame, ident), sample in samples.items():
+                    writer.writerow((digest, frame, ident, sample['timestamp'],
+                                     sample['class_id'], sample['nearby'], sample['eligible'], '', '', ''))
+        else:
+            with args.marks.open(newline='', encoding='utf-8') as stream:
+                report = score_proximity(samples, csv.DictReader(stream), log_sha256=digest)
+            report['log_sha256'] = digest
+            print(json.dumps(report, indent=2, allow_nan=False))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+
+
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
     commands = {"report": report_main, "timeline": timeline_main,
-                "avoidance": avoidance_main, "movement": movement_main, "lanes": lanes_main}
+                "avoidance": avoidance_main, "movement": movement_main, "lanes": lanes_main,
+                "proximity": proximity_main}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=commands)
     # Pass command-specific arguments (including --help) to the original parser.
