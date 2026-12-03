@@ -1,0 +1,153 @@
+{
+  "date": "2026-12-02",
+  "type": "Live Chrome gameplay, direct screen capture and bounded physical arrow-key input. Input commands are not pose ground truth.",
+  "trials": [
+    {
+      "status": "completed",
+      "frames": 194,
+      "actions": [
+        {
+          "action": "ROLL",
+          "scheduled": 0.8,
+          "issued": 25163.884429125,
+          "finished": 25163.947390416,
+          "game_seconds": 0.8773598339976161
+        },
+        {
+          "action": "JUMP",
+          "scheduled": 1.8,
+          "issued": 25164.849110666,
+          "finished": 25164.892369666,
+          "game_seconds": 1.8420413749990985
+        }
+      ],
+      "counts": {
+        "UNKNOWN": 33
+      },
+      "game_start": 25163.007069291,
+      "recording": "/Users/Charles1/Developer/subway-surfers-rl/models/evaluation/player_live_1796271370460722000",
+      "software_stage": "before lateral-motion fix"
+    },
+    {
+      "status": "gameplay HUD disappeared",
+      "frames": 98,
+      "actions": [
+        {
+          "action": "JUMP",
+          "scheduled": 1.0,
+          "issued": 25238.919012458,
+          "finished": 25238.981895958,
+          "game_seconds": 1.0304673750033544
+        },
+        {
+          "action": "JUMP",
+          "scheduled": 2.5,
+          "issued": 25240.462559875,
+          "finished": 25240.505595708,
+          "game_seconds": 2.5740147920005256
+        }
+      ],
+      "counts": {
+        "UNKNOWN": 51,
+        "RUNNING": 10,
+        "JUMPING": 3
+      },
+      "game_start": 25237.888545083,
+      "recording": "/Users/Charles1/Developer/subway-surfers-rl/models/evaluation/player_live_1796271454229299000",
+      "software_stage": "before lateral-motion fix"
+    },
+    {
+      "status": "gameplay HUD disappeared",
+      "frames": 85,
+      "actions": [
+        {
+          "action": "LEFT",
+          "scheduled": 0.5,
+          "issued": 25282.118019041,
+          "finished": 25282.183657375,
+          "game_seconds": 0.5768732079995971
+        },
+        {
+          "action": "ROLL",
+          "scheduled": 1.4,
+          "issued": 25282.963411458,
+          "finished": 25283.006676083,
+          "game_seconds": 1.4222656249985448
+        },
+        {
+          "action": "RIGHT",
+          "scheduled": 2.4,
+          "issued": 25283.985434916,
+          "finished": 25284.028657916,
+          "game_seconds": 2.444289082999603
+        },
+        {
+          "action": "RIGHT",
+          "scheduled": 3.2,
+          "issued": 25284.775354,
+          "finished": 25284.818875375,
+          "game_seconds": 3.2342081669994514
+        }
+      ],
+      "counts": {
+        "UNKNOWN": 26,
+        "RUNNING": 18,
+        "JUMPING": 6,
+        "ROLLING": 2
+      },
+      "game_start": 25281.541145833,
+      "recording": "/Users/Charles1/Developer/subway-surfers-rl/models/evaluation/player_live_1796271497890332000",
+      "software_stage": "before lateral-motion fix"
+    },
+    {
+      "status": "completed",
+      "frames": 231,
+      "actions": [
+        {
+          "action": "LEFT",
+          "scheduled": 0.5,
+          "issued": 25438.948616916,
+          "finished": 25439.025307708,
+          "game_seconds": 0.5302319160000479
+        },
+        {
+          "action": "ROLL",
+          "scheduled": 1.5,
+          "issued": 25439.951021916,
+          "finished": 25439.993524125,
+          "game_seconds": 1.5326369159993192
+        },
+        {
+          "action": "JUMP",
+          "scheduled": 2.5,
+          "issued": 25440.944854125,
+          "finished": 25440.988084458,
+          "game_seconds": 2.526469124997675
+        }
+      ],
+      "counts": {
+        "UNKNOWN": 27,
+        "RUNNING": 16,
+        "JUMPING": 11
+      },
+      "game_start": 25438.418385,
+      "recording": "/Users/Charles1/Developer/subway-surfers-rl/models/evaluation/player_live_1796271645383450000",
+      "software_stage": "after lateral-motion fix"
+    }
+  ],
+  "total_frames": 608,
+  "findings": {
+    "lane_change": "Visually confirmed center-to-left movement and left-lane estimate in final trial; attempted right moves in earlier trial included collisions, not certified lane arrivals.",
+    "jump": "Final trial: JUMP issued at 2.526 seconds after HUD; JUMPING detected in 11 frames from 2.75\u20133.42 seconds, visually confirmed airborne.",
+    "roll": "Earlier trial: visually confirmed ROLLING at 1.878 and 2.003 seconds after HUD. Final trial missed rolling while the policeman obscured the player; UNKNOWN is retained rather than inferred from the input.",
+    "defect_fixed": "Small vertical hops during lateral lane transitions were falsely called JUMPING. Added a time-based lateral-motion guard; all six observed false jumps in the captured trial are no longer JUMPING in retained-box replay. Established or substantial jumps remain detectable.",
+    "limitations": "Opening policeman occlusion causes frequent UNKNOWN. Live rolling is not yet consistently available; no perfection or general live accuracy claim."
+  },
+  "verification": {
+    "unittest_run": 273,
+    "skipped": 1,
+    "result": "OK"
+  },
+  "regression_sources": "tests/fixtures/player_movement/manifest.json",
+  "trial_note": "Trials 1\u20133 retain pre-fix outputs; trial 4 uses the lateral-motion fix. Counts describe predictions, not ground-truth accuracy."
+}

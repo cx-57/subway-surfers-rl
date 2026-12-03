@@ -1,0 +1,109 @@
+{
+  "scope": "Development replay and regression checks for the existing red/white-cap avatar. Counts are availability, not accuracy. No live game-control test.",
+  "frames": 1350,
+  "checkpoint_sha256": "7bad53377a87c8d2114fb9415569b1acecd1de5a1ab36bd1e4ad5fa87b9fb45e",
+  "clips": [
+    {
+      "video": "models/evaluation/engine_live_1795828433554420000/observation.mp4",
+      "sha256": "090e8f1cd53d14da6fc02285127add83f2775f5374f66c845edfcb3a5a12d447",
+      "frames": 450,
+      "counts": {
+        "UNKNOWN": 247,
+        "ROLLING": 12,
+        "RUNNING": 127,
+        "JUMPING": 64
+      },
+      "elapsed_seconds": 11.53830191599991,
+      "rolling_intervals_seconds": [
+        [
+          1.8666666666666667,
+          2.066666666666667
+        ],
+        [
+          5.133333333333334,
+          5.466666666666667
+        ],
+        [
+          16.266666666666666,
+          16.266666666666666
+        ],
+        [
+          29.933333333333334,
+          29.933333333333334
+        ]
+      ]
+    },
+    {
+      "video": "models/evaluation/engine_live_1795972680264700000/observation.mp4",
+      "sha256": "0435025c17e36ab6633e2d2d71129ac31cdfc672ccefb54e4de3516802867f3a",
+      "frames": 450,
+      "counts": {
+        "UNKNOWN": 255,
+        "RUNNING": 153,
+        "JUMPING": 40,
+        "ROLLING": 2
+      },
+      "elapsed_seconds": 9.86597595800049,
+      "rolling_intervals_seconds": [
+        [
+          25.933333333333334,
+          26.0
+        ]
+      ]
+    },
+    {
+      "video": "models/evaluation/engine_live_1795801083516647000/observation.mp4",
+      "sha256": "ea57836629d57812d99258c4000beb482b1271cfe9c373c0413d0d729c597ac8",
+      "frames": 450,
+      "counts": {
+        "UNKNOWN": 219,
+        "RUNNING": 173,
+        "JUMPING": 46,
+        "ROLLING": 12
+      },
+      "elapsed_seconds": 9.835412084001291,
+      "rolling_intervals_seconds": [
+        [
+          4.533333333333333,
+          4.6
+        ],
+        [
+          4.8,
+          5.0
+        ],
+        [
+          5.733333333333333,
+          5.733333333333333
+        ],
+        [
+          12.666666666666666,
+          12.666666666666666
+        ],
+        [
+          15.666666666666666,
+          15.666666666666666
+        ],
+        [
+          16.8,
+          16.8
+        ],
+        [
+          23.8,
+          23.866666666666667
+        ]
+      ]
+    }
+  ],
+  "regressions": {
+    "recorded_roll_frames_checked": 6,
+    "recorded_jump_frames_checked": 3,
+    "upright_coin_negative_frames": 15,
+    "weak_obstacle_false_match_checked": 1,
+    "original_pixel_crops": 136,
+    "tests": 273,
+    "skipped": 1,
+    "known_limitation": "Thresholds and recorded examples informed development; no universal accuracy claim. Takeoff at the 7.733s video/log boundary remains temporally ambiguous.",
+    "live_sidestepping_false_jumps_rejected": 6
+  },
+  "live_results": "docs/validation/player_movement_live_results.json"
+}

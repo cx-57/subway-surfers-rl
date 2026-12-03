@@ -37,6 +37,7 @@ permission to automate System Events).
 | Train fresh DQN | `scripts/rl.py train --steps 10000` |
 | Evaluate trained DQN | `scripts/rl.py evaluate --model PATH --episodes 5` |
 | Offline recording report | `scripts/offline_report.py models/evaluation --replay-encoder --output models/evaluation/offline_NEW` |
+| Replay player movement | `scripts/evaluate_player_movement.py models/evaluation/engine_live_YOUR_ID/observation.mp4 --output models/evaluation/player_movement.json` |
 
 ### Live observation
 
@@ -116,10 +117,30 @@ establish physical-lane accuracy. See the [reviewed cases](docs/train_lane_revie
 - Seven-class distance-filtered mAP50: 75.8% on 367 validation frames.
 - Saved M1 live recording: 1,031 frames at 17.1 FPS.
 - Nine visually selected player-lane samples matched; they do not establish
-  general lane accuracy. Automatic movement and foot-contact remain unverified.
+  general lane accuracy.
+- Player movement tracking now classifies RUNNING, JUMPING and ROLLING from the
+  existing player detector's image crop and short motion history. It reports
+  UNKNOWN when the player is obscured or the evidence is weak; it does not
+  establish foot contact or train support. The current visual rules target the
+  red/white-cap avatar.
+- Three saved 450-frame recordings were replayed (1,350 frames). Six selected
+  roll frames and three selected jump frames passed regression checks. These
+  are development examples, not an independent accuracy set.
+- Four bounded live Chrome trials captured 608 frames. A left-lane move was
+  visually confirmed; a subsequent jump was visible and classified JUMPING in
+  11 frames. A visible roll was classified ROLLING in one trial; a later roll
+  behind the policeman was missed and remained UNKNOWN. Six false jump labels
+  caused by lane-change hops were removed in replay after the lateral-motion
+  fix. The first three trials used the earlier tracker; the last used the fix.
+- **Movement accuracy is not yet quantified**: the full recordings have no
+  frame-by-frame ground-truth pose labels. Prediction counts and commanded
+  actions are not accuracy measures. Live rolling remains intermittent under
+  occlusion. The latest suite ran 273 tests successfully (one skipped).
 - Updated diagnostic train and barrier warnings improved on saved observations,
   but latest safe keypress timing and actual autonomous avoidance remain unmeasured.
 - No imitation-learning trainer is implemented yet.
+
+See [player tracking](docs/player_tracking.md), the [recorded replay results](docs/validation/player_movement_results.json), and the [live trial results](docs/validation/player_movement_live_results.json) for methods and per-trial counts.
 
 ## Project layout
 

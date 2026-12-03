@@ -3,6 +3,7 @@
 import math
 from pathlib import Path
 from .state import PlayerState
+from .player_movement import PlayerMovementTracker
 
 
 class PlayerLaneTracker:
@@ -168,6 +169,7 @@ class PlayerEstimator:
         self.lane_settings = self.config.get("lane_tracking")
         self.last_rail_lane = None
         self.last_rail_time = None
+        self.movement_tracker = PlayerMovementTracker(self.config.get("movement_tracking"))
 
     def update(self, image, timestamp, frame_id="", image_shape=None, geometry=None):
         previous_lane, previous_time = self.last_rail_lane, self.last_rail_time
@@ -175,11 +177,13 @@ class PlayerEstimator:
         self.last_diagnostics = {}
         reviewed = self._reviewed(timestamp, frame_id)
         if reviewed is not None:
+            self.movement_tracker.reset()
             if self.lane_tracker is not None:
                 self.lane_tracker.reset()
             return reviewed
         unknown = PlayerState(timestamp=timestamp)
         if image is None or not self.visual:
+            self.movement_tracker.reset()
             if self.lane_tracker is not None:
                 self.lane_tracker.reset()
             return unknown
@@ -206,6 +210,7 @@ class PlayerEstimator:
         observation = self.localizer.locate(image, timestamp)
         self.last_diagnostics = dict(self.localizer.last_diagnostics)
         if observation is None:
+            self.movement_tracker.reset()
             unknown.lane_reason = self.last_diagnostics.get("reason", "Character match unavailable")
             if self.lane_tracker is not None:
                 self.lane_tracker.reset()
@@ -224,6 +229,9 @@ class PlayerEstimator:
             "template_source",
         ):
             unknown.localization[key] = observation.get(key)
+        movement = self.movement_tracker.update(image, timestamp, observation)
+        unknown.movement = movement["movement"]
+        unknown.localization["movement"] = movement
         if geometry is not None:
             estimate = geometry.player_candidates(
                 unknown.bbox, image_shape or image.shape[:2], frame_id
@@ -259,7 +267,7 @@ class PlayerEstimator:
             # frame. The separate stable flag is retained in localization.
             if estimated["lane"] in (0, 1, 2):
                 unknown.estimated_lane = estimated["lane"]
-        # Preserve Codex's actual localizer, verified-lane semantics and UNKNOWN pose.
+        # Visible pose never establishes foot contact or a verified ground lane.
         return unknown
 
     def _reviewed(self, timestamp, frame_id):

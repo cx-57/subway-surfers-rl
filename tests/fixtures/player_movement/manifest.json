@@ -1,0 +1,2406 @@
+{
+  "provenance": "Development regression fixtures: unmodified body-region pixels extracted from previously reviewed overlaid gameplay videos. Bounding boxes are existing retained player YOLO outputs; score 0.2 is an accepted-observation test input, not a measured probability. Not an independent accuracy sample.",
+  "clips": [
+    {
+      "source_video": "models/evaluation/engine_live_1795828433554420000/observation.mp4",
+      "source_sha256": "090e8f1cd53d14da6fc02285127add83f2775f5374f66c845edfcb3a5a12d447",
+      "frames": [
+        {
+          "image": "roll_0063.png",
+          "timestamp": 4.2,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            463.71966552734375,
+            240.476318359375,
+            508.513671875,
+            320.3213806152344
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0064.png",
+          "timestamp": 4.266666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            463.67320251464844,
+            240.6136016845703,
+            508.437744140625,
+            320.60943603515625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0065.png",
+          "timestamp": 4.333333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            443.3968963623047,
+            174.61793518066406,
+            489.5980682373047,
+            255.5669403076172
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0066.png",
+          "timestamp": 4.4,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            432.3892059326172,
+            235.0553436279297,
+            479.07928466796875,
+            316.1236572265625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0067.png",
+          "timestamp": 4.466666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            432.4414978027344,
+            234.9827423095703,
+            479.0482940673828,
+            316.0027160644531
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0068.png",
+          "timestamp": 4.533333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            448.5681457519531,
+            349.9479064941406,
+            499.6203155517578,
+            441.4351806640625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0069.png",
+          "timestamp": 4.6,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            448.6042938232422,
+            350.0435791015625,
+            499.66229248046875,
+            441.418212890625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0070.png",
+          "timestamp": 4.666666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            462.0247497558594,
+            403.1256408691406,
+            502.8063049316406,
+            474.74420166015625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0071.png",
+          "timestamp": 4.733333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            436.44581604003906,
+            313.2518005371094,
+            479.95477294921875,
+            386.0645446777344
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0072.png",
+          "timestamp": 4.8,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            436.4713134765625,
+            313.3233947753906,
+            479.61643981933594,
+            385.22406005859375
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0073.png",
+          "timestamp": 4.866666666666666,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            394.51927947998047,
+            230.77529907226562,
+            436.8090362548828,
+            312.3551025390625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0074.png",
+          "timestamp": 4.933333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            374.4737854003906,
+            171.61790466308594,
+            418.461181640625,
+            254.52989196777344
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0075.png",
+          "timestamp": 5.0,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            364.832763671875,
+            257.2779846191406,
+            411.2301330566406,
+            337.0133361816406
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "roll_0076.png",
+          "timestamp": 5.066666666666666,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            364.79095458984375,
+            257.2898254394531,
+            411.2030944824219,
+            337.0065612792969
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "roll_0077.png",
+          "timestamp": 5.133333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            414.08982849121094,
+            409.1400146484375,
+            451.75611877441406,
+            480.6337890625
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0078.png",
+          "timestamp": 5.2,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            414.0159606933594,
+            408.99853515625,
+            451.7644805908203,
+            480.5998229980469
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0079.png",
+          "timestamp": 5.266666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            412.6436767578125,
+            399.81158447265625,
+            457.42420959472656,
+            473.7652282714844
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0080.png",
+          "timestamp": 5.333333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            412.5417175292969,
+            399.5364685058594,
+            457.40367126464844,
+            473.71270751953125
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0081.png",
+          "timestamp": 5.4,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            415.296875,
+            388.28521728515625,
+            458.5951690673828,
+            473.02056884765625
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0082.png",
+          "timestamp": 5.466666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            410.3436737060547,
+            382.9653015136719,
+            457.44749450683594,
+            466.9936218261719
+          ],
+          "score": 0.2,
+          "expected": "ROLLING"
+        },
+        {
+          "image": "roll_0083.png",
+          "timestamp": 5.533333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            401.04425048828125,
+            312.6813049316406,
+            443.74266052246094,
+            396.06976318359375
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0084.png",
+          "timestamp": 5.6,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            401.1818389892578,
+            313.1570739746094,
+            443.944580078125,
+            396.7159423828125
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0085.png",
+          "timestamp": 5.666666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            437.0811004638672,
+            234.34942626953125,
+            480.52362060546875,
+            310.3399353027344
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0086.png",
+          "timestamp": 5.733333333333333,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            467.1783447265625,
+            172.37852478027344,
+            516.8155975341797,
+            256.7663879394531
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0087.png",
+          "timestamp": 5.8,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            467.21978759765625,
+            172.336669921875,
+            516.8138732910156,
+            256.6400146484375
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0088.png",
+          "timestamp": 5.866666666666666,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            480.7239532470703,
+            152.4962158203125,
+            526.3086242675781,
+            232.0963592529297
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0089.png",
+          "timestamp": 5.933333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            480.7256317138672,
+            152.50326538085938,
+            526.2601013183594,
+            231.97769165039062
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0090.png",
+          "timestamp": 6.0,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            462.4641418457031,
+            152.76390075683594,
+            504.44444274902344,
+            232.9628448486328
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0091.png",
+          "timestamp": 6.066666666666666,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            456.03102111816406,
+            186.19171142578125,
+            505.7825012207031,
+            261.5338134765625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0092.png",
+          "timestamp": 6.133333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            454.37091064453125,
+            184.29046630859375,
+            503.3587188720703,
+            260.7071533203125
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        },
+        {
+          "image": "roll_0093.png",
+          "timestamp": 6.2,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            455.85260009765625,
+            244.643310546875,
+            500.8777313232422,
+            326.6006774902344
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING"
+        }
+      ]
+    },
+    {
+      "source_video": "models/evaluation/engine_live_1795972680264700000/observation.mp4",
+      "source_sha256": "0435025c17e36ab6633e2d2d71129ac31cdfc672ccefb54e4de3516802867f3a",
+      "frames": [
+        {
+          "image": "jump_0100.png",
+          "timestamp": 6.666666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            506.0517272949219,
+            153.2453155517578,
+            549.7127380371094,
+            234.32870483398438
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0101.png",
+          "timestamp": 6.733333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            506.81556701660156,
+            150.46835327148438,
+            550.6620483398438,
+            233.53660583496094
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0102.png",
+          "timestamp": 6.8,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            508.0206298828125,
+            160.43125915527344,
+            553.7578125,
+            244.24349975585938
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0103.png",
+          "timestamp": 6.866666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            508.6621551513672,
+            176.26036071777344,
+            552.7046203613281,
+            258.76190185546875
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0104.png",
+          "timestamp": 6.933333333333334,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            497.5572509765625,
+            229.98133850097656,
+            546.6134033203125,
+            314.2013854980469
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0105.png",
+          "timestamp": 7.0,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            461.62644958496094,
+            264.3540344238281,
+            511.71214294433594,
+            346.777099609375
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0106.png",
+          "timestamp": 7.066666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            449.3263854980469,
+            288.4053649902344,
+            500.6349639892578,
+            372.0711669921875
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0107.png",
+          "timestamp": 7.133333333333334,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            401.19151306152344,
+            339.1547546386719,
+            444.0539093017578,
+            417.3534240722656
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0108.png",
+          "timestamp": 7.2,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            432.7658386230469,
+            300.4866638183594,
+            479.8227844238281,
+            382.9864501953125
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0109.png",
+          "timestamp": 7.266666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            450.7769470214844,
+            265.6485290527344,
+            497.49517822265625,
+            345.4508361816406
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0110.png",
+          "timestamp": 7.333333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            453.13677978515625,
+            271.37054443359375,
+            496.99693298339844,
+            343.8725280761719
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0111.png",
+          "timestamp": 7.4,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            463.0225067138672,
+            342.6020202636719,
+            513.5529327392578,
+            433.13018798828125
+          ],
+          "score": 0.2,
+          "expected": "UNKNOWN",
+          "note": "First low upright sample after descent; stable running requires a second observation."
+        },
+        {
+          "image": "jump_0112.png",
+          "timestamp": 7.466666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            463.82493591308594,
+            363.9894714355469,
+            505.7775573730469,
+            436.118896484375
+          ],
+          "score": 0.2,
+          "expected": "RUNNING"
+        },
+        {
+          "image": "jump_0113.png",
+          "timestamp": 7.533333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            454.61932373046875,
+            343.3327331542969,
+            501.4432373046875,
+            420.67022705078125
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0114.png",
+          "timestamp": 7.6,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            456.0219421386719,
+            351.887939453125,
+            501.97483825683594,
+            427.41650390625
+          ],
+          "score": 0.2,
+          "expected": "RUNNING"
+        },
+        {
+          "image": "jump_0115.png",
+          "timestamp": 7.666666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            450.3483123779297,
+            353.3661804199219,
+            492.50233459472656,
+            433.4082336425781
+          ],
+          "score": 0.2,
+          "expected": "RUNNING"
+        },
+        {
+          "image": "jump_0116.png",
+          "timestamp": 7.733333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            453.14239501953125,
+            320.2048645019531,
+            495.1684265136719,
+            402.09027099609375
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0117.png",
+          "timestamp": 7.8,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            453.76490783691406,
+            281.1071472167969,
+            496.9969787597656,
+            352.4553527832031
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0118.png",
+          "timestamp": 7.866666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            454.4211883544922,
+            247.57920837402344,
+            503.99537658691406,
+            335.97552490234375
+          ],
+          "score": 0.2,
+          "expected": "JUMPING"
+        },
+        {
+          "image": "jump_0119.png",
+          "timestamp": 7.933333333333334,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            455.821044921875,
+            226.189697265625,
+            500.7512664794922,
+            303.3650817871094
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0120.png",
+          "timestamp": 8.0,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            464.080078125,
+            257.99444580078125,
+            504.2016143798828,
+            326.0344543457031
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0121.png",
+          "timestamp": 8.066666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            489.50477600097656,
+            273.96258544921875,
+            533.1148681640625,
+            362.84228515625
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0122.png",
+          "timestamp": 8.133333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            439.4562072753906,
+            162.91464233398438,
+            488.4194030761719,
+            237.2139892578125
+          ],
+          "score": 0.2,
+          "expected": "JUMPING"
+        },
+        {
+          "image": "jump_0123.png",
+          "timestamp": 8.2,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            453.72279357910156,
+            143.08074951171875,
+            500.65924072265625,
+            230.88031005859375
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0124.png",
+          "timestamp": 8.266666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            455.3771209716797,
+            154.21730041503906,
+            504.22364807128906,
+            239.4437713623047
+          ],
+          "score": 0.2,
+          "expected": "JUMPING"
+        },
+        {
+          "image": "jump_0125.png",
+          "timestamp": 8.333333333333334,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            456.5820770263672,
+            186.01536560058594,
+            508.29901123046875,
+            275.08465576171875
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0126.png",
+          "timestamp": 8.4,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            457.39137268066406,
+            228.0987548828125,
+            504.6880798339844,
+            307.852294921875
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0127.png",
+          "timestamp": 8.466666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            458.61610412597656,
+            248.25511169433594,
+            511.8336181640625,
+            326.438720703125
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0128.png",
+          "timestamp": 8.533333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            424.68992614746094,
+            278.5014953613281,
+            478.4615936279297,
+            366.88531494140625
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0129.png",
+          "timestamp": 8.6,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            370.9753875732422,
+            327.84881591796875,
+            411.75750732421875,
+            402.8188781738281
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0130.png",
+          "timestamp": 8.666666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            376.2117919921875,
+            303.5887145996094,
+            419.7204284667969,
+            379.6969909667969
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0131.png",
+          "timestamp": 8.733333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            371.0127716064453,
+            310.1896057128906,
+            412.81561279296875,
+            387.655517578125
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0132.png",
+          "timestamp": 8.8,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            418.2290344238281,
+            321.1702575683594,
+            459.3434143066406,
+            396.69970703125
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0133.png",
+          "timestamp": 8.866666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            423.67503356933594,
+            334.9549865722656,
+            472.0897521972656,
+            418.9842834472656
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0134.png",
+          "timestamp": 8.933333333333334,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            416.75587463378906,
+            355.2359924316406,
+            461.51454162597656,
+            439.2862854003906
+          ],
+          "score": 0.2
+        },
+        {
+          "image": "jump_0135.png",
+          "timestamp": 9.0,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            415.4781036376953,
+            355.7334289550781,
+            458.3522033691406,
+            439.3290710449219
+          ],
+          "score": 0.2,
+          "expected": "RUNNING"
+        },
+        {
+          "image": "jump_0136.png",
+          "timestamp": 9.066666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            412.7376708984375,
+            350.95086669921875,
+            457.7732849121094,
+            434.9676513671875
+          ],
+          "score": 0.2
+        }
+      ]
+    },
+    {
+      "source_video": "models/evaluation/engine_live_1795828433554420000/observation.mp4",
+      "source_sha256": "090e8f1cd53d14da6fc02285127add83f2775f5374f66c845edfcb3a5a12d447",
+      "frames": [
+        {
+          "image": "negative_0_0056.png",
+          "timestamp": 3.7333333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            490.2399139404297,
+            313.3825378417969,
+            540.5495300292969,
+            404.3524169921875
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_0_0193.png",
+          "timestamp": 12.866666666666667,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            403.929443359375,
+            321.65313720703125,
+            454.0829620361328,
+            411.11920166015625
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_0_0194.png",
+          "timestamp": 12.933333333333334,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            403.9128723144531,
+            321.63427734375,
+            454.1460876464844,
+            411.1717529296875
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_0_0412.png",
+          "timestamp": 27.466666666666665,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            490.2406311035156,
+            293.2947082519531,
+            541.44970703125,
+            379.1901550292969
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        }
+      ]
+    },
+    {
+      "source_video": "models/evaluation/engine_live_1795972680264700000/observation.mp4",
+      "source_sha256": "0435025c17e36ab6633e2d2d71129ac31cdfc672ccefb54e4de3516802867f3a",
+      "frames": [
+        {
+          "image": "negative_1_0181.png",
+          "timestamp": 12.066666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            438.57395935058594,
+            338.48736572265625,
+            492.89501953125,
+            419.1477966308594
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0182.png",
+          "timestamp": 12.133333333333333,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            446.94801330566406,
+            337.7616271972656,
+            499.1211853027344,
+            419.96844482421875
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0184.png",
+          "timestamp": 12.266666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            447.7226257324219,
+            303.1488342285156,
+            493.9147644042969,
+            382.6347961425781
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0195.png",
+          "timestamp": 13.0,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            468.26318359375,
+            291.58050537109375,
+            512.8483581542969,
+            373.2649230957031
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0198.png",
+          "timestamp": 13.2,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            438.3142547607422,
+            340.1120910644531,
+            491.91770935058594,
+            419.16094970703125
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0207.png",
+          "timestamp": 13.8,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            473.2652893066406,
+            322.8858642578125,
+            526.1479797363281,
+            408.0527648925781
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0208.png",
+          "timestamp": 13.866666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            473.46839904785156,
+            335.09869384765625,
+            522.6834259033203,
+            417.0026550292969
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0220.png",
+          "timestamp": 14.666666666666666,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            492.0899658203125,
+            338.7540588378906,
+            539.2276000976562,
+            420.0726623535156
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0275.png",
+          "timestamp": 18.333333333333332,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            432.0659942626953,
+            323.63763427734375,
+            478.3641357421875,
+            405.2522277832031
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0283.png",
+          "timestamp": 18.866666666666667,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            414.5631561279297,
+            341.87115478515625,
+            461.048095703125,
+            419.137939453125
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        },
+        {
+          "image": "negative_1_0378.png",
+          "timestamp": 25.2,
+          "shape": [
+            554,
+            960,
+            3
+          ],
+          "bbox": [
+            449.5979461669922,
+            252.9662322998047,
+            498.2456359863281,
+            337.4403991699219
+          ],
+          "score": 0.2,
+          "not_expected": "ROLLING",
+          "note": "Independently inspected upright avatar with coin effect or visible red cap back."
+        }
+      ]
+    },
+    {
+      "source_video": "models/evaluation/engine_live_1795801083516647000/observation.mp4",
+      "source_sha256": "ea57836629d57812d99258c4000beb482b1271cfe9c373c0413d0d729c597ac8",
+      "frames": [
+        {
+          "image": "negative_2_0183.png",
+          "timestamp": 12.2,
+          "shape": [
+            558,
+            960,
+            3
+          ],
+          "bbox": [
+            539.1759948730469,
+            232.47605895996094,
+            582.4836730957031,
+            311.218505859375
+          ],
+          "score": 0.17500025033950806,
+          "expected": "UNKNOWN",
+          "note": "Weak player detector false match on a roadside obstacle, independently inspected pixels. Actual retained-model confidence."
+        }
+      ]
+    },
+    {
+      "source_video": "models/evaluation/player_live_1796271497890332000/observation.mp4",
+      "source_sha256": "ef7839cd1cefbecdb3989ba3ed978cacdc76c91d2786c5d350aeb56e6c7ac68f",
+      "provenance": "Live screenshot JPEG crops; retained same-run detector boxes and actual confidence. JPEG compression may change color-mask edge pixels relative to raw capture.",
+      "frames": [
+        {
+          "image": "live_frame_00025.png",
+          "timestamp": 0.0,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            666.6084289550781,
+            541.5531005859375,
+            736.0518798828125,
+            663.169189453125
+          ],
+          "score": 0.7083869576454163,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00025.jpg",
+          "source_frame_sha256": "4c52f3a915352227e6fe8c7b2583afd7d2e604198bd8c32a91bc6fee3ed1f5e7"
+        },
+        {
+          "image": "live_frame_00026.png",
+          "timestamp": 0.061782374999893364,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            667.3967590332031,
+            531.23388671875,
+            734.733154296875,
+            655.469482421875
+          ],
+          "score": 0.7045684456825256,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00026.jpg",
+          "source_frame_sha256": "631c6b312d9cb3f4eb82e95a8287e7c50c73203cc2034bfd34467600f66539df"
+        },
+        {
+          "image": "live_frame_00027.png",
+          "timestamp": 0.11958862499886891,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            670.1384887695312,
+            545.0388793945312,
+            736.3258972167969,
+            657.2527465820312
+          ],
+          "score": 0.7304174304008484,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00027.jpg",
+          "source_frame_sha256": "4f8ffefa4c91e4431794729b490c03bdbc0b6fc2103f44eaedfbda93297be7da"
+        },
+        {
+          "image": "live_frame_00028.png",
+          "timestamp": 0.1820339999976568,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            672.8568115234375,
+            552.5361328125,
+            741.0849914550781,
+            668.8203125
+          ],
+          "score": 0.8126150369644165,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00028.jpg",
+          "source_frame_sha256": "6b71c18a9224463e4652a390fbd37f19f3bf3b36926825a8f84c48e0dd8b9f79"
+        },
+        {
+          "image": "live_frame_00029.png",
+          "timestamp": 0.24484370799837052,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            672.9013366699219,
+            543.0606689453125,
+            741.6625366210938,
+            660.2962036132812
+          ],
+          "score": 0.755002498626709,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00029.jpg",
+          "source_frame_sha256": "de6bc69f223e0e80bc2b4fd0bbaec388367001e004b496849bbb7fb9250e3cb2"
+        },
+        {
+          "image": "live_frame_00030.png",
+          "timestamp": 0.3098904999969818,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            667.4968566894531,
+            529.68798828125,
+            736.8135681152344,
+            647.1196899414062
+          ],
+          "score": 0.6398599743843079,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00030.jpg",
+          "source_frame_sha256": "8fc602ea19b3f46b60e73dc500a481c7473d236525aeb592288180482285505d"
+        },
+        {
+          "image": "live_frame_00031.png",
+          "timestamp": 0.3715593329980038,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            669.0936279296875,
+            548.4033203125,
+            739.2289428710938,
+            669.0645751953125
+          ],
+          "score": 0.6598837375640869,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00031.jpg",
+          "source_frame_sha256": "5834826401f6cf44b4ece7eaf92a1deb8d362080b487894501694afd35c37711"
+        },
+        {
+          "image": "live_frame_00032.png",
+          "timestamp": 0.4333347919964581,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            668.0328674316406,
+            550.50439453125,
+            734.2799377441406,
+            668.8516235351562
+          ],
+          "score": 0.6172311305999756,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00032.jpg",
+          "source_frame_sha256": "d89a64475679f58582a05fb079b3bae23a69e298c6183a8c02f7f49f53feeddb"
+        },
+        {
+          "image": "live_frame_00033.png",
+          "timestamp": 0.4983284999980242,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            669.2369384765625,
+            538.1527709960938,
+            737.2299499511719,
+            657.2191772460938
+          ],
+          "score": 0.7644218802452087,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00033.jpg",
+          "source_frame_sha256": "84a6d02611082d49bba71951f715d3e4f621c26e2f0f4ddf8b7fef4ed8fcdb7b"
+        },
+        {
+          "image": "live_frame_00034.png",
+          "timestamp": 0.5560938749986235,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            669.6621398925781,
+            534.4680786132812,
+            736.1613464355469,
+            654.345703125
+          ],
+          "score": 0.7609810829162598,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00034.jpg",
+          "source_frame_sha256": "1c06d3c98b9d1d3c54116a495aebfe6c4973ac84397bccbc5bb7a169c1a67e41"
+        },
+        {
+          "image": "live_frame_00035.png",
+          "timestamp": 0.6959306249991641,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            671.6656799316406,
+            553.5474853515625,
+            741.6009826660156,
+            671.3822021484375
+          ],
+          "score": 0.7423864603042603,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00035.jpg",
+          "source_frame_sha256": "fc5408e2d58dbc4ec4ae9587924a49b05ee0d1b28456243195a624bc36df829e"
+        },
+        {
+          "image": "live_frame_00036.png",
+          "timestamp": 0.7677712499971676,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            569.073486328125,
+            500.1322326660156,
+            637.9640960693359,
+            608.4710693359375
+          ],
+          "score": 0.5041448473930359,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00036.jpg",
+          "source_frame_sha256": "8016b52ef0c546d4e6d1aa1557fed43f1a11b5b3634a7850f8a0663efd68434a",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        },
+        {
+          "image": "live_frame_00037.png",
+          "timestamp": 0.842718749998312,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            582.4104309082031,
+            480.9158935546875,
+            646.0292053222656,
+            599.4556274414062
+          ],
+          "score": 0.6680115461349487,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00037.jpg",
+          "source_frame_sha256": "d6b3887dad9746cdab64aa62aa42d8ae87b03ed319c75b99cdd4f12106604974",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        },
+        {
+          "image": "live_frame_00038.png",
+          "timestamp": 0.90974633299993,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            596.0141754150391,
+            481.32110595703125,
+            661.1610412597656,
+            596.4378051757812
+          ],
+          "score": 0.7325925230979919,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00038.jpg",
+          "source_frame_sha256": "ccef3172027db4c60245ac38a013d1fa4638f9661b9b6ccddc6475ef76faeade",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        },
+        {
+          "image": "live_frame_00039.png",
+          "timestamp": 0.9708500419983466,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            580.9863128662109,
+            501.76300048828125,
+            650.9208831787109,
+            623.01416015625
+          ],
+          "score": 0.7318322658538818,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00039.jpg",
+          "source_frame_sha256": "eee21c44fa29ab100ec60aa15e74cbe92681e4884ac5ee5e241c80f47131bb0f",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        },
+        {
+          "image": "live_frame_00040.png",
+          "timestamp": 1.0286348329973407,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            621.1929473876953,
+            517.616455078125,
+            684.7195129394531,
+            638.156982421875
+          ],
+          "score": 0.6586905121803284,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00040.jpg",
+          "source_frame_sha256": "ddb193774a84a4a52a4f5a95a043cd0db4869b20f41c83bf397ced36444e2736"
+        },
+        {
+          "image": "live_frame_00041.png",
+          "timestamp": 1.0912485419976292,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            628.2444610595703,
+            545.8772583007812,
+            705.1014404296875,
+            671.2483520507812
+          ],
+          "score": 0.6622328758239746,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00041.jpg",
+          "source_frame_sha256": "385fb41c4a4b7d9e655ce53b80dd9d92783dc502c58dba54297b75a95bb823c1"
+        },
+        {
+          "image": "live_frame_00042.png",
+          "timestamp": 1.1520918749993143,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            622.5803375244141,
+            551.4576416015625,
+            692.7565612792969,
+            674.2918090820312
+          ],
+          "score": 0.71889728307724,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00042.jpg",
+          "source_frame_sha256": "8f101de08acf043213ed2110650fb3bddb8d6bf1faf8c22ed956f0598226fe6c"
+        },
+        {
+          "image": "live_frame_00043.png",
+          "timestamp": 1.2119859999984328,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            611.6407318115234,
+            550.7332763671875,
+            681.165283203125,
+            670.1671752929688
+          ],
+          "score": 0.6823000907897949,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00043.jpg",
+          "source_frame_sha256": "4b530ead9edf2202f3e7a923429908624095bb3a186089b31f33c7d0d3fb3b93"
+        },
+        {
+          "image": "live_frame_00044.png",
+          "timestamp": 1.2767307919966697,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            603.3704833984375,
+            547.5904541015625,
+            676.8691101074219,
+            663.9761352539062
+          ],
+          "score": 0.6306324005126953,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00044.jpg",
+          "source_frame_sha256": "d7fa672d5249e91b5eadc7b466024f526b05f96fd9f05a98fa547935fb90c144"
+        },
+        {
+          "image": "live_frame_00045.png",
+          "timestamp": 1.3386062079989642,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            605.4481353759766,
+            539.7153930664062,
+            671.5773315429688,
+            665.2597045898438
+          ],
+          "score": 0.7401739954948425,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00045.jpg",
+          "source_frame_sha256": "b3944f09f05bf1481302ebf2535238cbbd4ed008f79d64c39bd00bafb0403cdf"
+        },
+        {
+          "image": "live_frame_00046.png",
+          "timestamp": 1.401407332999952,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            608.7788543701172,
+            458.5421447753906,
+            683.8367309570312,
+            593.5606689453125
+          ],
+          "score": 0.62136310338974,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00046.jpg",
+          "source_frame_sha256": "4af46452a1a252086623696d9d2ccd1352a0d46c3afccdc17cda03ac8d65a4dd"
+        },
+        {
+          "image": "live_frame_00047.png",
+          "timestamp": 1.5111800829981803,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            596.079833984375,
+            547.2780151367188,
+            673.1689453125,
+            670.0225830078125
+          ],
+          "score": 0.6056744456291199,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00047.jpg",
+          "source_frame_sha256": "2172767f468bde23b130360180fdafc304d40c3dcd9303071e84e21d18e63d10"
+        },
+        {
+          "image": "live_frame_00048.png",
+          "timestamp": 1.576823624996905,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            596.7095947265625,
+            566.7163696289062,
+            678.1712036132812,
+            688.3076171875
+          ],
+          "score": 0.5815249681472778,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00048.jpg",
+          "source_frame_sha256": "5c60e27a9624662738be39dcf6dafd9316dc0dc0d949d0ea984be61aadecb1fc"
+        },
+        {
+          "image": "live_frame_00049.png",
+          "timestamp": 1.6373814579965256,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            601.8039245605469,
+            579.999755859375,
+            675.3763122558594,
+            707.01904296875
+          ],
+          "score": 0.4646250903606415,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00049.jpg",
+          "source_frame_sha256": "cf482e24e90cc5b5173338683cbb4480200b1632c235cf79177b60248b7ae23d"
+        },
+        {
+          "image": "live_frame_00050.png",
+          "timestamp": 1.6932460419993731,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            597.2560729980469,
+            581.9216918945312,
+            672.0892333984375,
+            706.7189331054688
+          ],
+          "score": 0.42770692706108093,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00050.jpg",
+          "source_frame_sha256": "31d6174856f2734af861b8210e4d521e80dffd21b89e8775a490a1517413b252"
+        },
+        {
+          "image": "live_frame_00051.png",
+          "timestamp": 1.7519964579987573,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            610.2299041748047,
+            563.552490234375,
+            685.1053771972656,
+            687.1487426757812
+          ],
+          "score": 0.4142073690891266,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00051.jpg",
+          "source_frame_sha256": "98731cfb4c01e7a9524de44c7c5c1046e3984c09503b96f0d8cf33f174c267c2"
+        },
+        {
+          "image": "live_frame_00052.png",
+          "timestamp": 1.8155244999979914,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            582.8041381835938,
+            574.815673828125,
+            658.4884338378906,
+            696.607666015625
+          ],
+          "score": 0.5496394038200378,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00052.jpg",
+          "source_frame_sha256": "6bc8d87360f26248a498b5e1107e1c0c40bb545df9d4bb5ed692367402804f1a"
+        },
+        {
+          "image": "live_frame_00053.png",
+          "timestamp": 1.8782117079972522,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            592.5456237792969,
+            587.1885986328125,
+            670.9975280761719,
+            709.083984375
+          ],
+          "score": 0.3017171621322632,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00053.jpg",
+          "source_frame_sha256": "509ecfcb4dc7edada0bb3a3b67626ef106e725a82ca5fa4cbcd54947f93c63c9"
+        },
+        {
+          "image": "live_frame_00054.png",
+          "timestamp": 1.9422506669980066,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            610.7611389160156,
+            448.2644348144531,
+            683.2651672363281,
+            571.3257446289062
+          ],
+          "score": 0.5223363041877747,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00054.jpg",
+          "source_frame_sha256": "0b30facbef86bfcf3b45024c20ef093be15119a76856bb62137d0700659dc95e"
+        },
+        {
+          "image": "live_frame_00055.png",
+          "timestamp": 2.0034158329981437,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            598.9610290527344,
+            515.7943115234375,
+            671.502197265625,
+            642.2084350585938
+          ],
+          "score": 0.6962907910346985,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00055.jpg",
+          "source_frame_sha256": "d2d4c98e49a03911513bd344b4aee24ce9b208816102db5cc3ca92351ae460c8",
+          "expected": "ROLLING",
+          "note": "Visibly rotated cap and body after ROLL input, independently inspected screenshot."
+        },
+        {
+          "image": "live_frame_00056.png",
+          "timestamp": 2.063337749998027,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            598.4782257080078,
+            527.8937377929688,
+            670.7385864257812,
+            661.1461181640625
+          ],
+          "score": 0.7118813991546631,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00056.jpg",
+          "source_frame_sha256": "c5a7d828e0cf83d0ddfe939f12b6224a0318056dbd226bb5d6a053627dd440b7"
+        },
+        {
+          "image": "live_frame_00057.png",
+          "timestamp": 2.1254681249993155,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            599.4034729003906,
+            528.95751953125,
+            668.89404296875,
+            654.7128295898438
+          ],
+          "score": 0.6722869277000427,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00057.jpg",
+          "source_frame_sha256": "4f2136c33adb1cc1636e31b7190a98ec0b84c5dd530f587fa16ba4c494c79cfa"
+        },
+        {
+          "image": "live_frame_00058.png",
+          "timestamp": 2.1842688329998055,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            600.8339996337891,
+            524.420166015625,
+            669.3338928222656,
+            649.6219482421875
+          ],
+          "score": 0.7371851205825806,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00058.jpg",
+          "source_frame_sha256": "9a4c0db4dc7e3b54a0689199dbb61697cd628a8e3c9fc8b5667ffedc620ec4e6"
+        },
+        {
+          "image": "live_frame_00059.png",
+          "timestamp": 2.241754749997199,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            598.3000183105469,
+            527.8535766601562,
+            673.3573303222656,
+            655.6114501953125
+          ],
+          "score": 0.6322411298751831,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00059.jpg",
+          "source_frame_sha256": "212749fe335f172dc31c955ea912cb2607c0a78a2a4043af49cbc31a5a25594a"
+        },
+        {
+          "image": "live_frame_00060.png",
+          "timestamp": 2.302669666998554,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            603.3076019287109,
+            537.8239135742188,
+            672.528076171875,
+            667.7937622070312
+          ],
+          "score": 0.7204234004020691,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00060.jpg",
+          "source_frame_sha256": "d19ff215e3397c2c4d9b2184a1deab8aad741bc798b47f28dec99debcaeb5806"
+        },
+        {
+          "image": "live_frame_00061.png",
+          "timestamp": 2.365130999998655,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            609.7292327880859,
+            530.224609375,
+            674.6875610351562,
+            655.4884033203125
+          ],
+          "score": 0.7768540382385254,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00061.jpg",
+          "source_frame_sha256": "6d4c944e1b8d2a8ba1a7f0287226324efd55bb9852c9fd94faf833a50d683dfa"
+        },
+        {
+          "image": "live_frame_00062.png",
+          "timestamp": 2.4225626249972265,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            606.5996398925781,
+            530.6629028320312,
+            668.7229919433594,
+            653.22705078125
+          ],
+          "score": 0.7827410101890564,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00062.jpg",
+          "source_frame_sha256": "822012c3b6107bc590c138fe752a79ea05a2a1863b4e224d7589f1bf0700190a"
+        },
+        {
+          "image": "live_frame_00063.png",
+          "timestamp": 2.5299852919997647,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            654.938720703125,
+            561.685546875,
+            735.0377197265625,
+            689.7946166992188
+          ],
+          "score": 0.3203537166118622,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00063.jpg",
+          "source_frame_sha256": "ce85ff5bdb34d30ba5afdb99ec5bf69a9aabdae3295379716357385d01784033"
+        },
+        {
+          "image": "live_frame_00064.png",
+          "timestamp": 2.5956714999992982,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            701.9413146972656,
+            505.29925537109375,
+            768.2907104492188,
+            621.355712890625
+          ],
+          "score": 0.7245885729789734,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00064.jpg",
+          "source_frame_sha256": "13114f1ff9d86e95cc75aca017b65511df1c8e528aa411964709a64904786fb5"
+        },
+        {
+          "image": "live_frame_00065.png",
+          "timestamp": 2.6588500419966294,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            676.6915283203125,
+            463.6922607421875,
+            738.9292602539062,
+            577.93359375
+          ],
+          "score": 0.6574624180793762,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00065.jpg",
+          "source_frame_sha256": "3bd787f9d5e9e858b26a2ed075ccf13bb2db7bc6e13c96d9d2a73707f5559fb6",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        },
+        {
+          "image": "live_frame_00066.png",
+          "timestamp": 2.7212613329975284,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            620.0828094482422,
+            544.4107055664062,
+            680.562255859375,
+            653.8084716796875
+          ],
+          "score": 0.6110438704490662,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00066.jpg",
+          "source_frame_sha256": "59e758ba18aa53233b633f498f162ab89dd7046b3c0bd8db23f3806d3969a779"
+        },
+        {
+          "image": "live_frame_00067.png",
+          "timestamp": 2.779255249999551,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            533.2975616455078,
+            477.32867431640625,
+            597.4284210205078,
+            590.8194580078125
+          ],
+          "score": 0.6381167769432068,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00067.jpg",
+          "source_frame_sha256": "e165dc949b1359c21257f455c1a130f68ce87bc89b9f212b13072b41cc0ef674"
+        },
+        {
+          "image": "live_frame_00068.png",
+          "timestamp": 2.844088207999448,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            599.2432403564453,
+            477.3216247558594,
+            663.5742492675781,
+            594.0242919921875
+          ],
+          "score": 0.7539705038070679,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00068.jpg",
+          "source_frame_sha256": "2f5c636e5d7bbca98c3f34e9cc898202373ab83c82440112da7c45bee467ee20"
+        },
+        {
+          "image": "live_frame_00069.png",
+          "timestamp": 2.905027874996449,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            619.1898803710938,
+            477.1423034667969,
+            685.5844421386719,
+            601.5126953125
+          ],
+          "score": 0.7175639867782593,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00069.jpg",
+          "source_frame_sha256": "e5d9f293d68dcdd83d7209e8f0ac91131eacba99d1853f555d08c3762c8e0e8d"
+        },
+        {
+          "image": "live_frame_00070.png",
+          "timestamp": 2.9676248749965453,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            629.3146209716797,
+            477.6402893066406,
+            697.63916015625,
+            600.8840942382812
+          ],
+          "score": 0.6818538308143616,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00070.jpg",
+          "source_frame_sha256": "b5624db60296a2506baf5fa9028688dc8fcab5d9aa6556bd25b914618cd25a74"
+        },
+        {
+          "image": "live_frame_00071.png",
+          "timestamp": 3.028520957999717,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            627.1593780517578,
+            489.78399658203125,
+            692.7544860839844,
+            619.0486450195312
+          ],
+          "score": 0.7234449982643127,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00071.jpg",
+          "source_frame_sha256": "36964d14b5f966da1f962b1ebc9ef7d53ebcc9fd1aeb329d604ae10c3f21d4c4"
+        },
+        {
+          "image": "live_frame_00072.png",
+          "timestamp": 3.091451791999134,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            622.8635864257812,
+            498.2492980957031,
+            688.0820007324219,
+            621.7518920898438
+          ],
+          "score": 0.6371846795082092,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00072.jpg",
+          "source_frame_sha256": "0a1d92a264ce1f27f0546f658b00dbc0fff8955bea9990c6b34845029c3a4c39"
+        },
+        {
+          "image": "live_frame_00073.png",
+          "timestamp": 3.1507412920000206,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            605.8337097167969,
+            486.392333984375,
+            677.5939025878906,
+            610.3123779296875
+          ],
+          "score": 0.6625252962112427,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00073.jpg",
+          "source_frame_sha256": "fe1afd60120353d537d3fef249c52fc33a62905c6df19841e6186f4d653d637f"
+        },
+        {
+          "image": "live_frame_00074.png",
+          "timestamp": 3.2121492919977754,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            606.5944519042969,
+            476.7679138183594,
+            673.1183776855469,
+            590.5684204101562
+          ],
+          "score": 0.6224045753479004,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00074.jpg",
+          "source_frame_sha256": "11ddb8844f2d6929d6330157bf8d25e23a8bbaf2a659c55190e0d172d45db0a5"
+        },
+        {
+          "image": "live_frame_00075.png",
+          "timestamp": 3.319685832997493,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            659.7280883789062,
+            499.9458312988281,
+            731.5113525390625,
+            620.51318359375
+          ],
+          "score": 0.453653484582901,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00075.jpg",
+          "source_frame_sha256": "a03dc566208051bd442251cea05244b39f0e51b61262d2b241c9e62baac61abd"
+        },
+        {
+          "image": "live_frame_00076.png",
+          "timestamp": 3.380732874997193,
+          "shape": [
+            822,
+            1428,
+            3
+          ],
+          "bbox": [
+            701.0983581542969,
+            448.06146240234375,
+            769.6669616699219,
+            558.3424072265625
+          ],
+          "score": 0.4170446991920471,
+          "source_frame": "models/evaluation/player_live_1796271497890332000/frames/frame_00076.jpg",
+          "source_frame_sha256": "912c3fd14718592fe11312fc3018d7f8c7c78dd8e92d3cc28c5cb3479ceff043",
+          "not_expected": "JUMPING",
+          "note": "Inspected sidestep/body lean after LEFT/RIGHT, not a jump input."
+        }
+      ]
+    }
+  ]
+}
