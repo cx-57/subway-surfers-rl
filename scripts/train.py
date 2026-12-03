@@ -22,7 +22,7 @@ FRAME_STEP = 3
 TRAIN_END = 780
 VAL_START = 850
 # Fine-tune the existing model; a separate run keeps the first model intact.
-MODEL = ROOT / "models/7class_seed/best.pt"
+MODEL = ROOT / "models/class/seed.pt"
 ACTIVE_DATASET = ROOT / "data/combined/dataset.yaml"
 LEARNING_RATE = 0.0003
 

@@ -9,7 +9,7 @@ from scripts import train
 import cv2
 import numpy as np
 from agent.detection import CLASS_NAMES
-from scripts.prepare_data import integrate, label_rows
+from scripts.prepare import integrate, label_rows
 
 
 class DatasetTests(unittest.TestCase):

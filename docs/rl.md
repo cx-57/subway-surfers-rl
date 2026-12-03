@@ -3,7 +3,7 @@
 The RL subsystem reuses `ScreenSource`, `Detector`, `Engine`, player localization,
 and `ObstacleTracker`. It consumes lane and pose evidence when available, but
 supports unknown geometry and movement; physical collision timing is not required.
-Normal `observe_live.py` is read-only. Explicit `--validate-controls` is a separate
+Normal `observe.py` is read-only. Explicit `--validate-controls` is a separate
 diagnostic input mode; `scripts/rl.py check/train/evaluate` sends gameplay input.
 The diagnostic recommendations never gate or replace DQN's selected action.
 
@@ -160,7 +160,7 @@ When no geometry estimate exists, the shared live observer's screen-lane
 heuristic supplies a **provisional** hypothesis; uncertain multiple lanes or
 ambiguous associations go into unknown slots, never multiple confirmed lanes.
 Known movements come from state observations, not previous keyboard actions:
-the visual tracker now estimates running, jumping and rolling, but frequently returns UNKNOWN. See [player tracking](player_tracking.md).
+the visual tracker now estimates running, jumping and rolling, but frequently returns UNKNOWN. See [player tracking](player.md).
 
 Velocity inputs come from consecutive compatible player boxes at most one second
 apart or from fresh, unambiguous obstacle tracks; stale tracks retain their last
@@ -257,7 +257,7 @@ table and historical implementation discussion remain in
 
 1. Run `python -m compileall -q agent scripts tests` and
    `python -m unittest discover -v` in the project environment.
-2. Evaluate the real detector with `scripts/distance_map.py` on all validation
+2. Evaluate the real detector with `scripts/distance.py` on all validation
    images, not a subset.
 3. Replay original frames and verify that the 244-feature vector is finite,
    preserves unknown masks and matches the DQN input.

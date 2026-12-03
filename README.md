@@ -25,14 +25,14 @@ permission to automate System Events).
 
 | Task | Command (prefix with `.venv/bin/python`) |
 | --- | --- |
-| Observe live | `scripts/observe_live.py --duration 60` |
-| Headless video | `scripts/observe_live.py --duration 60 --headless` |
+| Observe live | `scripts/observe.py --duration 60` |
+| Headless video | `scripts/observe.py --duration 60 --headless` |
 | Record original screenshots | `scripts/gameplay.py` |
-| Replay screenshots | `scripts/observe_live.py replay data/raw/session_YOUR_ID --start 1 --limit 20` |
+| Replay screenshots | `scripts/observe.py replay data/raw/session_YOUR_ID --start 1 --limit 20` |
 | Review observation | `scripts/review.py timeline models/evaluation/engine_live_YOUR_ID` |
-| Evaluate obstacle detection | `scripts/distance_map.py` |
-| Stress-test detection | `scripts/distance_map.py benchmark` |
-| Rebuild combined dataset | `scripts/prepare_data.py combined` |
+| Evaluate obstacle detection | `scripts/distance.py` |
+| Stress-test detection | `scripts/distance.py benchmark` |
+| Rebuild combined dataset | `scripts/prepare.py combined` |
 | Configure RL capture/UI | `scripts/rl.py setup` |
 | Check RL lifecycle | `scripts/rl.py check` |
 | Train fresh DQN | `scripts/rl.py train --steps 10000` |
@@ -54,18 +54,18 @@ The normal observer writes a unique folder under `models/evaluation/`
 containing `states.jsonl`, `observation_schema.json`, `benchmark.json` and
 optionally `observation.mp4` plus its timing sidecar. The observer's 141-value
 diagnostic vector is **not** the RL vector. For keyboard checks, timestamp
-analysis and timed avoidance trials, see [perception validation](docs/perception_validation.md).
+analysis and timed avoidance trials, see [perception validation](docs/validation.md).
 
 ### Reinforcement learning
 
 For saved-log summaries and RL feature regression checks that leave your desktop
-free, see [offline evaluation](docs/offline_evaluation.md). These checks send no
+free, see [offline evaluation](docs/offline.md). These checks send no
 input and do not require the game to be open.
 
 Run setup for the current Chrome framing. Leave Chrome on the green PLAY
 button on the post-run score screen before running the lifecycle check or
 training; return to Chrome during the countdown. See the
-[RL guide](docs/reinforcement_learning.md) for calibration, reset behavior,
+[RL guide](docs/rl.md) for calibration, reset behavior,
 focus checks and checkpoint commands.
 
 The active RL encoder is **schema v3, revision 1: 244 float32 features**.
@@ -80,13 +80,13 @@ before a long training run.
 
 | Folder | Purpose |
 | --- | --- |
-| `models/7class/` | Active obstacle detector |
+| `models/class/best.pt` | Active obstacle detector |
 | `models/player/` | Active player detector |
-| `models/7class_seed/` | Seven-class training seed |
-| `models/3class/` | Historical three-class checkpoint; not used by the active pipeline |
+| `models/class/seed.pt` | Seven-class training seed |
+| `models/class/3class.pt` | Historical three-class checkpoint; not used by the active pipeline |
 | `models/evaluation/` | Evaluation outputs and reviewed annotations |
 
-All checkpoints are named `best.pt`. The seven-class dataset
+Active checkpoints are named `best.pt`. The seven-class dataset
 (`data/combined/dataset.yaml`) contains 805 training and 367 validation frames.
 JPEGs remain local; Git tracks labels, fixed splits and provenance. See
 [dataset instructions](data/README.md). Train the detector with
@@ -105,10 +105,10 @@ proximity are screen-space estimates, not physical distances or collision times.
 - Player lane: nine selected cases matched; general accuracy is unmeasured.
 - Obstacle lane: six selected train cases retain the correct candidate; ambiguity
   remains. See the [latest live evaluation](docs/validation/live_lane_identity_distance_2026-12-02.md).
-- Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player_tracking.md).
+- Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player.md).
 - No imitation-learning trainer or validated live DQN performance yet.
 
-The [validation summary](docs/perception_validation.md) links measured results
+The [validation summary](docs/validation.md) links measured results
 and historical evidence. Run local regression tests after any refactor.
 
 ## Project layout
@@ -123,10 +123,10 @@ and historical evidence. Run local regression tests after any refactor.
 | `config/` | Player template assets and machine-specific RL configuration |
 | `tests/` | Automated regression and integration tests |
 
-Read the [architecture and development rules](docs/game_state_engine.md),
-[RL guide](docs/reinforcement_learning.md) and
-[perception validation report](docs/perception_validation.md) before modifying
-the pipeline. Historical [player tracking](docs/player_tracking.md) and
+Read the [architecture and development rules](docs/engine.md),
+[RL guide](docs/rl.md) and
+[perception validation report](docs/validation.md) before modifying
+the pipeline. Historical [player tracking](docs/player.md) and
 [historical proximity evaluation](https://github.com/cx-57/subway-surfers-rl/blob/cd1d105b8d918241d8132f83b651dc52e10471a4/docs/proximity_results.md) results remain available.
 
 Keep source images, active checkpoints and split provenance intact. Retain

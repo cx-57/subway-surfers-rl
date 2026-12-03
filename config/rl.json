@@ -6,7 +6,7 @@
     "height": 1014
   },
   "game_over": {
-    "template": "rl.new.game_over.png",
+    "template": "rl.game_over.png",
     "roi": [
       0.33211678832116787,
       0.2455621301775148,
@@ -47,7 +47,7 @@
   "freeze_timeout_seconds": 60.0,
   "motion_threshold": 0.005,
   "start_ui": {
-    "template": "rl.new.start_ui.png",
+    "template": "rl.start_ui.png",
     "roi": [
       0.5052137643378519,
       0.8629191321499013,
@@ -57,7 +57,7 @@
     "threshold": 0.94
   },
   "gameplay_ui": {
-    "template": "rl.new.gameplay_ui.png",
+    "template": "rl.gameplay_ui.png",
     "roi": [
       0.007820646506777894,
       0.006903353057199211,

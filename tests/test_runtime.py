@@ -30,13 +30,13 @@ class EmptyDetector:
 
 class RuntimeTests(unittest.TestCase):
     def test_best_general_checkpoint_is_default(self):
-        with patch("sys.argv", ["observe_live.py"]):
+        with patch("sys.argv", ["observe.py"]):
             args = live_arguments()
         self.assertEqual(args.checkpoint.name, "best.pt")
-        self.assertEqual(args.checkpoint.parent.name, "7class")
+        self.assertEqual(args.checkpoint.parent.name, "class")
 
     def test_live_defaults_keep_video_on_and_controls_off(self):
-        with patch("sys.argv", ["observe_live.py"]):
+        with patch("sys.argv", ["observe.py"]):
             args = live_arguments()
         self.assertTrue(args.video)
         self.assertFalse(args.validate_controls)
@@ -44,7 +44,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_invalid_live_duration_fails_before_requesting_keyboard_access(self):
         with patch(
-            "sys.argv", ["observe_live.py", "--duration", "nan", "--validate-controls"]
+            "sys.argv", ["observe.py", "--duration", "nan", "--validate-controls"]
         ), patch("sys.stderr", io.StringIO()):
             with self.assertRaises(SystemExit) as error:
                 live_arguments()

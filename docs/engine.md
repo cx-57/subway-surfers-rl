@@ -19,7 +19,7 @@
 The two perception paths exist for different purposes; they are not
 interchangeable with the same accuracy guarantees. The observer's
 `GameState.to_vector()` is a 141-value diagnostic log, separate from the
-RL representation. See the [RL guide](reinforcement_learning.md) for the
+RL representation. See the [RL guide](rl.md) for the
 versioned contract.
 
 ## Evidence and calibration
@@ -28,14 +28,14 @@ Screen-space lane estimates, pixel approach velocity and proximity are
 provisional; they are not calibrated collision timing. Train footprints and reliable ground contact remain unverified.
 Running, jumping and rolling estimates exist but lack independent accuracy
 measurements. A requested key does not prove a movement occurred.
-The [validation report](perception_validation.md) records the actual evidence.
+The [validation report](validation.md) records the actual evidence.
 
 The detailed replay engine supports scoped manual calibration, optional
 calibration and explicit reviewed player observations:
 
 ```bash
-.venv/bin/python scripts/calibrate_lanes.py PATH_TO_ORIGINAL.jpg --output config/measured.json
-.venv/bin/python scripts/observe_live.py replay data/raw/session_YOUR_ID --calibration config/measured.json --headless --video
+.venv/bin/python scripts/calibrate.py PATH_TO_ORIGINAL.jpg --output config/measured.json
+.venv/bin/python scripts/observe.py replay data/raw/session_YOUR_ID --calibration config/measured.json --headless --video
 ```
 
 Calibration rows must be measured in the original image. Do not extrapolate

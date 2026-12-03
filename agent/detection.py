@@ -9,7 +9,7 @@ from time import perf_counter
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OBSTACLE_CHECKPOINT = ROOT / "models/7class/best.pt"
+DEFAULT_OBSTACLE_CHECKPOINT = ROOT / "models/class/best.pt"
 DEFAULT_PLAYER_CHECKPOINT = ROOT / "models/player/best.pt"
 
 CONFIDENCE = 0.5

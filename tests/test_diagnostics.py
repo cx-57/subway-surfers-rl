@@ -13,7 +13,7 @@ from unittest.mock import patch
 import numpy as np
 from agent.state import GameState, Track, LaneEstimate, Hazard
 from agent.visualization import render, toggle_key
-from scripts.calibrate_lanes import calibration_config, collect_points
+from scripts.calibrate import calibration_config, collect_points
 
 
 def calibration(**extra):
@@ -450,10 +450,10 @@ class VisualizationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 calibration_config(source, (100, 100, 3), points[:3])
 
-    @patch("scripts.calibrate_lanes.cv2.destroyWindow")
-    @patch("scripts.calibrate_lanes.cv2.waitKey", return_value=27)
-    @patch("scripts.calibrate_lanes.cv2.imshow")
-    @patch("scripts.calibrate_lanes.cv2.setMouseCallback")
-    @patch("scripts.calibrate_lanes.cv2.namedWindow")
+    @patch("scripts.calibrate.cv2.destroyWindow")
+    @patch("scripts.calibrate.cv2.waitKey", return_value=27)
+    @patch("scripts.calibrate.cv2.imshow")
+    @patch("scripts.calibrate.cv2.setMouseCallback")
+    @patch("scripts.calibrate.cv2.namedWindow")
     def test_gui_cancel_creates_no_coordinates(self, *mocks):
         self.assertIsNone(collect_points(self.image))

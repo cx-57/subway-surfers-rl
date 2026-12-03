@@ -52,8 +52,8 @@ acceptance report for failing-first tests and before/after frame evidence.
 
 - [December 2 live lanes and identity](validation/live_lane_identity_distance_2026-12-02.md)
 - [Distance-aware replay](validation/lane_identity_distance_reevaluation_2026-12-02.md)
-- [Player movement](player_tracking.md)
-- [Selected train-lane corrections](train_lane_review.md)
+- [Player movement](player.md)
+- [Selected train-lane corrections](lanes.md)
 
 Earlier live recordings, proximity lead times and reviewed avoidance examples
 remain in the [complete historical report](https://github.com/cx-57/subway-surfers-rl/blob/cd1d105b8d918241d8132f83b651dc52e10471a4/docs/perception_validation.md).
@@ -67,7 +67,7 @@ Their metrics do not establish current physical-lane accuracy.
 Validate player ground contact/animation and lane estimates through manual lane
 changes, then obstacle footprints and collision/action timing on a fresh recording.
 
-Record a round with `.venv/bin/python scripts/observe_live.py --duration 60`.
+Record a round with `.venv/bin/python scripts/observe.py --duration 60`.
 Play manually and include deliberate lane changes, jumps, and rolls. Then run:
 
 ```bash
@@ -103,7 +103,7 @@ When the capture uses the same crop as RL setup, add
 frames with the configured gameplay HUD. Use the matching crop for this option
 so the HUD can be found at its configured position.
 
-The RL subsystem can consume provisional screen-space features while validation continues; see the [RL guide](reinforcement_learning.md).
+The RL subsystem can consume provisional screen-space features while validation continues; see the [RL guide](rl.md).
 
 ### Record a timed avoidance trial
 
@@ -120,7 +120,7 @@ Wait for `READY` before starting the round.
 
 ```bash
 printf '%s\n' '[[0.5,"RIGHT"],[1.4,"JUMP"],[2.3,"ROLL"]]' > /tmp/subway-trial.json
-.venv/bin/python scripts/observe_live.py --validate-controls --gameplay-hud config/rl.local.json --control-schedule /tmp/subway-trial.json --duration 35
+.venv/bin/python scripts/observe.py --validate-controls --gameplay-hud config/rl.local.json --control-schedule /tmp/subway-trial.json --duration 35
 ```
 
 The schedule accepts 1–12 taps at least 0.75 seconds apart. A trial stops
@@ -156,7 +156,7 @@ or contradictory evidence leaves the timing range blank.
 Start a run in Chrome in the **center lane**, then use:
 
 ```bash
-.venv/bin/python scripts/observe_live.py --validate-controls
+.venv/bin/python scripts/observe.py --validate-controls
 ```
 
 Select the area as usual and return to the game during the countdown. Keep

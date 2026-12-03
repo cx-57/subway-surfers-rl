@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import numpy as np
-from scripts.distance_map import operating_counts, transform, validation_frames
+from scripts.distance import operating_counts, transform, validation_frames
 from agent.detection import CONFIDENCE, live_detection_accepted, default_device
-from scripts.distance_map import score_records
-from scripts.distance_map import match_objects, write_json, check_coverage, complete_nms
+from scripts.distance import score_records
+from scripts.distance import match_objects, write_json, check_coverage, complete_nms
 from types import SimpleNamespace
 from agent.detection import Detector
 from agent.state import Detection
@@ -34,7 +34,7 @@ class BenchmarkDetectionTests(unittest.TestCase):
             (root / "val.txt").write_text("./images/source.jpg\n./images/missing.jpg\n")
             dataset = root / "dataset.yaml"
             dataset.write_text(json.dumps(dict(val="val.txt")))
-            with patch("scripts.distance_map.ROOT", root):
+            with patch("scripts.distance.ROOT", root):
                 frames, absent = validation_frames(dataset)
                 self.assertEqual(frames, [(image, label)])
                 self.assertEqual(absent, ["missing.jpg"])
@@ -114,7 +114,7 @@ class DistanceMapTests(unittest.TestCase):
         self.assertNotIn("2", result["per_class"])
 
     def test_distance_evaluation_rejects_missing_images_before_loading_model(self):
-        from scripts import distance_map
+        from scripts import distance as distance_map
 
         with patch.object(distance_map, "validation_frames", return_value=([], ["missing.jpg"])), \
              tempfile.TemporaryDirectory() as folder, patch("ultralytics.YOLO") as load:
@@ -139,7 +139,7 @@ class DistanceMapTests(unittest.TestCase):
 
     def test_cli_uses_active_detector_and_dataset(self):
         from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT
-        from scripts import distance_map
+        from scripts import distance as distance_map
 
         with patch.object(distance_map, "evaluate_distance") as evaluate:
             distance_map.main([])
@@ -148,7 +148,7 @@ class DistanceMapTests(unittest.TestCase):
         )
 
     def test_cli_accepts_explicit_paths(self):
-        from scripts import distance_map
+        from scripts import distance as distance_map
 
         with patch.object(distance_map, "evaluate_distance") as evaluate:
             distance_map.main(["custom.pt", "custom.yaml"])
@@ -157,7 +157,7 @@ class DistanceMapTests(unittest.TestCase):
 
 class MatchingTests(unittest.TestCase):
     def test_proximity_waits_for_exposed_barrier_but_rejects_low_confidence(self):
-        from scripts.distance_map import nearby_indexes
+        from scripts.distance import nearby_indexes
 
         # Real predictions: frame 880 is farther away; frame 885 is closer.
         boxes = [
@@ -168,7 +168,7 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(nearby_indexes(boxes, (793, 1284)), [1])
 
     def test_tiny_low_screen_boxes_do_not_count_as_nearby(self):
-        from scripts.distance_map import nearby_indexes
+        from scripts.distance import nearby_indexes
 
         boxes = [
             dict(class_id=1, confidence=0.9, xyxy=[400, 700, 410, 730]),
@@ -177,7 +177,7 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(nearby_indexes(boxes, (793, 1284)), [1])
 
     def test_train_proximity_uses_size_and_position_without_changing_detections(self):
-        from scripts.distance_map import nearby_indexes
+        from scripts.distance import nearby_indexes
 
         boxes = [
             dict(class_id=0, confidence=0.9, xyxy=[600, 300, 680, 790]),
