@@ -1,4 +1,4 @@
-"""Shared provisional obstacle lanes; short temporal disagreement guard."""
+"""Shared provisional obstacle lanes; experimental temporal disagreement guard."""
 
 from .state import LaneEstimate
 
@@ -91,12 +91,16 @@ def obstacle_lanes(track, shape, player):
 class LaneEstimator:
     """Keep raw evidence separate from the provisional output for each frame."""
 
-    def __init__(self):
+    def __init__(self, temporal=False):
+        # Do not change production observations until the experimental guard
+        # improves independently reviewed gameplay, not just synthetic cases.
+        self.temporal = temporal
         self.reset()
 
     def reset(self):
         self.key = None
         self.history = {}
+        self.last_timestamp = None
 
     @staticmethod
     def stable_key(player, shape):
@@ -111,7 +115,10 @@ class LaneEstimator:
         return tuple(shape), lane
 
     def apply(self, tracks, shape, player, timestamp, nearby_ids, fresh=True):
-        key = self.stable_key(player, shape) if fresh else None
+        if self.last_timestamp is not None and timestamp <= self.last_timestamp:
+            self.reset()
+        self.last_timestamp = timestamp
+        key = self.stable_key(player, shape) if self.temporal and fresh else None
         previous = self.history if key is not None and key == self.key else {}
         current = {}
         nearby = set(nearby_ids)

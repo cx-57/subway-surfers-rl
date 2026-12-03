@@ -88,15 +88,22 @@ estimate rather than independently recomputing it. Valid scoped calibration take
 precedence in the calibrated engine. The 244-feature schema and action mapping
 are unchanged.
 
-For compact, unclipped, nearby blocking trains, two preceding identical singleton
-estimates within 0.35 s can challenge a contradictory current estimate. Both
+The following history guard is experimental and **disabled by default** in
+both engines. For compact, unclipped, nearby blocking trains, two preceding
+identical singleton estimates within 0.35 s can challenge a contradictory current
+estimate. Both
 candidates are retained for that frame, rather than locking an obstacle to an
 unverified lane. The next frame uses raw evidence, not the broadened output.
 History is bounded to two observations and discarded on misses, ambiguous
 association, unstable player position, player lane/viewport changes, stale
-frames, HUD loss or a new engine. Other obstacle classes retain their existing
-single-frame estimates. This is a conservative flicker guard, not a physical
-rail detector. Its recall, specificity and live latency remain unmeasured.
+frames, repeated/backward timestamps, HUD loss or a new engine. Other obstacle
+classes retain their existing single-frame estimates. This is a conservative
+flicker guard, not a physical rail detector. It can only retain or widen a
+candidate set; it cannot improve exact singleton accuracy. Its effect on
+candidate recall, ambiguity, unknown-slot overflow and live latency must be
+measured on independent footage before enabling it for DQN. The default
+estimator retains the original single-frame lane heuristics; no checkpoint or
+replay schema change is required for the disabled experiment.
 
 ## Independent lane review
 
@@ -111,6 +118,8 @@ that was not used to tune the heuristic.
 .venv/bin/python scripts/review.py lanes models/evaluation/engine_live_ID/states.jsonl --template lane_marks.csv
 ```
 
+The template is bound to the completed log by its SHA-256. Keep the
+`log_sha256` column unchanged; regenerate older templates lacking this field.
 Fill the CSV's `lane` column with 0 (left), 1 (center), or 2 (right) only when
 the physical obstacle lane can be independently established. Leave obscured or
 ambiguous examples blank. Review examples across all classes and distance

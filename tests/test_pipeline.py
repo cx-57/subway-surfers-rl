@@ -193,7 +193,7 @@ class HorizontalLaneTests(unittest.TestCase):
                 self.assertFalse(hasattr(engine, 'provisional_geometry'))
                 self.assertFalse(hasattr(engine, 'auto_geometry'))
 
-    def test_both_paths_preserve_same_nearby_train_history(self):
+    def test_both_paths_default_to_same_single_frame_lane_estimates(self):
         image = np.zeros((100, 100, 3), np.uint8)
         for cls in (Engine, LiveEngine):
             with self.subTest(engine=cls.__name__):
@@ -210,11 +210,12 @@ class HorizontalLaneTests(unittest.TestCase):
                 states = [engine.process(Frame(image, t, monotonic()))
                           for t in (1., 1.1, 1.2)]
                 self.assertEqual([s.tracks[0].lane.candidates for s in states],
-                                 [(0,), (0,), (0, 1)])
+                                 [(0,), (0,), (1,)])
                 self.assertEqual(len({s.tracks[0].id for s in states}), 1)
                 vector = ObservationEncoder().encode(states[-1])
-                for field in ("unknown.slot0.candidate_left", "unknown.slot0.candidate_center"):
+                for field in ("lane1.slot0.present", "lane1.slot0.candidate_center"):
                     self.assertEqual(vector[FIELDS.index(field)], 1)
+                self.assertEqual(vector[FIELDS.index("unknown.slot0.present")], 0)
                 self.assertFalse(states[-1].calibration_valid)
 
     def test_horizontal_boundary_preserves_two_candidates(self):

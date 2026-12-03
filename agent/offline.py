@@ -300,12 +300,14 @@ def lane_samples(path):
     return samples
 
 
-def score_lanes(samples, marks):
+def score_lanes(samples, marks, *, log_sha256=None):
     """Score only explicitly reviewed, detected instances; no inferred ground truth."""
     counts = {}
     seen = set()
     unreviewed = 0
     for mark in marks:
+        if log_sha256 is not None and mark.get("log_sha256") != log_sha256:
+            raise ValueError("Review CSV belongs to another recording or lacks its log hash")
         key = str(mark["frame_id"]), int(mark["track_id"])
         if key not in samples or key in seen:
             raise ValueError(f"Unknown or duplicate reviewed frame/track: {key}")

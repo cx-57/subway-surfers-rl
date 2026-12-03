@@ -14,7 +14,7 @@ from agent.rl.observation import FIELDS, ObservationEncoder
 
 class LaneHistoryTests(unittest.TestCase):
     def setUp(self):
-        self.estimator = LaneEstimator()
+        self.estimator = LaneEstimator(temporal=True)
         self.player = PlayerState(estimated_lane=1, bbox=(46, 76, 54, 97),
                                   bbox_kind="fullbody",
                                   localization={"screen_lane": {"stable": True, "transitioning": False}})
@@ -45,6 +45,20 @@ class LaneHistoryTests(unittest.TestCase):
                       "unknown.slot0.candidate_center"):
             self.assertEqual(vector[FIELDS.index(field)], 1)
         self.assertEqual(self.step(1.3, 46), (1,))
+
+    def test_default_estimator_does_not_change_raw_lane_assignments(self):
+        self.estimator = LaneEstimator()
+        self.seed()
+        self.assertEqual(self.step(1.2, 46), (1,))
+        self.assertEqual(self.estimator.history, {})
+
+    def test_duplicate_and_backward_timestamps_clear_history(self):
+        for timestamp in (1.1, 1.05):
+            with self.subTest(timestamp=timestamp):
+                self.setUp()
+                self.seed()
+                self.step(timestamp)
+                self.assertEqual(self.step(1.2, 46), (1,))
 
     def test_one_old_sample_does_not_override_current_evidence(self):
         self.step(1)
@@ -103,6 +117,16 @@ class LaneReviewTests(unittest.TestCase):
                         [dict(marks[0], frame_id="missing")], [marks[-1]]):
             with self.assertRaises(ValueError):
                 score_lanes(samples, invalid)
+
+    def test_review_rejects_a_different_or_missing_log_hash(self):
+        samples = {("a", 1): dict(candidates=(0,), distance="nearby", class_id=0,
+                                  association_ambiguous=False)}
+        mark = dict(frame_id="a", track_id=1, lane="0")
+        for candidate in (mark, dict(mark, log_sha256="other")):
+            with self.assertRaisesRegex(ValueError, "another recording"):
+                score_lanes(samples, [candidate], log_sha256="expected")
+        report = score_lanes(samples, [dict(mark, log_sha256="expected")], log_sha256="expected")
+        self.assertEqual(report["groups"]["overall"]["unique_lane_accuracy"], 1)
 
     def test_log_index_excludes_missed_tracks(self):
         with tempfile.TemporaryDirectory() as folder:

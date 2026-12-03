@@ -389,18 +389,22 @@ def lanes_main(argv):
     group.add_argument("--marks", type=Path, help="Score manually reviewed lanes in CSV")
     args = parser.parse_args(argv)
     try:
+        digest = hashlib.sha256(args.log.read_bytes()).hexdigest()
         samples = lane_samples(args.log)
+        if digest != hashlib.sha256(args.log.read_bytes()).hexdigest():
+            raise ValueError("Recording changed during review; use a completed log")
         if args.template:
             with args.template.open("x", newline="", encoding="utf-8") as stream:
                 writer = csv.writer(stream)
-                writer.writerow(("frame_id", "track_id", "timestamp", "class_id", "distance",
+                writer.writerow(("log_sha256", "frame_id", "track_id", "timestamp", "class_id", "distance",
                                  "x1", "y1", "x2", "y2", "lane"))
                 for (frame_id, ident), sample in samples.items():
-                    writer.writerow((frame_id, ident, sample["timestamp"], sample["class_id"],
+                    writer.writerow((digest, frame_id, ident, sample["timestamp"], sample["class_id"],
                                      sample["distance"], *sample["bbox"], ""))
         else:
             with args.marks.open(newline="", encoding="utf-8") as stream:
-                report = score_lanes(samples, csv.DictReader(stream))
+                report = score_lanes(samples, csv.DictReader(stream), log_sha256=digest)
+                report["log_sha256"] = digest
             print(json.dumps(report, indent=2, allow_nan=False))
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))

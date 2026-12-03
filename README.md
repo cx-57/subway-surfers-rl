@@ -103,8 +103,8 @@ proximity are screen-space estimates, not physical distances or collision times.
   at the uniform 0.50 cutoff.
 - Player lane: nine selected cases matched; general accuracy is unmeasured.
 - Obstacle lane: six selected train cases retain the correct candidate; ambiguity
-  remains. A short track-history guard preserves conflicting nearby train candidates;
-  its physical-lane accuracy is unmeasured. See [lane review](docs/lanes.md).
+  remains. The experimental track-history guard is disabled by default until
+  independent review demonstrates a benefit. See [lane review](docs/lanes.md).
 - Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player.md).
 - No imitation-learning trainer or validated live DQN performance yet.
 

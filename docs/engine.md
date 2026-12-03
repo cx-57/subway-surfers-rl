@@ -8,7 +8,7 @@
 | `detection.py` | YOLO inference, proximity thresholds, warmup and obstacle identity |
 | `player.py`, `player_vision.py` | Player lane/movement and visual localization |
 | `pipeline.py` | Live and calibrated replay/RL engines and logging |
-| `lanes.py` | Shared provisional screen-lane heuristics and short train disagreement guard |
+| `lanes.py` | Shared provisional screen-lane heuristics; experimental history guard disabled by default |
 | `diagnostics.py` | Scoped manual calibration, hazard estimates and read-only action suggestions |
 | `state.py` | State contracts and diagnostic log vector |
 | `runtime.py`, `visualization.py` | Observer, rendering and timings |
