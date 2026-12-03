@@ -196,6 +196,15 @@ class EncounterTimingsTests(unittest.TestCase):
 
 
 class AvoidanceTrialTests(unittest.TestCase):
+    def test_proximity_accepts_live_capture_array(self):
+        from agent.offline import proximity_samples
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'states.json'
+            state = dict(timestamp=1., observation_age=.1,
+                         tracks=[dict(id=2, class_id=0)], nearby_track_ids=[2])
+            path.write_text(json.dumps([dict(image='0015.jpg', state=state)]))
+            self.assertTrue(proximity_samples(path)[('0015.jpg', 2)]['nearby'])
+
     def test_proximity_cli_template_round_trip(self):
         from scripts.review import proximity_main
         from contextlib import redirect_stdout

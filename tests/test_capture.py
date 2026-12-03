@@ -1,6 +1,7 @@
 """Related regression tests, grouped by subsystem."""
 
 import time
+import sys
 import unittest
 import threading
 import numpy as np
@@ -19,6 +20,56 @@ from scripts import gameplay as g
 
 
 class CaptureTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'darwin', 'macOS fixed-key listener')
+    def test_demo_native_arrow_decoder_ignores_text_keys(self):
+        from Quartz import CGEventCreateKeyboardEvent
+        listener = g.arrow_listener(lambda *args: None)
+        for code, name in ((123, 'left'), (124, 'right'), (125, 'down'), (126, 'up')):
+            key = listener._event_to_key(CGEventCreateKeyboardEvent(None, code, True))
+            self.assertEqual(key.name, name)
+        self.assertIsNone(listener._event_to_key(CGEventCreateKeyboardEvent(None, 0, True)))
+
+    def test_demo_waits_for_permission_flag_initialization(self):
+        from unittest.mock import Mock
+        listener = Mock(IS_TRUSTED=False)
+        listener.wait.side_effect = lambda: setattr(listener, 'IS_TRUSTED', True)
+        g.start_key_listener(listener)
+        listener.start.assert_called_once()
+        listener.wait.assert_called_once()
+        listener.wait.side_effect = None
+        listener.IS_TRUSTED = False
+        with self.assertRaisesRegex(RuntimeError, 'Accessibility'):
+            g.start_key_listener(listener)
+
+    def test_demo_alignment_never_crosses_episode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            frames = [dict(episode=1, image='one.jpg', timestamp=1., capture_start=.9, capture_end=1.1),
+                      dict(episode=1, image='two.jpg', timestamp=2., capture_start=1.9, capture_end=2.1),
+                      dict(episode=2, image='three.jpg', timestamp=3., capture_start=2.9, capture_end=3.1)]
+            (path/'frames.jsonl').write_text(''.join(json.dumps(f)+'\n' for f in frames))
+            events = [dict(episode=1, timestamp=1.5), dict(episode=1, timestamp=2.5)]
+            (path/'actions.jsonl').write_text(''.join(json.dumps(e)+'\n' for e in events))
+            result = g.align_demonstration(path)
+            self.assertEqual(result['unbracketed_events'], 1)
+            saved = [json.loads(x) for x in (path/'actions.jsonl').read_text().splitlines()]
+            self.assertEqual(saved[0]['frame_after'], 'two.jpg')
+            self.assertIsNone(saved[1]['frame_after'])
+
+    def test_demo_key_repeats_and_boundary_exclusion(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with g.DemonstrationLog(Path(folder)) as log:
+                log.key('left', True, 1.)
+                log.begin(2.)
+                log.key('left', True, 2.1)
+                log.key('left', True, 2.2)
+                log.key('left', False, 2.3)
+                log.end(3., 'hud lost')
+                log.key('right', True, 3.1)
+            events = [json.loads(x) for x in (Path(folder)/'actions.jsonl').read_text().splitlines()]
+            self.assertEqual([x['event'] for x in events], ['press', 'repeat', 'release'])
+            self.assertEqual([x['timestamp'] for x in events], [2.1, 2.2, 2.3])
+
     def test_bounded_frame_iterator_keeps_final_frame_and_stops_at_eof(self):
         values = iter([Frame(np.zeros((2, 2, 3), dtype=np.uint8), 2, 3), None])
         with LatestFrame(lambda: next(values)) as capture:

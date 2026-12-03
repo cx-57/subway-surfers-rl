@@ -280,10 +280,20 @@ def markdown_report(report):
 def proximity_samples(path):
     """Retain missed/ambiguous observations for audits; never invent review labels."""
     samples = {}
-    for _, row in rows(path):
+    if Path(path).suffix == '.json':
+        captured = json.loads(Path(path).read_text(encoding='utf-8'))
+        if not isinstance(captured, list):
+            raise ValueError('Live capture JSON must contain an array of states')
+        source = enumerate(captured, 1)
+    else:
+        source = rows(path)
+    for _, row in source:
         state = row['state']
+        frame_id = row.get('frame_id', row.get('image'))
+        if frame_id is None:
+            raise ValueError('Missing frame identifier or original image path')
         for track in state['tracks']:
-            key = str(row['frame_id']), track['id']
+            key = str(frame_id), track['id']
             if key in samples:
                 raise ValueError(f'Duplicate frame/track: {key}')
             age = float(state['observation_age'])

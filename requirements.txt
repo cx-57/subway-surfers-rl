@@ -13,3 +13,4 @@ gymnasium==1.4.0
 stable-baselines3==2.9.2
 PyAutoGUI==0.9.54
 pyobjc-framework-Cocoa; sys_platform == "darwin"
+pynput==1.8.2; sys_platform == "darwin"

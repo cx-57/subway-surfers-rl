@@ -57,7 +57,57 @@ must not be treated as RL training data. Recommendations are counted separately
 and never substituted for actual actions. Availability counts can include menus
 and cannot establish lane or movement accuracy without reviewed gameplay labels.
 
-## Proximity review (implemented; evaluation not yet run)
+## Proximity review
+
+### Human demonstration capture
+
+From the repository root on macOS, run:
+
+```bash
+.venv/bin/python scripts/gameplay.py --demonstration --fps 30 --duration 600
+```
+
+Both modes use the original two-corner screen selector and return-to-game
+countdown. Demonstration recording begins after the countdown. Optional
+`--config config/rl.local.json` adds HUD filtering; its template must match the
+selected crop. Without it, manually pause before menus, ads, loading or revive
+screens and resume only during gameplay. Screen
+Recording plus Accessibility/Input Monitoring permissions must be granted to
+the launching terminal/editor. The dependency is included in `requirements.txt`.
+The command initiates the listener explicitly; ordinary screenshot mode does
+not start a keyboard listener. Only arrow keys enter action logs. F8 resumes a
+new episode, F9 pauses/ends it, and Escape or terminal Ctrl+C saves and stops the session.
+Release arrow keys before starting an episode. After an automatic end due to
+missing HUD or lost Chrome focus, press F8 again during gameplay to begin the
+next episode. Keep Chrome on the game; process focus alone cannot identify tabs.
+
+Original JPEGs, `frames.jsonl`, `actions.jsonl`, `episodes.jsonl`, and atomic
+`metadata.json` are stored together in the existing ignored `data/raw/session_*`
+directory. Capture and input use `time.monotonic`; frame timestamps are capture
+midpoints with start/end bounds. Key events distinguish `press`, OS `repeat`,
+and `release`; held state and its measurement time are recorded separately.
+Canceled held keys at episode end are boundaries, not fabricated key releases.
+
+On shutdown, each event receives neighboring frame references from its own
+episode, capture-overlap and bracket-gap fields. Unbracketed events are counted
+rather than silently attached across episodes. Metadata reports missed scheduled
+capture slots and maximum frame/action gaps. These measure recorder timing,
+not game input acceptance or OS input-delivery latency. No inference or trainer
+runs during capture. Run observation extraction on the saved originals offline.
+Only armed, Chrome-focused frames are published, with HUD filtering when configured; review retained
+episodes to exclude any misclassified UI before using them as training samples.
+
+The tool was subsequently used on the three captured runs below. A retrospective
+visual selection of 23 clear observations yielded 9 true positives and 14 true
+negatives, with no false positives or negatives in that selection. There were
+13 run/track IDs, not 13 verified independent physical encounters. Near positives
+were trains and ramps; barriers were reviewed only as distant. The reviewer had
+already inspected the predictions, so this is not blind independent truth.
+Intermediate cases were omitted; the perfect selected-sample precision/recall
+must not be treated as general accuracy or evidence of safe reaction timing.
+Per-run `proximity_marks.csv` and `proximity_review.json` files are retained beside
+the captures, with hashes binding labels to each source. The scorer accepts
+these capture `states.json` arrays directly as well as standard `states.jsonl`.
 
 ### December 3 short live review
 

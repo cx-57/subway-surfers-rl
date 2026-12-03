@@ -1,125 +1,85 @@
-# Obstacle Proximity — Validation and Improvement
+Extend our existing gameplay recorder to support human demonstrations for imitation learning.
 
-Conduct a meticulous evaluation of obstacle proximity estimation in `subway-surfers-rl`. Determine whether obstacles are recognized early enough for the agent to react successfully without excessively premature warnings.
+- Integrate keystroke recording into the existing `scripts/gameplay.py`.
+- Use pynput on macOS, recording only gameplay arrow keys during explicitly initiated recording sessions.
+- Capture original gameplay frames and keypress timestamps using the same monotonic clock.
+- Record key presses and releases, distinguishing held keys from repeated actions.
+- Preserve episode boundaries and exclude menus, ads, loading screens, and revive screens from training samples.
+- Save synchronized recordings and action logs in the existing ignored data directory.
+- Support clean termination and ensure recordings are saved correctly.
+- Keep recording lightweight. Run YOLO inference and observation extraction offline afterward to maximize capture FPS.
+- Verify action-to-frame alignment and report dropped frames.
 
-## 1. Development rules
+Do not implement the imitation learning trainer yet.
 
-- Work exclusively on `main`. Never create branches. Make at most one commit.
-- Keep the repository clean, minimal, and organized. Do NOT create unnecessary files, folders, scripts, helper modules, or redundant reports.
-- Reuse and consolidate existing implementations wherever possible. Keep Python files under 500 lines.
-- Preserve existing models, datasets, annotations, and meaningful evaluation evidence.
-- Do not modify obstacle classification, obstacle lane detection, player lane detection, DQN, reward functions, or the observation schema.
-- Keep the README intact. Do not paste these instructions into repository documentation.
 
-## 2. Establish the baseline
 
-Read the relevant implementation and previous validation reports. Run the complete regression suite.
+Do not create unnecessary files or folders. Reuse existing infrastructure, preserve the README, keep Python files under 500 lines, work exclusively on main, and make at most one commit.
 
-Evaluate the existing proximity thresholds:
 
-- Trains and ramps: box bottom ≥65% of image height and width ≥12% of image width.
-- Other obstacles: box bottom ≥55% and width ≥6%.
 
-Verify appropriate handling of missed, stale, and ambiguously associated obstacles.
+Give me the exact terminal command to start recording once implemented.
 
-Inspect existing gameplay recordings, screenshots, state logs, and avoidance trials before requesting additional footage.
+## Human demonstration recorder
 
-## 3. Measure proximity performance
-
-Evaluate all seven obstacle classes, prioritizing trains, ramps, and barriers. Include varying gameplay speeds, camera displacement, lane changes, occlusion, and simultaneous obstacles.
-
-Measure:
-
-- Proximity precision and recall against independently reviewed evidence
-- Premature, late, and missed proximity classifications
-- Time between nearby-threshold crossing and collision or required intervention
-- Available reaction time after capture, inference, and keyboard latency
-- Successful avoidance in controlled trials
-- Temporal consistency across continuing obstacle IDs
-- Median and p95 computational latency
-
-Separate proximity errors from classification, lane estimation, tracking, and control errors.
-
-Target 100 distinct obstacle encounters if sufficient footage exists. Do not inflate sample sizes using correlated frames or confuse screen-space proximity with physical distance.
-
-## 4. Improve only where justified
-
-Identify systematic failure mechanisms. If necessary, investigate simple improvements using bounding-box geometry, approach velocity, and existing tracking history.
-
-Avoid hardcoded exceptions, speculative heuristics, unnecessary complexity, and overfitting to individual recordings.
-
-Separate development and independent evaluation footage. Freeze parameters before independent testing. Retain the baseline if changes do not produce meaningful improvements.
-
-DQN must remain responsible for action selection.
-
-## 5. Deliverables
-
-Report baseline accuracy, per-class results, reaction lead times, failure mechanisms, before-and-after comparisons, runtime performance, regression results, and remaining limitations.
-
-Update existing documentation rather than creating new reports. Store necessary raw evaluation outputs in the existing ignored evaluation directory. Do not clutter the repository with temporary scripts or redundant artifacts.
-
-Determine whether proximity is sufficiently reliable for initial DQN training. If additional live gameplay is necessary, stop and provide precise testing instructions.
-
-Be meticulous but do not overengineer. We need a sufficiently reliable, generalizable proximity estimator, not a perfect handcrafted avoidance system.
-
-## Implementation and live findings — December 3, 2026
-
-The existing offline review command now supports proximity labels without
-capturing the screen, loading models or controlling Chrome:
+Run from the repository root on macOS:
 
 ```bash
-.venv/bin/python scripts/review.py proximity models/evaluation/YOUR_RECORDING/states.jsonl --template models/evaluation/proximity_marks.csv
-.venv/bin/python scripts/review.py proximity models/evaluation/YOUR_RECORDING/states.jsonl --marks models/evaluation/proximity_marks.csv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/gameplay.py --demonstration --fps 30 --duration 600
 ```
 
-The CSV binds independently reviewed labels to a recording hash. Blank labels
-are unscored; an entirely blank review is rejected. Reports include per-class
-precision/recall, confusion counts, distinct track encounters and transitions
-between reviewed nearby/distant observations. Missed, stale, invalid and
-association-ambiguous observations are excluded from accuracy and counted
-separately. Missing observation age is rejected rather than treated as fresh.
-Track IDs can fragment, so encounter counts still need identity review.
+Select two corners of the gameplay area and confirm with Enter. Return to Chrome
+during the countdown. Wait for **Keyboard ready — capturing frames and arrows**.
+Recording begins automatically; F9 pauses/ends an episode, F8 resumes a new one,
+and Esc or terminal Ctrl+C saves and stops. Use Fn with function keys if macOS
+assigns them media controls. Ordinary screenshot mode remains available through
+`scripts/gameplay.py` without `--demonstration`.
 
-Reviewed event timestamps and measured keyboard latency optionally support
-threshold-to-event lead and reaction-budget distributions. Reaction budget
-subtracts observation age and keyboard latency once each. Invalid or conflicting
-timing inputs are rejected; unavailable timing is left unmeasured. Sparse review
-provides the first reviewed nearby sample, not an exact threshold-crossing time.
-Use the existing avoidance review command for controlled avoidance outcomes.
+The recorder uses pynput on macOS and stores only arrow presses, releases and
+OS repeat events during active episodes. Frames and events share
+`time.monotonic`. Original JPEGs and frame/action/episode JSONL logs are saved
+together under ignored `data/raw/session_*`; metadata records capture timing,
+missed scheduled slots, and action-to-frame alignment within episode boundaries.
+No YOLO inference, observation extraction or imitation-learning trainer runs
+during capture. macOS Screen Recording and Accessibility/Input Monitoring
+permissions are required for the launching terminal/editor.
 
-### Three short live Chrome runs
+Without optional `--config config/rl.local.json` HUD filtering, pause manually
+before menus, ads, loading and revive screens. The optional HUD template must
+match the selected crop. Chrome focus loss ends the episode; F8 resumes it.
+All retained episodes require visual gameplay review before training because
+focus/HUD checks cannot certify that every frame is gameplay.
 
-Original gameplay frames and states were reviewed from these local captures:
+The native listener bypasses keyboard-layout translation for its fixed key set,
+avoiding the macOS worker-thread Carbon lookup crash observed in early attempts.
+Startup waits for readiness with a timeout and reports failure rather than
+announcing successful capture before initialization.
 
-- `models/evaluation/chrome_check_1796314806520366000/run1`
-- `models/evaluation/chrome_check_1796314841055285000/run3`
-- `models/evaluation/chrome_check_1796314841055285000/run4`
+### Verified recording — December 3, 2026
 
-Ads, score screens and revive frames were excluded. Recomputing the existing
-class-specific proximity gate on **34 pre-terminal gameplay states** (10, 15
-and 9 respectively) found **zero disagreements** with logged nearby IDs. This
-is implementation agreement, not independently labeled precision or recall.
-Visual review showed distant trains/ramps initially outside the nearby set and
-approaching objects entering it as their boxes grew. In the first run two ramp
-tracks entered at capture-relative 2.551 s and 3.013 s; in the third a train
-entered at 2.926 s. These offsets do not start at gameplay onset.
+Local session `data/raw/session_1796324370339297000` completed successfully:
 
-Sampled observation ages were approximately **58–61 ms**. Keyboard latency,
-last-safe-intervention times and avoidance success were not established, so
-these runs do not establish available reaction budgets or readiness for DQN
-training. A center barrier remained below the 0.55 bottom cutoff near the end
-of the third run (bottom about 0.51, width about 0.089), consistent with its
-distant flag. Its main ID persisted; the footage does not prove a missed nearby
-barrier or barrier-caused crash. The runner moved left beside a train before
-the revive screen; collision attribution remains unresolved.
+| Check | Result |
+| --- | --- |
+| Saved original frames | 450; all referenced image files exist |
+| Duration / effective FPS | 30.005 seconds / approximately 15 FPS |
+| Requested FPS / missed scheduled slots | 30 FPS / 450 missed slots |
+| Arrow events | 101: 51 presses and 50 releases |
+| Press counts | Up 26, down 9, left 8, right 8 |
+| Press/release consistency | No invalid sequences; up held at session end, explicitly canceled at boundary |
+| Maximum action-to-frame bracket | 71.1 ms |
+| Maximum frame gap | 71.3 ms |
+| Unbracketed events | One final left release has no following frame |
 
-The baseline thresholds, models, lanes, DQN and observation schema are unchanged.
-General proximity accuracy, premature/late intervention rates, all-seven-class
-coverage and computational latency percentiles remain unmeasured. No proximity
-improvement is claimed from these short runs. Details and annotation guidance
-are in [offline evaluation](docs/offline.md).
+Six sampled images throughout the recording show gameplay. This is a sampled
+visual check, not exhaustive episode approval. Logged events are internally
+consistent; completeness against every physical keypress cannot be proved
+without a separate reference. Effective capture speed was approximately half
+the requested rate, so use measured timestamps rather than assuming 30 FPS.
 
-Verification: **289 tests run successfully, one skipped**, including synthetic
-CSV-to-report round-trip, recording-hash validation, reaction-budget arithmetic,
-blank-review rejection and invalid-latency rejection. Raw captures remain local
-in the ignored evaluation directory and are not included in Git.
+Verification: 294 regression tests ran successfully, one skipped, including
+arrow decoding, repeat/release handling, startup readiness and episode-scoped
+alignment. A native macOS input/capture smoke test also saved arrow events and
+frames. Captures remain local in ignored data folders. Details and offline
+review guidance are in [docs/offline.md](docs/offline.md).
