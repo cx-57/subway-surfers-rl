@@ -1,13 +1,10 @@
 """One focused Chrome window, direct fresh capture, configurable UI reset sequence."""
 
-import ctypes
-from ctypes import wintypes
 import json
 import math
 from pathlib import Path
-import platform
 from threading import Lock
-from time import monotonic, sleep
+from time import monotonic
 import cv2
 import numpy as np
 from agent.pipeline import Engine
@@ -15,79 +12,9 @@ from agent.detection import Detector, warm_models, DEFAULT_OBSTACLE_CHECKPOINT, 
 from agent.capture import ScreenSource, GameOverDetector
 from agent.state import GameState
 from .env import Sample
+from agent.controls import ChromeController
 
 DESKTOP_LOCK = Lock()
-KEYS = (None, "left", "right", "up", "down")
-
-
-class ChromeController:
-    """Check focus before every event; never activate or switch windows automatically."""
-
-    def __init__(self):
-        import pyautogui
-
-        self.keyboard = pyautogui
-        self.keyboard.PAUSE = 0.02
-        self.keyboard.FAILSAFE = True
-        self.target = self.foreground()
-
-    def foreground(self):
-        if platform.system() == "Windows":
-            import psutil
-
-            user32 = ctypes.windll.user32
-            user32.GetForegroundWindow.restype = wintypes.HWND
-            user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-            window = user32.GetForegroundWindow()
-            pid = wintypes.DWORD()
-            user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
-            if not pid.value or psutil.Process(pid.value).name().lower() != "chrome.exe":
-                raise RuntimeError("Chrome must be focused; keyboard control stopped")
-            return int(window)
-        if platform.system() == "Darwin":
-            from AppKit import NSWorkspace
-
-            app = NSWorkspace.sharedWorkspace().frontmostApplication()
-            if app is None or app.bundleIdentifier() != "com.google.Chrome":
-                raise RuntimeError("Chrome must be focused; keyboard control stopped")
-            return app.processIdentifier()
-        raise RuntimeError("Live RL controls currently support Windows and macOS")
-
-    def check(self):
-        if self.foreground() != self.target:
-            raise RuntimeError("The selected Chrome instance lost focus; control stopped")
-
-    def wait(self, seconds):
-        end = monotonic() + seconds
-        while monotonic() < end:
-            self.check()
-            sleep(min(0.05, max(0.0, end - monotonic())))
-
-    def act(self, action):
-        self.check()
-        issued = monotonic()
-        if KEYS[action] is not None:
-            self.keyboard.press(KEYS[action])
-        return issued, monotonic()
-
-    def reset_game(self, commands, region):
-        for command in commands:
-            self.check()
-            if command["type"] == "wait":
-                self.wait(command["seconds"])
-            elif command["type"] == "press":
-                self.keyboard.press(command["key"])
-            elif command["type"] == "hotkey":
-                self.keyboard.hotkey(*command["keys"])
-            elif command["type"] == "click":
-                # Click locations are normalized to the configured gameplay crop.
-                x = region["left"] + round(command["x"] * region["width"])
-                y = region["top"] + round(command["y"] * region["height"])
-                self.keyboard.click(x, y)
-
-    def close(self):
-        # press()/hotkey() release immediately; no held keys survive a transition.
-        pass
 
 
 def load_config(path):

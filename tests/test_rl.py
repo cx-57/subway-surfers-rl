@@ -364,7 +364,7 @@ class ChromeContractTests(unittest.TestCase):
         backend.controller.reset_game.assert_not_called()
 
     def test_focus_loss_prevents_keyboard_event(self):
-        from agent.rl.chrome import ChromeController
+        from agent.controls import ChromeController
 
         controller = ChromeController.__new__(ChromeController)
         controller.keyboard = Mock()

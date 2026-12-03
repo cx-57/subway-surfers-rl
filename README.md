@@ -103,7 +103,7 @@ proximity are screen-space estimates, not physical distances or collision times.
   at the uniform 0.50 cutoff.
 - Player lane: nine selected cases matched; general accuracy is unmeasured.
 - Obstacle lane: six selected train cases retain the correct candidate; ambiguity
-  remains. See the [latest live evaluation](docs/validation/live_lane_identity_distance_2026-12-02.md).
+  remains. See the [latest live evaluation](docs/validation/live.md).
 - Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player.md).
 - No imitation-learning trainer or validated live DQN performance yet.
 

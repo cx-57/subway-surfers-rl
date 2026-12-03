@@ -50,8 +50,8 @@ acceptance report for failing-first tests and before/after frame evidence.
 
 ## Later evidence
 
-- [December 2 live lanes and identity](validation/live_lane_identity_distance_2026-12-02.md)
-- [Distance-aware replay](validation/lane_identity_distance_reevaluation_2026-12-02.md)
+- [December 2 live lanes and identity](validation/live.md)
+- [Distance-aware replay](validation/replay.md)
 - [Player movement](player.md)
 - [Selected train-lane corrections](lanes.md)
 

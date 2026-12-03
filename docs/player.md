@@ -80,6 +80,6 @@ extraction and optical rail transport are removed; current runtime code does not
 include `agent/track_geometry.py`. A body box is not proof of ground contact.
 
 For selected-case lane review and live availability, see
-[the latest validation report](validation/live_lane_identity_distance_2026-12-02.md).
+[the latest validation report](validation/live.md).
 The superseded rail-based tracking report remains in
 [Git history](https://github.com/cx-57/subway-surfers-rl/blob/01c0ef7dba0d825621c989e993b7cca4c72a55a1/docs/player_tracking.md).

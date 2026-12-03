@@ -10,7 +10,8 @@ from time import sleep
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent.capture import LatestFrame, ScreenSource, ReplaySource, select_region
-from agent.runtime import live_arguments, add_common_options, enable_control_check, run
+from agent.runtime import live_arguments, add_common_options, run
+from agent.controls import enable_control_check
 from scripts.gameplay import countdown
 
 

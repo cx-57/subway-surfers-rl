@@ -10,9 +10,10 @@
 | `pipeline.py` | Live and calibrated replay/RL engines; shared screen-lane heuristics and logging |
 | `diagnostics.py` | Scoped manual calibration, hazard estimates and read-only action suggestions |
 | `state.py` | State contracts and diagnostic log vector |
-| `runtime.py`, `visualization.py` | Observer, rendering, timings and opt-in keyboard diagnostics |
+| `runtime.py`, `visualization.py` | Observer, rendering and timings |
+| `controls.py` | Focused Chrome input and opt-in keyboard diagnostics |
 | `offline.py` | Saved-log statistics and deterministic encoder checks |
-| `rl/chrome.py`, `rl/env.py` | Focused browser controls, lifecycle and Gymnasium transitions |
+| `rl/chrome.py`, `rl/env.py` | Browser lifecycle and Gymnasium transitions |
 | `rl/observation.py` | 244-feature RL encoder (v3 revision 1) |
 | `rl/learning.py` | DQN training, evaluation and checkpoint compatibility |
 

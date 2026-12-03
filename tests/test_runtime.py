@@ -11,7 +11,8 @@ import unittest
 from unittest.mock import patch
 import numpy as np
 from agent.capture import Frame
-from agent.runtime import Metrics, live_arguments, run, ControlValidation, read_schedule
+from agent.runtime import Metrics, live_arguments, run
+from agent.controls import ControlValidation, read_schedule
 from agent.state import GameState
 from agent import detection
 from agent.player_vision import LearnedPlayerLocalizer
@@ -61,7 +62,7 @@ class RuntimeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, patch(
             "agent.runtime.Detector", return_value=EmptyDetector()
-        ), patch("agent.runtime.send_arrow"), redirect_stdout(io.StringIO()):
+        ), patch("agent.controls.send_arrow"), redirect_stdout(io.StringIO()):
             args = self.args(folder)
             args.validate_controls = True
             output = run(frames(), args, "live")
@@ -258,7 +259,7 @@ class ControlValidationTests(unittest.TestCase):
             self.assertFalse((path / "controls.jsonl").exists())
             validation.update(state, "start")
             state.timestamp = 11.05
-            with patch("agent.runtime.monotonic", side_effect=[11.10, 11.12]):
+            with patch("agent.controls.monotonic", side_effect=[11.10, 11.12]):
                 validation.update(state, "jump")
             state.timestamp = 12.2
             validation.update(state, "late")
@@ -278,7 +279,7 @@ class ControlValidationTests(unittest.TestCase):
             state = GameState(10, (100, 100))
             validation.update(state, "start")
             state.timestamp = 10.55
-            with patch("agent.runtime.monotonic", side_effect=[10.75, 10.76]):
+            with patch("agent.controls.monotonic", side_effect=[10.75, 10.76]):
                 validation.update(state, "late_processing")
             self.assertTrue(validation.aborted)
             self.assertEqual(sent, [])
@@ -298,7 +299,7 @@ class ControlValidationTests(unittest.TestCase):
             state = GameState(100.0, (100, 100))
             validation.update(state, "start")
             state.timestamp = 105.0
-            with patch("agent.runtime.monotonic", side_effect=[105.08, 105.13]):
+            with patch("agent.controls.monotonic", side_effect=[105.08, 105.13]):
                 validation.update(state, "before_keypress")
             event = json.loads((path / "controls.jsonl").read_text().splitlines()[-1])
             self.assertEqual(event["issued_at"], 105.08)
@@ -421,7 +422,7 @@ class WarmupTests(unittest.TestCase):
                 with patch("agent.runtime.Detector", return_value=detector), patch(
                     "agent.player_vision.LearnedPlayerLocalizer.__init__",
                     lambda instance, *args: instance.__dict__.update(player.__dict__)
-                ), patch("agent.runtime.send_arrow", side_effect=AssertionError("Unexpected key")), redirect_stdout(console):
+                ), patch("agent.controls.send_arrow", side_effect=AssertionError("Unexpected key")), redirect_stdout(console):
                     output = run(frames(), args, "live")
                 rows = [json.loads(row) for row in (output / "states.jsonl").read_text().splitlines()]
                 self.assertEqual([row["state"]["timestamp"] for row in rows], [10.0])
