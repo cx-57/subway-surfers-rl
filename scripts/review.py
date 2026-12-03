@@ -14,7 +14,7 @@ from time import perf_counter
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from agent.offline import build_report, compare_replay, markdown_report
+from agent.offline import build_report, compare_replay, markdown_report, lane_samples, score_lanes
 
 
 def report_main(argv):
@@ -381,10 +381,35 @@ def movement_main(argv):
     args.output.write_text(json.dumps(output, indent=2) + '\n')
 
 
+def lanes_main(argv):
+    parser = argparse.ArgumentParser(description="Review physical obstacle lanes from exact log frames.")
+    parser.add_argument("log", type=Path, help="states.jsonl from a live observation")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--template", type=Path, help="Write a new CSV with blank ground-truth lanes")
+    group.add_argument("--marks", type=Path, help="Score manually reviewed lanes in CSV")
+    args = parser.parse_args(argv)
+    try:
+        samples = lane_samples(args.log)
+        if args.template:
+            with args.template.open("x", newline="", encoding="utf-8") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("frame_id", "track_id", "timestamp", "class_id", "distance",
+                                 "x1", "y1", "x2", "y2", "lane"))
+                for (frame_id, ident), sample in samples.items():
+                    writer.writerow((frame_id, ident, sample["timestamp"], sample["class_id"],
+                                     sample["distance"], *sample["bbox"], ""))
+        else:
+            with args.marks.open(newline="", encoding="utf-8") as stream:
+                report = score_lanes(samples, csv.DictReader(stream))
+            print(json.dumps(report, indent=2, allow_nan=False))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+
+
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
     commands = {"report": report_main, "timeline": timeline_main,
-                "avoidance": avoidance_main, "movement": movement_main}
+                "avoidance": avoidance_main, "movement": movement_main, "lanes": lanes_main}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=commands)
     # Pass command-specific arguments (including --help) to the original parser.

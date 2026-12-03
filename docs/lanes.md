@@ -78,3 +78,52 @@ missing, upper-body, stale, ambiguous, oversized and clipped inputs. Fixture tes
 need no screenshots, GPU, browser or keyboard access. No new gameplay survival
 result is claimed. Full lane accuracy and the effect of increased ambiguity on a
 trained policy remain unmeasured.
+
+
+## Follow-up: shared estimates and temporal disagreement
+
+Both uncalibrated perception engines now store the same provisional lane estimate
+on each observed track. The live recommendation, log and RL encoder consume that
+estimate rather than independently recomputing it. Valid scoped calibration takes
+precedence in the calibrated engine. The 244-feature schema and action mapping
+are unchanged.
+
+For compact, unclipped, nearby blocking trains, two preceding identical singleton
+estimates within 0.35 s can challenge a contradictory current estimate. Both
+candidates are retained for that frame, rather than locking an obstacle to an
+unverified lane. The next frame uses raw evidence, not the broadened output.
+History is bounded to two observations and discarded on misses, ambiguous
+association, unstable player position, player lane/viewport changes, stale
+frames, HUD loss or a new engine. Other obstacle classes retain their existing
+single-frame estimates. This is a conservative flicker guard, not a physical
+rail detector. Its recall, specificity and live latency remain unmeasured.
+
+## Independent lane review
+
+Record gameplay as usual; nearby overlay labels now show the track ID and
+provisional lane letters (L/C/R, question mark means estimated). Toggle labels
+with L. Review the original screenshots or align video frames with the saved
+timing sidecar; do not use predicted labels as ground truth. Use a new recording
+that was not used to tune the heuristic.
+
+```bash
+.venv/bin/python scripts/observe.py --duration 60
+.venv/bin/python scripts/review.py lanes models/evaluation/engine_live_ID/states.jsonl --template lane_marks.csv
+```
+
+Fill the CSV's `lane` column with 0 (left), 1 (center), or 2 (right) only when
+the physical obstacle lane can be independently established. Leave obscured or
+ambiguous examples blank. Review examples across all classes and distance
+bands, especially nearby approaches and camera motion. Then run:
+
+```bash
+.venv/bin/python scripts/review.py lanes models/evaluation/engine_live_ID/states.jsonl --marks lane_marks.csv
+```
+
+The report separates correct singletons divided by all reviewed instances,
+singleton coverage, accuracy conditional on a singleton, and candidate recall.
+It also reports each class and nearby/distant band. Blank marks are excluded and
+counted. This measures lane assignment **conditional on a detected object**;
+missed objects and incorrectly associated track IDs require separate review.
+Repeated observations of an obstacle are correlated, so frame counts are not
+independent encounters. No new live accuracy is claimed by this change.

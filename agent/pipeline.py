@@ -10,8 +10,9 @@ from time import monotonic, perf_counter
 from .diagnostics import Geometry, HazardEstimator, ShadowPolicy
 from .detection import CONFIDENCE, Detector, ObstacleTracker, nearby_indexes
 from .player import PlayerEstimator
+from .lanes import LaneEstimator, obstacle_lanes, screen_lane_candidates
 from .state import (
-    Detection, GameState, LaneEstimate, Recommendation,
+    Detection, GameState, Recommendation,
     OBSERVATION_FIELDS, OBSERVATION_SCHEMA_VERSION,
 )
 
@@ -55,6 +56,7 @@ class Engine:
             dict(settings.get("policy", {}), max_observation_age=self.max_age)
         )
         self.recent = deque(maxlen=16)
+        self.lanes = LaneEstimator()
 
     def process(self, frame):
         """Detect obstacles, estimate lanes/player, assess hazards, then save a snapshot."""
@@ -91,6 +93,12 @@ class Engine:
             # Retain missed tracks for uncertainty/history, not current nearby counts.
             active = nearby_tracks(tracks, shape)
             nearby_ids = [track.id for track in active]
+        if valid:
+            self.lanes.reset()
+        else:
+            provisional_nearby = nearby_ids if nearby_ids is not None else [t.id for t in nearby_tracks(tracks, shape)]
+            self.lanes.apply(tracks, shape, player, frame.timestamp, provisional_nearby,
+                             fresh=age <= self.max_age)
         hazards = self.hazards.estimate(active, player, shape, age, valid)
         visibility = self.calibration.get("lane_visibility", {}).get(
             Path(frame_id).name, [None, None, None]
@@ -180,91 +188,6 @@ def write_schema(path):
 
 
 # Live screen-lane estimates and read-only observer.
-def screen_lane_candidates(box, shape):
-    """Approximate which screen lanes could contain the obstacle."""
-    height, width = shape
-    center = (box[0] + box[2]) / (2 * width)
-    # Columns converge toward the middle of the image near the horizon.
-    spread = 0.20 * max(0.20, min(1.25, (box[3] / height - 0.20) / 0.65))
-    if abs(center - (0.5 - spread / 2)) < 0.012:
-        return (0, 1)
-    if abs(center - (0.5 + spread / 2)) < 0.012:
-        return (1, 2)
-    if center < 0.5 - spread / 2:
-        return (0,)
-    if center > 0.5 + spread / 2:
-        return (2,)
-    return (1,)
-
-
-def train_lane_disagreement(track, shape, player, candidates):
-    """Keep a second hypothesis when nearby train/player alignment contradicts columns.
-
-    A compact train's width is only a rough screen-space separation cue. It cannot
-    establish a physical lane, so this broadens candidates rather than replacing
-    one unverified singleton with another. Long/clipped trains and moving players
-    cannot supply this cross-check.
-    """
-    lane = player.lane if player.lane is not None else player.estimated_lane
-    screen = player.localization.get("screen_lane", {})
-    if (track.class_id != 0 or track.missed or track.association_ambiguous
-            or lane not in (0, 1, 2) or player.bbox is None
-            or player.bbox_kind != "fullbody" or player.transitioning is True
-            or screen.get("transitioning") is True or screen.get("stable") is False
-            or (player.lane is None and screen.get("stable") is not True)):
-        return candidates
-    height, width = shape
-    left, _, right, bottom = track.bbox
-    train_width = right - left
-    gap = player.bbox[3] - bottom
-    if not (0 < left < right < width - 2 and train_width <= .28 * width
-            and .45 * height <= bottom < height - 2
-            and .025 * height <= gap <= .25 * height):
-        return candidates
-    offset = (left + right - player.bbox[0] - player.bbox[2]) / 2
-    if abs(offset) <= .5 * train_width:
-        relative_lane = lane
-    elif .75 * train_width <= abs(offset) <= 1.25 * train_width:
-        relative_lane = lane + (1 if offset > 0 else -1)
-    else:
-        return candidates
-    if relative_lane not in (0, 1, 2):
-        return candidates
-    return tuple(sorted(set(candidates) | {relative_lane}))
-
-
-def obstacle_lanes(track, shape, player):
-    candidates = screen_lane_candidates(track.bbox, shape)
-    fallback = train_lane_disagreement(track, shape, player, candidates)
-    lane = player.lane if player.lane is not None else player.estimated_lane
-    screen = player.localization.get("screen_lane", {})
-    train = track.class_id == 0 and lane not in candidates
-    overhead = track.class_id == 2 and len(candidates) == 2 and lane in candidates
-    if (
-        lane not in (0, 1, 2) or not (train or overhead)
-        or player.bbox_kind != "fullbody" or player.bbox is None
-        or player.transitioning is True or screen.get("transitioning") is True
-        or screen.get("stable") is False
-        or track.association_ambiguous or track.velocity_y is None
-    ):
-        return fallback
-    height, width = shape
-    left, _, right, bottom = track.bbox
-    player_x = (player.bbox[0] + player.bbox[2]) / 2
-    obstacle_x = (left + right) / 2
-    obstacle_width = right - left
-    gap = player.bbox[3] - bottom
-    # For a tall barrier, its base can be farther above the runner's box.
-    max_gap = 0.25 if overhead else 0.12
-    if (
-        track.velocity_y > 0.12 * height and obstacle_width <= 0.22 * width
-        and abs(player_x - obstacle_x) <= 0.25 * obstacle_width
-        and 0.025 * height <= gap <= max_gap * height and bottom < height - 2
-    ):
-        return (lane,)
-    return fallback
-
-
 def approaching_ground_barrier(track, player, shape):
     """Estimate screen-space closure for an early, read-only jump warning."""
     if (track.class_id != 1 or player.bbox_kind != "fullbody"
@@ -305,7 +228,7 @@ def recommend(state):
         if (track.class_id in (1, 2, 3, 4) and player.bbox_kind == "fullbody"
                 and track.bbox[3] > player.bbox[3] + 0.08 * state.image_shape[0]):
             continue
-        candidates = obstacle_lanes(track, state.image_shape, player)
+        candidates = track.lane.candidates or obstacle_lanes(track, state.image_shape, player)
         if track.id not in nearby and (
             candidates != (lane,) or not approaching_ground_barrier(track, player, state.image_shape)
         ):
@@ -371,6 +294,7 @@ class LiveEngine:
         self.gameplay_visible = False
         self.player = PlayerEstimator(visual=True)
         self.tracker = ObstacleTracker()
+        self.lanes = LaneEstimator()
 
     def process(self, frame):
         started = perf_counter()
@@ -380,6 +304,7 @@ class LiveEngine:
             self.gameplay_visible = playing
             if not playing:
                 self.tracker.update([], frame.timestamp, shape)
+                self.lanes.reset()
                 if self.player.lane_tracker is not None:
                     self.player.lane_tracker.reset()
                 return GameState(
@@ -394,11 +319,10 @@ class LiveEngine:
         player = self.player.update(frame.image, frame.timestamp, str(frame.frame_id), shape)
         # Keep missed tracks in the tracker, not in the live overlay.
         observed = [track for track in tracks if not track.missed]
-        for track in observed:
-            candidates = obstacle_lanes(track, shape, player)
-            track.lane = LaneEstimate(candidates, "ESTIMATED", "Screen position estimate")
         nearby = [track.id for track in nearby_tracks(observed, shape)]
         age = frame_age(frame)
+        self.lanes.apply(observed, shape, player, frame.timestamp, nearby,
+                         fresh=age <= self.max_age)
         state = GameState(
             frame.timestamp, shape, player=player, tracks=observed,
             nearby_track_ids=nearby, observation_age=age,

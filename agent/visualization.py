@@ -42,7 +42,7 @@ def _label(image, text, x, y, color, scale=0.4):
 def render_live(image, state, geometry=None, toggles=None, detector_classes=None):
     """Clean live view: current detections, player, and one action recommendation."""
     output = image.copy()
-    switches = dict(boxes=True, player=True, status=True)
+    switches = dict(boxes=True, lanes=True, player=True, status=True)
     switches.update(toggles or {})
     height, width = image.shape[:2]
     nearby = set(state.nearby_track_ids or [])
@@ -56,7 +56,11 @@ def render_live(image, state, geometry=None, toggles=None, detector_classes=None
             if x2 - x1 < width * 0.045:
                 continue  # Tiny distant boxes stay visible without overlapping text.
             name = LIVE_NAMES.get(track.class_id, str(track.class_id))
-            _label(output, f"{name} {track.confidence:.0%}", x1, y1 - 6, color, 0.45)
+            label = f"{name} {track.confidence:.0%}"
+            if switches["lanes"] and track.id in nearby:
+                candidates = "/".join("LCR"[lane] for lane in track.lane.candidates) or "?"
+                label += f" #{track.id} {candidates}" + ("?" if track.lane.candidates else "")
+            _label(output, label, x1, y1 - 6, color, 0.45)
     if switches["player"] and state.player.bbox is not None:
         x1, y1, x2, y2 = map(round, state.player.bbox)
         cv2.rectangle(output, (x1, y1), (x2, y2), (80, 255, 80), 2)

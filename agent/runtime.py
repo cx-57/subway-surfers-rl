@@ -23,7 +23,7 @@ from .capture import VideoRecorder, GameOverDetector
 from .controls import ControlValidation
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOW_TITLE = "Subway observer | Q: stop | B/P/S: overlays"
+WINDOW_TITLE = "Subway observer | Q: stop | B/L/P/S: overlays"
 
 
 def hardware_info():

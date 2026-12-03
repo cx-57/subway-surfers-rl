@@ -188,8 +188,34 @@ class HorizontalLaneTests(unittest.TestCase):
                 self.assertEqual(v[FIELDS.index('player_transitioning')], 0)
                 self.assertEqual(v[FIELDS.index('lane0.slot0.lane_observed')], 0)
                 self.assertFalse(state.calibration_valid)
+                self.assertEqual([t.lane.candidates for t in state.tracks], [(0,), (2,)])
+                self.assertTrue(all(t.lane.status == 'ESTIMATED' for t in state.tracks))
                 self.assertFalse(hasattr(engine, 'provisional_geometry'))
                 self.assertFalse(hasattr(engine, 'auto_geometry'))
+
+    def test_both_paths_preserve_same_nearby_train_history(self):
+        image = np.zeros((100, 100, 3), np.uint8)
+        for cls in (Engine, LiveEngine):
+            with self.subTest(engine=cls.__name__):
+                detector = Mock(last_timings={})
+                detector.detect.side_effect = [
+                    [Detection(0, .9, (31, 45, 45, 70), 1.)],
+                    [Detection(0, .9, (31, 45, 45, 70), 1.1)],
+                    [Detection(0, .9, (39, 45, 53, 70), 1.2)],
+                ]
+                engine = cls(detector)
+                engine.player.update = Mock(return_value=PlayerState(
+                    estimated_lane=1, bbox=(46, 76, 54, 97), bbox_kind="fullbody",
+                    localization={"screen_lane": {"stable": True, "transitioning": False}}))
+                states = [engine.process(Frame(image, t, monotonic()))
+                          for t in (1., 1.1, 1.2)]
+                self.assertEqual([s.tracks[0].lane.candidates for s in states],
+                                 [(0,), (0,), (0, 1)])
+                self.assertEqual(len({s.tracks[0].id for s in states}), 1)
+                vector = ObservationEncoder().encode(states[-1])
+                for field in ("unknown.slot0.candidate_left", "unknown.slot0.candidate_center"):
+                    self.assertEqual(vector[FIELDS.index(field)], 1)
+                self.assertFalse(states[-1].calibration_valid)
 
     def test_horizontal_boundary_preserves_two_candidates(self):
         self.assertEqual(screen_lane_candidates((34, 45, 46, 85), (100, 100)), (0, 1))

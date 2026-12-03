@@ -275,3 +275,69 @@ def markdown_report(report):
     if report["errors"]:
         lines.extend(["", "## Failed checks", ""] + [f"- {error}" for error in report["errors"]])
     return "\n".join(lines) + "\n"
+
+
+def lane_samples(path):
+    """Index active, logged detections by exact frame and persistent track ID."""
+    samples = {}
+    for _, row in rows(path):
+        state = row["state"]
+        nearby = state.get("nearby_track_ids")
+        for track in state["tracks"]:
+            if track["missed"]:
+                continue
+            key = str(row["frame_id"]), track["id"]
+            if key in samples:
+                raise ValueError(f"Duplicate logged frame/track pair: {key}")
+            candidates = tuple(track["lane"]["candidates"])
+            if any(type(lane) is not int or lane not in (0, 1, 2) for lane in candidates):
+                raise ValueError(f"Invalid logged lane candidates: {key}")
+            distance = "unknown" if nearby is None else "nearby" if track["id"] in nearby else "distant"
+            samples[key] = dict(timestamp=state["timestamp"], class_id=track["class_id"],
+                                bbox=track["bbox"], distance=distance,
+                                candidates=tuple(sorted(set(candidates))),
+                                association_ambiguous=track.get("association_ambiguous", False))
+    return samples
+
+
+def score_lanes(samples, marks):
+    """Score only explicitly reviewed, detected instances; no inferred ground truth."""
+    counts = {}
+    seen = set()
+    unreviewed = 0
+    for mark in marks:
+        key = str(mark["frame_id"]), int(mark["track_id"])
+        if key not in samples or key in seen:
+            raise ValueError(f"Unknown or duplicate reviewed frame/track: {key}")
+        seen.add(key)
+        lane_text = str(mark["lane"]).strip()
+        if not lane_text:
+            unreviewed += 1
+            continue
+        if lane_text not in ("0", "1", "2"):
+            raise ValueError(f"Reviewed lane must be 0, 1 or 2: {key}")
+        lane = int(lane_text)
+        sample = samples[key]
+        candidates = sample["candidates"]
+        singleton = len(candidates) == 1 and not sample["association_ambiguous"]
+        hit = lane in candidates
+        for group in ("overall", sample["distance"], f'class_{sample["class_id"]}',
+                      f'{sample["distance"]}_class_{sample["class_id"]}'):
+            count = counts.setdefault(group, Counter())
+            count.update(reviewed=1, singleton=int(singleton),
+                         correct_singleton=int(singleton and hit),
+                         candidate_hit=int(hit), ambiguous=int(len(candidates) > 1
+                                                             or sample["association_ambiguous"]),
+                         unlocated=int(not candidates))
+    if "overall" not in counts:
+        raise ValueError("No manually reviewed lanes")
+    report = {}
+    for group, c in counts.items():
+        report[group] = dict(c, singleton_coverage=c["singleton"] / c["reviewed"],
+                             unique_lane_accuracy=c["correct_singleton"] / c["reviewed"],
+                             singleton_accuracy=(c["correct_singleton"] / c["singleton"]
+                                                 if c["singleton"] else None),
+                             candidate_recall=c["candidate_hit"] / c["reviewed"])
+    return dict(note="Detected instances only; candidate recall is not unique physical-lane accuracy.",
+                logged_instances=len(samples), unreviewed_template_rows=unreviewed,
+                groups=report)
