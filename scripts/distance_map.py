@@ -22,39 +22,9 @@ from agent.detection import (
 from scripts.train import ROOT, file_sha256
 
 
-def barrier_strokes(predictions, image_shape):
-    """Suggest keys per nearby barrier; check player path and timing before sending."""
-    strokes = {1: ("up", "jump"), 2: ("down", "roll"), 3: ('up', 'jump'), 4: ('up', 'jump')}
-    recommendations = []
-    for index in nearby_indexes(predictions, image_shape):
-        stroke = strokes.get(predictions[index]["class_id"])
-        if stroke is not None:
-            key, action = stroke
-            recommendations.append(dict(prediction_index=index, key=key, action=action))
-    return recommendations
-
-
 def write_json(path, value):
     # Ultralytics includes NumPy integer scalars in some metric summaries.
     path.write_text(json.dumps(value, indent=2, default=methodcaller("item")) + "\n")
-
-
-def predict_frames(model, image_list, device):
-    with complete_nms():
-        # A Python list bypasses file-loader batching. Pass the split file itself.
-        yield from model.predict(
-            str(image_list),
-            imgsz=640,
-            batch=2,
-            device=device,
-            conf=CONFIDENCE,
-            iou=0.7,
-            max_det=300,
-            half=False,
-            augment=False,
-            stream=True,
-            verbose=False,
-        )
 
 
 def check_coverage(expected, seen):
@@ -141,17 +111,17 @@ def evaluate_distance(checkpoint, dataset):
 
     checkpoint, dataset = Path(checkpoint).resolve(), Path(dataset).resolve()
     config = json.loads(dataset.read_text())
-    listing = dataset.parent / config["val"]
-    paths = []
-    for line in listing.read_text().splitlines():
-        path = Path(line)
-        paths.append(path if path.is_absolute() else listing.parent / path)
+    frames, missing = validation_frames(dataset)
+    if missing or not frames:
+        raise ValueError(f"Incomplete validation set: {len(missing)} missing images; {len(frames)} available")
     model = YOLO(str(checkpoint))
     names = validate_checkpoint_classes(model.names)
+    if names != validate_checkpoint_classes(config["names"]):
+        raise ValueError("Dataset class order differs from checkpoint")
     records = []
     device = default_device()
     checksum = file_sha256(checkpoint)
-    for path in paths:
+    for path, label in frames:
         with complete_nms():
             result = model.predict(
                 str(path), imgsz=640, conf=0.001, iou=0.7, max_det=300,
@@ -160,7 +130,6 @@ def evaluate_distance(checkpoint, dataset):
         if len(result.boxes) >= 300:
             raise RuntimeError("Detection cap reached; AP would be incomplete")
         height, width = result.orig_shape
-        label = path.parent.parent / "labels" / path.with_suffix(".txt").name
         truth = []
         for line in label.read_text().splitlines():
             class_id, x, y, w, h = map(float, line.split())
@@ -176,7 +145,7 @@ def evaluate_distance(checkpoint, dataset):
         records.append(dict(image=str(path), image_shape=[height, width],
                             truth=truth, predictions=predictions))
         if len(records) % 50 == 0:
-            print("Validated", len(records), "/", len(paths), flush=True)
+            print("Validated", len(records), "/", len(frames), flush=True)
     if checksum != file_sha256(checkpoint):
         raise ValueError("Checkpoint changed during evaluation")
     distance = score_records(records, names=names)
@@ -209,10 +178,14 @@ def validation_frames(dataset):
     entries = {frame["image"]: frame for frame in manifest["frames"]}
     available, missing = [], []
     listing = dataset.parent / config["val"]
+    seen = set()
     for line in listing.read_text().splitlines():
         if not line.strip():
             continue
         name = Path(line).name
+        if name in seen:
+            raise ValueError(f"Duplicate validation image: {name}")
+        seen.add(name)
         entry = entries[name]
         if entry["split"] != "val":
             raise ValueError(f"Non-validation frame in validation list: {name}")
@@ -227,9 +200,12 @@ def validation_frames(dataset):
             raise ValueError(f"Manifest hash mismatch: {image}")
         # Git can check text labels out as CRLF on Windows; preserve image bytes.
         label_hash = hashlib.sha256(label.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
-        if label_hash != entry["label_sha256"]:
+        # Earlier source revisions lack a recorded label hash.
+        if entry.get("label_sha256") is not None and label_hash != entry["label_sha256"]:
             raise ValueError(f"Manifest hash mismatch: {label}")
         available.append((image, label))
+    # A shortened val.txt must not silently improve the reported score.
+    check_coverage([frame["image"] for frame in manifest["frames"] if frame["split"] == "val"], list(seen))
     return available, missing
 
 
@@ -286,6 +262,8 @@ def benchmark(args):
     if model.task != "detect":
         raise ValueError("This benchmark requires a bounding-box detection checkpoint")
     names = validate_checkpoint_classes(model.names)
+    if names != validate_checkpoint_classes(json.loads(args.dataset.read_text())["names"]):
+        raise ValueError("Dataset class order differs from checkpoint")
     checksum = file_sha256(args.checkpoint)
     device = default_device()
     output = ROOT / "models/evaluation" / f"robustness_{time_ns()}"

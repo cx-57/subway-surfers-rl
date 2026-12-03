@@ -82,7 +82,9 @@ Default obstacle weights:
 `models/blocking_train_audited/weights/best.pt`.
 Default player weights: `models/player_detector/best.pt` when installed.
 Use `--checkpoint` to explicitly select another detector.
-Older unique weights and dataset revisions are retained for reproducibility.
+The active tree retains the two current detectors and the two historical training
+seeds still referenced by source code. Retired baseline and six-class run
+artifacts are recoverable from [Git history](https://github.com/cx-57/subway-surfers-rl/tree/cd49e7417e34ca0ac3969fcec9e21d2b1c6d090a/models).
 
 The current seven-class dataset is `data/combined/dataset.yaml` (805 training,
 367 validation images in the lists). Labels, split lists and manifests are
@@ -138,7 +140,8 @@ Latest lane/identity review: [live trials](docs/validation/live_lane_identity_di
 - **Movement accuracy is not yet quantified**: the full recordings have no
   frame-by-frame ground-truth pose labels. Prediction counts and commanded
   actions are not accuracy measures. Live rolling remains intermittent under
-  occlusion. The latest suite ran 273 tests successfully (one skipped).
+  occlusion. The December 2 pre-consolidation suite ran 273 tests (one skipped); the
+  reorganized suite still requires a fresh local run.
 - Updated diagnostic train and barrier warnings improved on saved observations,
   but latest safe keypress timing and actual autonomous avoidance remain unmeasured.
 - No imitation-learning trainer is implemented yet.
@@ -163,7 +166,8 @@ Read the [architecture and development rules](docs/game_state_engine.md),
 the pipeline. Historical [player tracking](docs/player_tracking.md) and
 [proximity evaluation](docs/proximity_results.md) results remain available.
 
-Keep source images, unique checkpoints and split provenance intact. Do not turn
+Keep source images, active checkpoints and split provenance intact. Retain
+historical checkpoints in Git history. Do not turn
 provisional lanes or poses into confirmed measurements or override DQN actions.
 Work only on main with one tested commit per change. Superseded recovery files
 and development plans remain available in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/53c0266bfaa75c7fd51b48cfcbd30be89b08c889).

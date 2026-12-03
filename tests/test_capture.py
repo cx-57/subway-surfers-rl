@@ -5,6 +5,18 @@ import unittest
 import threading
 import numpy as np
 from agent.capture import Frame, LatestFrame
+import json
+from pathlib import Path
+import tempfile
+import cv2
+from agent.capture import VideoRecorder
+import contextlib
+import importlib.util
+import io
+import os
+import signal
+from unittest.mock import patch
+from scripts import gameplay as g
 
 
 class CaptureTests(unittest.TestCase):
@@ -72,16 +84,6 @@ class CaptureTests(unittest.TestCase):
                     raise ValueError("primary")
 
 
-import json
-from pathlib import Path
-import tempfile
-import unittest
-
-import cv2
-import numpy as np
-from agent.capture import VideoRecorder
-
-
 class VideoTests(unittest.TestCase):
     def test_time_resampling_and_readable_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -137,22 +139,6 @@ class VideoTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "primary"):
                     with recorder:
                         raise ValueError("primary")
-
-
-import contextlib
-import importlib.util
-import io
-import json
-import os
-import signal
-from pathlib import Path
-import tempfile
-import unittest
-from unittest.mock import patch
-
-import cv2
-import numpy as np
-from scripts import gameplay as g
 
 
 class Screen:

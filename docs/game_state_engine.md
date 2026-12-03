@@ -47,7 +47,8 @@ required. Use the matching gameplay HUD crop for menu filtering.
 
 - Preserve source-image bytes, reviewed labels, annotation corrections and
   fixed splits; do not promote visually ambiguous frames to negatives.
-- Keep unique model checkpoints and evaluation provenance. Use the matching
+- Keep active and referenced seed checkpoints and evaluation provenance; retired
+  runs remain in Git history. Use the matching
   class order and dataset revision when comparing historical metrics.
 - Prefer simple shared functions over duplicated inference or control logic.
 - Preserve UNKNOWN and explicit validity masks; never manufacture collision

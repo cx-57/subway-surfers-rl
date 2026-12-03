@@ -5,14 +5,26 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-
 import cv2
 import numpy as np
-
 from agent.capture import Frame
 from agent.state import Detection
 from agent.pipeline import Engine, StateLog
 from agent.capture import ReplaySource
+from time import monotonic
+from unittest.mock import Mock
+from agent.pipeline import LiveEngine, screen_lane_candidates
+from agent.pipeline import Engine
+from agent.rl.observation import ObservationEncoder, FIELDS
+from agent.state import Detection, PlayerState
+from agent.state import GameState, PlayerState, Track
+from agent.pipeline import LiveEngine, recommend
+from agent.visualization import render_live
+from copy import deepcopy
+from agent.pipeline import obstacle_lanes, recommend, screen_lane_candidates
+from agent.offline import restore_state
+from agent.rl.observation import FIELDS, ObservationEncoder
+from agent.state import GameState, LaneEstimate, PlayerState, Track
 
 
 class ExampleDetector:
@@ -71,6 +83,21 @@ class PipelineTests(unittest.TestCase):
         for hazard in state.hazards:
             hazard_ids.append(hazard.track_id)
         self.assertEqual(hazard_ids, state.nearby_track_ids)
+
+    def test_missed_track_remains_in_history_but_not_nearby(self):
+        class Detector(ExampleDetector):
+            def detect(self, image, timestamp):
+                return [Detection(1, 0.9, (40, 60, 60, 90), timestamp)] if timestamp == 1.0 else []
+
+        engine = Engine(detector=Detector(), settings={"visual_player": False})
+        image = np.zeros((100, 100, 3), np.uint8)
+        first = engine.process(Frame(image, 1.0, time.monotonic()))
+        second = engine.process(Frame(image, 1.1, time.monotonic()))
+        self.assertEqual(first.nearby_track_ids, [first.tracks[0].id])
+        self.assertEqual(second.tracks[0].id, first.tracks[0].id)
+        self.assertTrue(second.tracks[0].missed)
+        self.assertEqual(second.nearby_track_ids, [])
+        self.assertEqual(second.hazards, [])
 
     def test_freshness_limit_is_shared_with_hazards_and_policy(self):
         engine = Engine(detector=ExampleDetector(), settings={"max_observation_age": 1.0})
@@ -146,17 +173,6 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(log.read_text(), "keep")
 
 
-import unittest
-from time import monotonic
-from unittest.mock import Mock
-import numpy as np
-from agent.capture import Frame
-from agent.pipeline import LiveEngine, screen_lane_candidates
-from agent.pipeline import Engine
-from agent.rl.observation import ObservationEncoder, FIELDS
-from agent.state import Detection, PlayerState
-
-
 class HorizontalLaneTests(unittest.TestCase):
     def test_both_paths_encode_horizontal_lanes_without_rail_extraction(self):
         for cls in (Engine, LiveEngine):
@@ -189,18 +205,6 @@ class HorizontalLaneTests(unittest.TestCase):
         engine = Engine(Mock(last_timings={}), settings={'automatic_geometry': True})
         self.assertFalse(hasattr(engine, 'auto_geometry'))
         self.assertFalse(hasattr(engine, 'provisional_geometry'))
-
-
-import unittest
-from time import monotonic
-from unittest.mock import Mock
-
-import numpy as np
-
-from agent.capture import Frame
-from agent.state import GameState, PlayerState, Track
-from agent.pipeline import LiveEngine, recommend
-from agent.visualization import render_live
 
 
 class LiveInferenceTests(unittest.TestCase):
@@ -348,17 +352,6 @@ class LiveInferenceTests(unittest.TestCase):
         drawn = render_live(image, state, toggles={"status": False, "player": False})
         np.testing.assert_array_equal(drawn, image)
         self.assertFalse(np.shares_memory(drawn, image))
-
-
-from copy import deepcopy
-import json
-from pathlib import Path
-import unittest
-
-from agent.pipeline import obstacle_lanes, recommend, screen_lane_candidates
-from agent.offline import restore_state
-from agent.rl.observation import FIELDS, ObservationEncoder
-from agent.state import GameState, LaneEstimate, PlayerState, Track
 
 
 CASES = json.loads((Path(__file__).parent / "fixtures/train_lane_cases.json").read_text())["cases"]

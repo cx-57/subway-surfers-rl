@@ -79,9 +79,11 @@ class Engine:
         active = tracks
         nearby_ids = None
         if self.distance_filter:
+            # Retain missed tracks for uncertainty/history, not current nearby counts.
+            observed = [track for track in tracks if not track.missed]
             predictions = [dict(class_id=track.class_id, confidence=track.confidence, xyxy=track.bbox)
-                           for track in tracks]
-            active = [tracks[index] for index in nearby_indexes(predictions, shape)]
+                           for track in observed]
+            active = [observed[index] for index in nearby_indexes(predictions, shape)]
             nearby_ids = [track.id for track in active]
         hazards = self.hazards.estimate(active, player, shape, age, valid)
         visibility = self.calibration.get("lane_visibility", {}).get(

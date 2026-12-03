@@ -7,9 +7,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
-
 from agent.offline import (build_report, compare_replay, distribution, evaluation_report,
                            markdown_report, observation_report)
+from scripts.review import encounter_timings, reviewed_encounters, reviewed_frames
+from tempfile import TemporaryDirectory
+from scripts.review import load_attempt, timing_range
 
 
 def frame(timestamp=1, age=.1):
@@ -143,11 +145,6 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 2)
 
 
-import unittest
-
-from scripts.review import encounter_timings, reviewed_encounters, reviewed_frames
-
-
 class EncounterTimingsTests(unittest.TestCase):
     def test_reviewed_pass_preserves_motion_and_warning_uncertainty(self):
         marks = [{
@@ -195,14 +192,6 @@ class EncounterTimingsTests(unittest.TestCase):
             (4, 0, 1, 2, 2.5, "LEFT", 80),
             (5, 0, 1, None, None, None, None),
         ])
-
-
-import json
-from pathlib import Path
-from tempfile import TemporaryDirectory
-import unittest
-
-from scripts.review import load_attempt, timing_range
 
 
 class AvoidanceTrialTests(unittest.TestCase):

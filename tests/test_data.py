@@ -5,8 +5,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-
 from scripts import train
+import cv2
+import numpy as np
+from agent.detection import CLASS_NAMES
+from scripts.prepare_data import integrate, label_rows
 
 
 class DatasetTests(unittest.TestCase):
@@ -118,14 +121,6 @@ class DatasetTests(unittest.TestCase):
                 train.prepare_data(batch, output)
 
 
-import json
-from pathlib import Path
-import tempfile
-import unittest
-
-from scripts import train
-
-
 class TrainingDataTests(unittest.TestCase):
     def test_cleaned_dataset_preserves_selected_frames_without_resampling(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -217,18 +212,6 @@ class TrainingDataTests(unittest.TestCase):
             (batch / "manifest.json").write_text(json.dumps({"frames": []}))
             with self.assertRaises(ValueError):
                 train.prepare_data(batch, Path(folder) / "training")
-
-
-import hashlib
-import json
-from pathlib import Path
-import tempfile
-import unittest
-
-import cv2
-import numpy as np
-from agent.detection import CLASS_NAMES
-from scripts.prepare_data import integrate, label_rows
 
 
 class PrepareObstaclesTests(unittest.TestCase):

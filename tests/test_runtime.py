@@ -9,10 +9,14 @@ from time import monotonic
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-
 import numpy as np
 from agent.capture import Frame
 from agent.runtime import Metrics, live_arguments, run
+from agent.runtime import ControlValidation, read_schedule
+from agent.state import GameState
+from agent import detection
+from agent.player_vision import LearnedPlayerLocalizer
+from agent.runtime import run
 
 
 class EmptyDetector:
@@ -228,16 +232,6 @@ class RuntimeTests(unittest.TestCase):
             self.assertIsNone(report["video"])
 
 
-import json
-from pathlib import Path
-import tempfile
-import unittest
-from unittest.mock import patch
-
-from agent.runtime import ControlValidation, read_schedule
-from agent.state import GameState
-
-
 class ControlValidationTests(unittest.TestCase):
     def test_timed_trial_stops_if_gameplay_hud_disappears(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -355,24 +349,6 @@ class ControlValidationTests(unittest.TestCase):
                 events.append(json.loads(x))
             self.assertEqual(sum(x["event"] == "command" for x in events), 1)
             self.assertFalse(events[-1]["sent"])
-
-
-from contextlib import redirect_stdout
-import io
-import json
-from pathlib import Path
-import tempfile
-from time import monotonic
-from types import SimpleNamespace
-import unittest
-from unittest.mock import patch
-
-import numpy as np
-
-from agent import detection
-from agent.capture import Frame
-from agent.player_vision import LearnedPlayerLocalizer
-from agent.runtime import run
 
 
 class RecordingDetector:

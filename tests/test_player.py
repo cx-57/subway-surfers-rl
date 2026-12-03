@@ -3,6 +3,12 @@
 import unittest
 from agent.player import PlayerEstimator, PlayerLaneTracker
 from agent.state import GameState
+import cv2
+import numpy as np
+from agent.player import PlayerMovementTracker
+import tempfile
+from pathlib import Path
+from agent.player_vision import PlayerLocalizer
 
 
 class PlayerTests(unittest.TestCase):
@@ -226,12 +232,6 @@ class PlayerTests(unittest.TestCase):
         estimator = PlayerEstimator(config, visual=False)
         self.assertEqual(estimator.update(None, 1, "session_a/frame.jpg").lane, 1)
         self.assertIsNone(estimator.update(None, 2, "session_b/frame.jpg").lane)
-
-
-import unittest
-import cv2
-import numpy as np
-from agent.player import PlayerMovementTracker
 
 
 def actor(pose='upright', bottom=220, scale=1):
@@ -494,14 +494,6 @@ class LaneChangePoseTests(unittest.TestCase):
         self.assertEqual(tracker.update(image, 1.2, obs)['movement'], 'JUMPING')
         image, obs = self.shifted_actor(140, -20)
         self.assertEqual(tracker.update(image, 1.3, obs)['movement'], 'JUMPING')
-
-
-import tempfile
-import unittest
-from pathlib import Path
-import cv2
-import numpy as np
-from agent.player_vision import PlayerLocalizer
 
 
 class PlayerVisionTests(unittest.TestCase):

@@ -3,6 +3,17 @@
 import unittest
 from agent.diagnostics import Geometry
 from agent.state import Detection
+from agent.diagnostics import HazardEstimator
+from agent.state import Track, LaneEstimate, PlayerState
+from agent.diagnostics import ShadowPolicy
+from agent.state import GameState, PlayerState, Hazard, Track, LaneEstimate
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+from agent.state import GameState, Track, LaneEstimate, Hazard
+from agent.visualization import render, toggle_key
+from scripts.calibrate_lanes import calibration_config, collect_points
 
 
 def calibration(**extra):
@@ -189,11 +200,6 @@ class GeometryTests(unittest.TestCase):
         self.assertIsNone(g.lane_centers(None))
 
 
-import unittest
-from agent.diagnostics import HazardEstimator
-from agent.state import Track, LaneEstimate, PlayerState
-
-
 def track(lane=1, **kwargs):
     return Track(
         1,
@@ -266,11 +272,6 @@ class HazardTests(unittest.TestCase):
         t.history = [(0, (0, 0, 20, 85)), (1, (0, 0, 20, 80))]
         h = HazardEstimator().estimate([t], PlayerState(1, "RUNNING"), (100, 100), 0, True)[0]
         self.assertEqual(h.urgency, "UNKNOWN")
-
-
-import unittest
-from agent.diagnostics import ShadowPolicy
-from agent.state import GameState, PlayerState, Hazard, Track, LaneEstimate
 
 
 def state():
@@ -355,18 +356,6 @@ class PolicyTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 ShadowPolicy(config)
-
-
-import tempfile
-import unittest
-from pathlib import Path
-from unittest.mock import patch
-
-import numpy as np
-
-from agent.state import GameState, Track, LaneEstimate, Hazard
-from agent.visualization import render, toggle_key
-from scripts.calibrate_lanes import calibration_config, collect_points
 
 
 class VisualizationTests(unittest.TestCase):

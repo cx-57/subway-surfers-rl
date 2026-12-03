@@ -6,10 +6,15 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-
 import numpy as np
-
 from scripts.distance_map import operating_counts, transform, validation_frames
+from agent.detection import CONFIDENCE, live_detection_accepted, default_device
+from scripts.distance_map import score_records
+from scripts.distance_map import match_objects, write_json, check_coverage, complete_nms
+from types import SimpleNamespace
+from agent.detection import Detector
+from agent.state import Detection
+from agent.detection import ObstacleTracker
 
 
 class BenchmarkDetectionTests(unittest.TestCase):
@@ -33,6 +38,17 @@ class BenchmarkDetectionTests(unittest.TestCase):
                 frames, absent = validation_frames(dataset)
                 self.assertEqual(frames, [(image, label)])
                 self.assertEqual(absent, ["missing.jpg"])
+                label.write_text("0 0.5 0.5 0.3 0.2\n")
+                with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                    validation_frames(dataset)
+                label.write_bytes(b"0 0.5 0.5 0.2 0.2\r\n")
+                (root / "val.txt").write_text("./images/source.jpg\n./images/source.jpg\n")
+                with self.assertRaisesRegex(ValueError, "Duplicate validation"):
+                    validation_frames(dataset)
+                (root / "val.txt").write_text("./images/source.jpg\n")
+                with self.assertRaisesRegex(ValueError, "coverage"):
+                    validation_frames(dataset)
+                (root / "val.txt").write_text("./images/source.jpg\n./images/missing.jpg\n")
                 image.write_bytes(b"changed pixels")
                 with self.assertRaisesRegex(ValueError, "hash mismatch"):
                     validation_frames(dataset)
@@ -55,11 +71,6 @@ class BenchmarkDetectionTests(unittest.TestCase):
             self.assertEqual(result.shape, image.shape)
             self.assertEqual(result.dtype, np.uint8)
             np.testing.assert_array_equal(image, original)
-
-
-import unittest
-from unittest.mock import patch
-from agent.detection import CONFIDENCE, live_detection_accepted, default_device
 
 
 class LiveDetectionOperatingPointTests(unittest.TestCase):
@@ -87,12 +98,6 @@ class LiveDetectionOperatingPointTests(unittest.TestCase):
             self.assertFalse(live_detection_accepted(class_id, float('nan')))
 
 
-from pathlib import Path
-import unittest
-from unittest.mock import patch
-from scripts.distance_map import score_records
-
-
 class DistanceMapTests(unittest.TestCase):
     def test_ap_sweeps_below_live_cutoff_and_excludes_distant_objects(self):
         record = dict(
@@ -107,6 +112,17 @@ class DistanceMapTests(unittest.TestCase):
         self.assertGreater(result["per_class"]["1"]["ap50"], 0.99)
         self.assertEqual(result["per_class"]["1"]["objects"], 1)
         self.assertNotIn("2", result["per_class"])
+
+    def test_distance_evaluation_rejects_missing_images_before_loading_model(self):
+        from scripts import distance_map
+
+        with patch.object(distance_map, "validation_frames", return_value=([], ["missing.jpg"])), \
+             tempfile.TemporaryDirectory() as folder, patch("ultralytics.YOLO") as load:
+            dataset = Path(folder) / "dataset.yaml"
+            dataset.write_text(json.dumps({"val": "val.txt"}))
+            with self.assertRaisesRegex(ValueError, "Incomplete validation set"):
+                distance_map.evaluate_distance(Path(folder) / "model.pt", dataset)
+            load.assert_not_called()
 
     def test_unmatched_nearby_prediction_counts_as_false_positive(self):
         record = dict(
@@ -139,33 +155,7 @@ class DistanceMapTests(unittest.TestCase):
         evaluate.assert_called_once_with(Path("custom.pt"), Path("custom.yaml"))
 
 
-import unittest
-import tempfile
-from pathlib import Path
-import json
-import numpy as np
-from scripts.distance_map import match_objects, write_json, predict_frames, check_coverage, complete_nms
-
-
 class MatchingTests(unittest.TestCase):
-    def test_barrier_strokes_only_recommend_for_confident_nearby_barriers(self):
-        from scripts.distance_map import barrier_strokes
-
-        boxes = [
-            dict(class_id=1, confidence=0.8, xyxy=[300, 500, 450, 700]),
-            dict(class_id=2, confidence=0.9, xyxy=[600, 500, 750, 700]),
-            dict(class_id=0, confidence=0.9, xyxy=[100, 300, 500, 800]),
-            dict(class_id=1, confidence=0.49, xyxy=[300, 500, 450, 700]),
-            dict(class_id=2, confidence=0.9, xyxy=[600, 200, 650, 300]),
-        ]
-        self.assertEqual(
-            barrier_strokes(boxes, (800, 1200)),
-            [
-                dict(prediction_index=0, key="up", action="jump"),
-                dict(prediction_index=1, key="down", action="roll"),
-            ],
-        )
-
     def test_proximity_waits_for_exposed_barrier_but_rejects_low_confidence(self):
         from scripts.distance_map import nearby_indexes
 
@@ -212,45 +202,11 @@ class MatchingTests(unittest.TestCase):
             with complete_nms():
                 LOGGER.warning("NMS time limit 2.100s exceeded")
 
-    def test_nms_timeout_is_an_execution_error(self):
-        from ultralytics.utils import LOGGER
-
-        class TimedOutModel:
-            def predict(self, *args, **kwargs):
-                LOGGER.warning("NMS time limit 2.100s exceeded")
-                yield None
-
-        with self.assertRaisesRegex(RuntimeError, "Incomplete NMS"):
-            list(predict_frames(TimedOutModel(), Path("unused.txt"), "cpu"))
-
     def test_missing_duplicate_and_unexpected_predictions_are_rejected(self):
         check_coverage(["a.jpg", "b.jpg"], ["b.jpg", "a.jpg"])
         for seen in [["a.jpg"], ["a.jpg", "a.jpg"], ["a.jpg", "c.jpg"]]:
             with self.subTest(seen=seen), self.assertRaises(ValueError):
                 check_coverage(["a.jpg", "b.jpg"], seen)
-
-    def test_file_source_honors_two_image_batch_limit(self):
-        import cv2
-        from ultralytics.data.build import load_inference_source
-
-        sizes = []
-
-        class LoaderModel:
-            def predict(self, source, **kwargs):
-                loader = load_inference_source(source, batch=kwargs["batch"])
-                sizes.append(loader.bs)
-                return loader
-
-        with tempfile.TemporaryDirectory() as folder:
-            images = []
-            for n in range(3):
-                path = Path(folder) / f"{n}.jpg"
-                cv2.imwrite(str(path), np.zeros((16, 24, 3), np.uint8))
-                images.append(str(path))
-            listing = Path(folder) / "images.txt"
-            listing.write_text("\n".join(images) + "\n")
-            list(predict_frames(LoaderModel(), listing, "cpu"))
-            self.assertEqual(sizes, [2])
 
     def test_numpy_metric_scalars_are_saved_as_numbers(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -284,14 +240,6 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(match_objects(truth, predictions), ([None], [0]))
         self.assertEqual(match_objects([], predictions), ([], [0]))
         self.assertEqual(match_objects(truth, []), ([None], []))
-
-
-import tempfile
-import unittest
-from unittest.mock import patch
-from types import SimpleNamespace
-import numpy as np
-from agent.detection import Detector
 
 
 class Array:
@@ -421,11 +369,6 @@ class PerceptionTests(unittest.TestCase):
             detector.detect(np.zeros((30, 40, 3), dtype=np.uint8), 0)
             self.assertEqual(detector.device, "cpu")
             self.assertIn("MPS", detector.fallback_reason)
-
-
-import unittest
-from agent.state import Detection
-from agent.detection import ObstacleTracker
 
 
 class TrackingTests(unittest.TestCase):

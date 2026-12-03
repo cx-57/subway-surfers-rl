@@ -3,6 +3,8 @@
 import unittest
 import numpy as np
 from agent.state import GameState, Track, LaneEstimate, Hazard, PlayerState, OBSERVATION_FIELDS, OBSERVATION_SCHEMA_VERSION
+from agent.state import GameState, LaneEstimate, PlayerState, Track
+from agent.rl.observation import FIELDS, GLOBAL_FIELDS, SLOT_FIELDS, ObservationEncoder
 
 
 class StateTests(unittest.TestCase):
@@ -95,12 +97,6 @@ class StateTests(unittest.TestCase):
         values = dict(zip(OBSERVATION_FIELDS, state.to_vector()))
         self.assertGreater(values["unknown_lane_tracks"], 0)
         self.assertEqual(values["lane0.slot0.present"], 0)
-
-
-import unittest
-import numpy as np
-from agent.state import GameState, LaneEstimate, PlayerState, Track
-from agent.rl.observation import FIELDS, GLOBAL_FIELDS, SLOT_FIELDS, ObservationEncoder
 
 
 def state(timestamp, box=(40, 55, 60, 85)):

@@ -117,14 +117,10 @@ leaks before publishing labels. It preserves explicit selections without samplin
 them again. A removed/excluded annotation is removed from the active curated
 split while its raw screenshot remains intact.
 
-The retained `barriers_640` checkpoint still has the original three classes.
-A subsequent 12-epoch run produced `models/training/weights/best.pt` with all six
-classes (saved-checkpoint validation mAP50 0.6386, mAP50-95 0.40699). Use the new
-checkpoint explicitly for live observation:
-
-```bash
-.venv/bin/python scripts/observe_live.py --checkpoint models/training/weights/best.pt
-```
+The retained `barriers_640` seed has the original three classes.
+The historical six-class run (mAP50 0.6386, mAP50-95 0.40699) and its checkpoint
+are preserved in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/cd49e7417e34ca0ac3969fcec9e21d2b1c6d090a/models/training);
+the active observer uses the seven-class detector.
 
 For the historical six-class detector only, start another training run with:
 
@@ -132,7 +128,8 @@ For the historical six-class detector only, start another training run with:
 .venv/bin/python scripts/train.py
 ```
 
-Existing checkpoints remain intact. The script prints the new checkpoint path.
+This legacy command writes a new local training run. The script prints its
+checkpoint path. Use the seven-class combined workflow for the active model.
 Earlier mAP reports refer to older labels/class sets and are historical results.
 
 Record additional clips with `.venv/bin/python scripts/gameplay.py`: 10 FPS target,
