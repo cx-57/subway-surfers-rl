@@ -13,10 +13,7 @@ from .state import Detection, LaneEstimate
 
 
 def _finite(values):
-    for value in values:
-        if not math.isfinite(value):
-            return False
-    return True
+    return all(math.isfinite(value) for value in values)
 
 
 class Geometry:
@@ -95,10 +92,8 @@ class Geometry:
         for a, b in zip(self.rows, self.rows[1:]):
             if a[0] <= y_norm <= b[0]:
                 weight = (y_norm - a[0]) / (b[0] - a[0])
-                centers = []
-                for index in (1, 2, 3):
-                    centers.append(a[index] + weight * (b[index] - a[index]))
-                return centers
+                # Interpolate the three measured lane centers at this depth.
+                return [a[index] + weight * (b[index] - a[index]) for index in (1, 2, 3)]
         return None
 
     @staticmethod

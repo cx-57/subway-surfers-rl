@@ -5,7 +5,7 @@ import math
 
 from .detection import CLASS_NAMES, RAMP_TRAIN_ID
 
-# v2 includes all six classes; do not interpret 113-value v1 logs as v2.
+# Diagnostic log schema only; RL uses the separate 244-feature encoder.
 OBSERVATION_SCHEMA_VERSION = 3
 
 ACTIONS = ("NO_OP", "LEFT", "RIGHT", "JUMP", "ROLL")
@@ -31,10 +31,11 @@ GLOBAL_FIELDS = (
     "missing_tracks",
 )
 # Preserve unlocated detections without inventing lane occupancy.
-for name in CLASS_NAMES:
-    GLOBAL_FIELDS += (f"unlocated.{name}",)
-for lane in range(3):
-    GLOBAL_FIELDS += (f"lane{lane}.visible", f"lane{lane}.visibility_known")
+GLOBAL_FIELDS += tuple(f"unlocated.{name}" for name in CLASS_NAMES)
+GLOBAL_FIELDS += tuple(
+    f"lane{lane}.{field}"
+    for lane in range(3) for field in ("visible", "visibility_known")
+)
 SLOT_FIELDS = (
     "present",
     "observed",
@@ -54,15 +55,13 @@ SLOT_FIELDS = (
     "urgency_known",
     "association_known",
 )
-# Keep this ordering fixed: saved logs and future RL inputs use the same schema.
+# Keep the 137 legacy diagnostic fields in their original order.
 observation_fields = list(GLOBAL_FIELDS)
-for action in ACTIONS:
-    observation_fields.append("available." + action)
-for lane in range(3):
-    for slot in range(2):
-        for name in SLOT_FIELDS:
-            observation_fields.append(f"lane{lane}.slot{slot}.{name}")
-# Keep the 137 legacy fields in their original order.
+observation_fields += ["available." + action for action in ACTIONS]
+observation_fields += [
+    f"lane{lane}.slot{slot}.{name}"
+    for lane in range(3) for slot in range(2) for name in SLOT_FIELDS
+]
 observation_fields += [
     "player.screen_left",
     "player.screen_center",
@@ -201,7 +200,8 @@ class GameState:
         unknown_tracks = 0
         missing_tracks = 0
         unlocated_counts = [0] * len(CLASS_NAMES)
-        hazards = {}
+        # Map hazard metadata by track ID for slot encoding below.
+        hazards = {hazard.track_id: hazard for hazard in self.hazards}
         for track in self.tracks:
             class_id = 0 if track.class_id == RAMP_TRAIN_ID else track.class_id
             if not _known_lane(track):
@@ -210,8 +210,6 @@ class GameState:
                     unlocated_counts[class_id] += 1
             if track.missed:
                 missing_tracks += 1
-        for hazard in self.hazards:
-            hazards[hazard.track_id] = hazard
         values += [
             float(player.movement in MOVEMENTS),
             float(player.transitioning is True),
@@ -235,11 +233,11 @@ class GameState:
         for action in ACTIONS:
             values.append(float(action in self.available_actions))
         for lane in range(3):
-            tracks = []
-            for track in self.tracks:
-                if _known_lane(track) and track.lane.candidates[0] == lane:
-                    tracks.append(track)
-            tracks.sort(key=_nearest_first)
+            tracks = sorted(
+                (track for track in self.tracks
+                 if _known_lane(track) and track.lane.candidates[0] == lane),
+                key=_nearest_first,
+            )
             for slot in range(2):
                 if slot >= len(tracks):
                     values += [0.0] * len(SLOT_FIELDS)

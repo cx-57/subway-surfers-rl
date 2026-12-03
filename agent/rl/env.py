@@ -75,14 +75,11 @@ class SubwayEnv(gym.Env):
         return observation, self._info(sample)
 
     def _info(self, sample):
-        visible_obstacles = 0
-        nearby_obstacles = 0
+        # Stale tracks must not inflate the episode's visible-obstacle counts.
+        visible = [track for track in sample.state.tracks if not track.missed]
         nearby_ids = set(sample.state.nearby_track_ids or [])
-        for track in sample.state.tracks:
-            if not track.missed:
-                visible_obstacles += 1
-                if track.id in nearby_ids:
-                    nearby_obstacles += 1
+        visible_obstacles = len(visible)
+        nearby_obstacles = sum(track.id in nearby_ids for track in visible)
         return dict(observation_timestamp=sample.state.timestamp,
                     observation_age=sample.state.observation_age,
                     visible_obstacles=visible_obstacles, nearby_obstacles=nearby_obstacles,

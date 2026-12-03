@@ -52,8 +52,11 @@ def load_model(path, env=None, replay=None):
             raise ValueError("Replay must have its original .replay.pkl name and schema sidecar")
         require_schema(replay.with_name(replay.name.removesuffix(".replay.pkl") + ".schema.json"))
     model = DQN.load(path, env=env, device="cpu")
-    if (tuple(model.observation_space.shape) != tuple(schema()["shape"])
-            or model.action_space.n != len(schema()["actions"])):
+    # A model and replay buffer must both match the same encoder contract.
+    expected = schema()
+    shape, actions = tuple(expected["shape"]), len(expected["actions"])
+    if (tuple(model.observation_space.shape) != shape
+            or model.action_space.n != actions):
         raise ValueError("Model observation dimensions do not match this RL encoder")
     if replay is not None:
         with Path(replay).open("rb") as stream:
@@ -63,8 +66,8 @@ def load_model(path, env=None, replay=None):
                 model.load_replay_buffer(stream)
         else:
             model.load_replay_buffer(replay)
-        if (tuple(model.replay_buffer.observation_space.shape) != tuple(schema()["shape"])
-                or model.replay_buffer.action_space.n != len(schema()["actions"])):
+        if (tuple(model.replay_buffer.observation_space.shape) != shape
+                or model.replay_buffer.action_space.n != actions):
             raise ValueError("Replay observation dimensions do not match this RL encoder")
     return model
 
@@ -189,12 +192,10 @@ def evaluate(env, model, output, episodes=5, seed=1000):
     summary = dict(episodes_per_policy=episodes,
                    caveat="Live browser resets are not seeded game states; survival is UI-detector dependent.")
     for policy in ("random", "dqn"):
-        survival, rewards, truncations = [], [], 0
-        for row in rows:
-            if row["policy"] == policy:
-                survival.append(row["survival_seconds"])
-                rewards.append(row["reward"])
-                truncations += row["truncated"]
+        group = [row for row in rows if row["policy"] == policy]
+        survival = [row["survival_seconds"] for row in group]
+        rewards = [row["reward"] for row in group]
+        truncations = sum(row["truncated"] for row in group)
         summary[policy] = dict(mean_survival_seconds=float(np.mean(survival)),
                                std_survival_seconds=float(np.std(survival)),
                                mean_reward=float(np.mean(rewards)), truncations=truncations)

@@ -87,15 +87,10 @@ class Metrics:
             import psutil
 
             rss_bytes = psutil.Process().memory_info().peak_wset
-        means = {}
-        medians = {}
-        warm_means = {}
-        for name, total in self.total.items():
-            means[name] = total / self.count
-        for name, samples in self.samples.items():
-            medians[name] = statistics.median(samples)
-        for name, total in self.warm_total.items():
-            warm_means[name] = total / (self.count - 3)
+        # The first three frames are excluded from steady-state timing.
+        means = {name: total / self.count for name, total in self.total.items()}
+        medians = {name: statistics.median(samples) for name, samples in self.samples.items()}
+        warm_means = {name: total / (self.count - 3) for name, total in self.warm_total.items()}
         return dict(
             processed_frames=self.count,
             elapsed_seconds=elapsed,

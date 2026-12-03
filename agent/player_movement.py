@@ -124,10 +124,12 @@ class PlayerMovementTracker:
         upright = upright_identity or (
             recent_body and white >= 0.25 and self.jump_started is not None
         )
-        strong_roll = (red >= 0.075 and white < 0.22 and appearance['white'] >= 0.04
-                       and appearance['rotated'] and not appearance['coin_cover'])
-        continued_roll = (self.roll_seen is not None and 0 <= timestamp - self.roll_seen <= 0.25
-                          and red >= 0.025 and white < 0.22 and not appearance['coin_cover']
+        # Both roll entry and continuation reject upright caps and coin occlusion.
+        roll_pose = white < 0.22 and not appearance['coin_cover']
+        strong_roll = (roll_pose and red >= 0.075 and appearance['white'] >= 0.04
+                       and appearance['rotated'])
+        continued_roll = (roll_pose and red >= 0.025
+                          and self.roll_seen is not None and 0 <= timestamp - self.roll_seen <= 0.25
                           and (appearance['rotated'] or recent_body and (
                               not appearance['body_component'] or red >= 0.15)))
         if upright_identity or blue >= 0.04 and (strong_roll or continued_roll):
@@ -137,7 +139,8 @@ class PlayerMovementTracker:
                       method='visual cap orientation and temporal box motion',
                       reason='Appearance or temporal evidence insufficient')
         if strong_roll or continued_roll:
-            if strong_roll or continued_roll and red >= 0.15 and blue >= 0.04:
+            # Weak continuation alone must not refresh the roll evidence window.
+            if strong_roll or (red >= 0.15 and blue >= 0.04):
                 self.roll_seen = timestamp
             self.standing_streak = 0
             self.jump_started = None

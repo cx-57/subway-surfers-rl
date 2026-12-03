@@ -420,10 +420,7 @@ class PlayerLocalizer:
                         max(0, y - th // 2) : y + th // 2 + 1, max(0, x - tw // 2) : x + tw // 2 + 1
                     ] = -1
 
-        def match_score(candidate):
-            return candidate[0]
-
-        candidates.sort(key=match_score, reverse=True)
+        candidates.sort(key=lambda candidate: candidate[0], reverse=True)
         if not candidates:
             self.last_diagnostics["reason"] = "No player template fits reviewed screen-lane corridor"
             return None
@@ -447,10 +444,8 @@ class PlayerLocalizer:
             and margin >= self.config.get("margin_threshold", 0.07)
             else "weak or spatially ambiguous correlation"
         )
-        original_box = []
-        for coordinate in box:
-            original_box.append(float(coordinate / ratio))
-        original_box = tuple(original_box)
+        # Convert the winning match back to the original frame coordinates.
+        original_box = tuple(float(coordinate / ratio) for coordinate in box)
         self.last_diagnostics = dict(
             reason=reason,
             score=score,

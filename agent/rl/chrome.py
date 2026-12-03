@@ -259,6 +259,13 @@ class ChromeBackend:
     def _small_image(image):
         return cv2.resize(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), (80, 45))
 
+    def _moving(self, current, previous):
+        """Use the same normalized frame-change threshold for reset and play."""
+        if previous is None:
+            return False
+        delta = np.abs(current.astype(np.float32) - previous.astype(np.float32)).mean() / 255
+        return bool(delta > self.config.get("motion_threshold", 0.005))
+
     def _wait_for_ui(self, detector, label, deadline, require_motion=False, alternative=None):
         print(f"RESET: waiting for {label}; ads/loading are excluded from the episode.", flush=True)
         detector.reset()
@@ -274,10 +281,7 @@ class ChromeBackend:
                 if already_at_menu:
                     return None
             small = self._small_image(frame.image)
-            moving = False
-            if previous is not None:
-                delta = np.abs(small.astype(np.float32) - previous.astype(np.float32)).mean() / 255
-                moving = delta > self.config.get("motion_threshold", 0.005)
+            moving = self._moving(small, previous)
             previous = small
             if matched and (moving or not require_motion):
                 return frame
@@ -339,10 +343,7 @@ class ChromeBackend:
         frame, state = self._process_fresh(frame)
         self.last_gameplay_timestamp = state.timestamp
         small = self._small_image(frame.image)
-        moving = False
-        if self.last_image is not None:
-            delta = np.abs(small.astype(np.float32) - self.last_image.astype(np.float32)).mean() / 255
-            moving = bool(delta > self.config.get("motion_threshold", 0.005))
+        moving = self._moving(small, self.last_image)
         if moving:
             self.last_motion = frame.timestamp
         self.last_image = small

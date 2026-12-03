@@ -6,8 +6,8 @@
   capture and offline replay.
 - `detection.py`, `perception.py`: shared detector defaults, class mapping,
   proximity thresholds, retained YOLO instance and incomplete-NMS checks.
-- `tracking.py`, `player.py`, `player_vision.py`: bounded timestamp-based
-  obstacle tracks and visual player localization.
+- `tracking.py`, `player.py`, `player_vision.py`, `player_movement.py`: bounded
+  obstacle tracks, player localization, provisional lanes and movement estimates.
 - `geometry.py`: explicit scoped, reviewed calibration for offline replay;
   no automatic rail extraction or optical rail transport.
 - `pipeline.py`: detailed perception engine, used by replay and RL; automatic
@@ -35,9 +35,9 @@ versioned contract.
 ## Evidence and calibration
 
 Screen-space lane estimates, pixel approach velocity and proximity are
-provisional; they are not calibrated collision timing. Train footprints,
-automatic roll/jump classification and reliable player ground contact remain
-unverified. A requested key does not prove a movement occurred.
+provisional; they are not calibrated collision timing. Train footprints and reliable ground contact remain unverified.
+Running, jumping and rolling estimates exist but lack independent accuracy
+measurements. A requested key does not prove a movement occurred.
 The [validation report](perception_validation.md) records the actual evidence.
 
 The detailed replay engine supports scoped manual calibration, optional

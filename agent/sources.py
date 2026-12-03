@@ -25,15 +25,9 @@ class ReplaySource:
             raise FileNotFoundError(f"Recording folder not found: {folder}")
         if start < 1 or step < 1 or (limit is not None and limit < 1):
             raise ValueError("Replay start, step and limit must be positive")
-        paths = list(self.folder.glob("frame_*.jpg"))
-        paths.sort(key=frame_number)
-        self.paths = []
-        for path in paths:
-            if frame_number(path) >= start:
-                self.paths.append(path)
-        self.paths = self.paths[::step]
-        if limit is not None:
-            self.paths = self.paths[:limit]
+        # Sort numerically, then apply the same frame selection as the CLI.
+        paths = sorted(self.folder.glob("frame_*.jpg"), key=frame_number)
+        self.paths = [path for path in paths if frame_number(path) >= start][::step][:limit]
         if not self.paths:
             raise ValueError("No replay frames selected")
         metadata = self.folder / "metadata.json"
