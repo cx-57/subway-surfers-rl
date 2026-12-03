@@ -1,5 +1,106 @@
 # Train lane disagreement review — 2026-12-01
 
+## December 3 validation status
+
+Integration note: upstream main subsequently consolidated lane estimation into
+`agent/lanes.py` and added a temporal guard disabled by default. The perspective
+change was migrated to that shared module; the combined suite passed 285 tests
+with one skipped. Earlier statements about an absent guard refer to the
+pre-integration checkout used for the recorded live comparisons.
+
+### Perspective correction and fresh Chrome comparison
+
+An additional frozen-parameter Chrome run was subsequently reviewed in
+`models/evaluation/chrome_check_1796313558011149000/`: two blocking-train
+encounters, three gameplay frames each (15/20/25), with menus and revive frames
+excluded. Original geometry uniquely matched 5/6; corrected geometry matched
+6/6. Candidate recall was 6/6 for both; the two nearby observations were correct
+for both. Labels and paired results are retained in that folder's existing
+evaluation output. No thresholds were changed after reviewing this run. This
+is encouraging evidence on another run, but two encounters in the same Chrome
+framing cannot rule out overfitting to camera framing or establish all-class
+generalization. Earlier attempts containing ads or only the score screen were
+excluded entirely.
+
+The fixed 0.50 image center mislocated distant middle-rail vehicles as left and
+outer-rail vehicles as middle. A candidate correction shifts the distant center
+to 0.46 and linearly tapers the shift to zero at bottom fraction 0.65. This is
+based on the reviewed capture framing, not an automatically recovered rail map;
+other camera framing remains a generalization risk. Nearby train geometry and
+the observation schema are unchanged. A regression for distant center/right
+positions failed before the change; the full suite then passed 275 tests with
+one skipped.
+
+Fresh Chrome captures are in
+`models/evaluation/chrome_check_1796313367117369000/`. Two runs supplied 16
+visually classified matched observations across blocking trains, ramps and an
+overhead barrier; a third run was excluded from scoring because physical lanes
+were ambiguous. Frames 15/20/25 were reviewed with object IDs but without lane
+prediction text. Both methods were then evaluated on identical captured boxes,
+player states and histories, without further tuning:
+
+| Metric | Previous geometry | Corrected geometry |
+| --- | ---: | ---: |
+| Unique correct / reviewed observations | 7/16 (43.8%) | 12/16 (75.0%) |
+| Candidate recall | 13/16 (81.3%) | 15/16 (93.8%) |
+| Incorrect singletons / reviewed observations | 3/16 | 1/16 |
+| Nearby unique correct | 6/7 | 6/7 |
+
+The remaining nearby error is a ramp under camera/player displacement, present
+in both methods. Ads, menus and opening animations were excluded by visual
+review. Raw labels and paired predictions are in that capture's
+`lane_review.json`. Repeated frames are correlated; this small sample does not
+establish the README acceptance targets, all-class accuracy or generalization.
+
+Fresh Chrome review: nine original gameplay screenshots (frames 15, 20 and 25
+in each of three runs) yielded 22 matched blocking-train observations spanning
+eight run/object IDs. Physical lanes were visually assigned from the tracks and
+vehicle positions with predicted lane text hidden. Current estimates uniquely
+matched in 13/22 (59.1%), retained the correct candidate in 19/22 (86.4%),
+returned singletons in 16/22 (72.7%), and returned incorrect singletons in 3/22
+(13.6%). The six observations passing the actual class-specific nearby gate
+were all uniquely correct (6/6). This tiny correlated subset cannot establish
+95% nearby accuracy or accuracy for other classes. Repeated views of the same
+object are observations, not independent encounters. Raw reviewed labels,
+image hashes and predictions are retained in
+`models/evaluation/chrome_check_1796312724212975000/lane_review.json`.
+The earlier statement below about unsuccessful fresh capture refers to the
+preceding attempts; these later Chrome captures supplied usable gameplay.
+
+The complete baseline regression suite ran 274 tests successfully, with one
+skipped. The six retained reviewed train fixtures were evaluated with both
+methods on identical boxes and player states:
+
+| Metric (six selected development cases) | Screen columns | Current player-relative method |
+| --- | ---: | ---: |
+| Unique correct lane / all reviewed cases | 3/6 | 2/6 |
+| Candidate recall | 3/6 | 6/6 |
+| Singleton coverage | 6/6 | 2/6 |
+| Incorrect singleton / all reviewed cases | 3/6 | 0/6 |
+| Ambiguous outputs | 0/6 | 4/6 |
+
+A repeated in-process microbenchmark (100 calls per case and method) measured
+median calls of approximately 0.0006 ms for columns and 0.0018 ms for the current
+method. This excludes detection, capture, tracking and encoding and does not
+measure live FPS. Only one fixture passes the class-specific nearby gate, so
+these cases cannot establish nearby acceptance or generalization.
+
+There is no experimental obstacle temporal lane guard in this checkout. No
+method C result or default flag can therefore be verified. Live lane assignment
+and the RL fallback both call `agent.pipeline.obstacle_lanes`; the RL encoder
+preserves explicit geometry candidates before applying that fallback. This is
+shared implementation, not a claim that every pipeline produces identical
+states under different calibration or tracking histories.
+
+Available evidence includes 59 videos and 71 state logs. Existing annotation
+files primarily label classes and boxes, rather than per-object physical lanes
+and persistent identities. The required 300 reviewed observations across 100
+distinct encounters have not been completed. Fresh capture attempts in this
+session did not produce usable gameplay, so no new holdout result is claimed.
+Class, distance, player-lane, recording, identity and overflow breakdowns remain
+unmeasured on independently reviewed truth. No algorithm change is justified by
+this small development comparison; all README acceptance targets remain open.
+
 The shared train-lane heuristic now preserves a second provisional candidate when
 the relative positions of a compact nearby train and a stable full-body player
 disagree with fixed screen columns. The result is an ambiguous track in the RL

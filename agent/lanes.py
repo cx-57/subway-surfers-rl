@@ -7,15 +7,17 @@ def screen_lane_candidates(box, shape):
     """Approximate which screen lanes could contain the obstacle."""
     height, width = shape
     center = (box[0] + box[2]) / (2 * width)
+    # Reviewed perspective offset tapers to zero at the train proximity cutoff.
+    lane_center = 0.5 - 0.04 * max(0.0, min(1.0, (0.65 - box[3] / height) / 0.33))
     # Columns converge toward the middle of the image near the horizon.
     spread = 0.20 * max(0.20, min(1.25, (box[3] / height - 0.20) / 0.65))
-    if abs(center - (0.5 - spread / 2)) < 0.012:
+    if abs(center - (lane_center - spread / 2)) < 0.012:
         return (0, 1)
-    if abs(center - (0.5 + spread / 2)) < 0.012:
+    if abs(center - (lane_center + spread / 2)) < 0.012:
         return (1, 2)
-    if center < 0.5 - spread / 2:
+    if center < lane_center - spread / 2:
         return (0,)
-    if center > 0.5 + spread / 2:
+    if center > lane_center + spread / 2:
         return (2,)
     return (1,)
 

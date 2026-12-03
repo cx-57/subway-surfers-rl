@@ -221,6 +221,11 @@ class HorizontalLaneTests(unittest.TestCase):
     def test_horizontal_boundary_preserves_two_candidates(self):
         self.assertEqual(screen_lane_candidates((34, 45, 46, 85), (100, 100)), (0, 1))
 
+    def test_distant_perspective_center_and_nearby_center(self):
+        self.assertEqual(screen_lane_candidates((45, 25, 47, 33), (100, 100)), (1,))
+        self.assertEqual(screen_lane_candidates((48, 25, 55, 37), (100, 100)), (2,))
+        self.assertEqual(screen_lane_candidates((45, 60, 55, 85), (100, 100)), (1,))
+
     def test_legacy_automatic_geometry_setting_does_not_enable_rails(self):
         engine = Engine(Mock(last_timings={}), settings={'automatic_geometry': True})
         self.assertFalse(hasattr(engine, 'auto_geometry'))

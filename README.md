@@ -1,46 +1,25 @@
-# Subway Surfers RL
+# Obstacle Lane Detection — Comprehensive Validation
 
-A vision-based game-playing agent: screen capture → YOLO player/obstacle
-detection → temporal tracking → lane-relative observation v3 → DQN → keyboard.
-The seven-class obstacle detector distinguishes blocking and ramp trains.
-The diagnostic observer is read-only by default; its recommendations never
-override DQN actions.
+Conduct a meticulous evaluation of obstacle lane detection in `subway-surfers-rl`. Prioritize empirical accuracy, generalization, computational efficiency, and consistency with the original vision-based RL architecture.
 
-## Setup
+## 1. Development rules
 
-Use Python 3.12 from the repository root.
+- Work exclusively on `main`. Never create branches. Make at most one commit.
+- Keep the repository clean, organized, and minimal. Do not create unnecessary files, folders, scripts, reports, or duplicate implementations.
+- Reuse existing modules, tests, documentation, and evaluation infrastructure wherever possible. Consolidate related functionality without making files clunky or exceeding 500 lines.
+- Preserve original screenshots, annotations, checkpoints, and meaningful evaluation evidence.
+- Do not modify DQN, the reward function, action space, detector weights, or 244-feature observation schema.
+- Do not introduce speculative heuristics or reintroduce automatic rail reconstruction.
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m unittest discover -v
-```
+## 2. Establish the baseline
 
-On Windows use `.\.venv\Scripts\python.exe` instead. On macOS grant Screen
-Recording permission to the launching terminal/editor. Explicit keyboard-control
-modes also require Accessibility permission (and, for the control check,
-permission to automate System Events).
+Read the README, relevant documentation, existing validation results, and lane-estimation code. Run the complete regression suite.
 
-## Quick commands
+Verify that live observation and RL produce consistent lane estimates and that the experimental temporal guard is disabled by default.
 
-| Task | Command (prefix with `.venv/bin/python`) |
-| --- | --- |
-| Observe live | `scripts/observe.py --duration 60` |
-| Headless video | `scripts/observe.py --duration 60 --headless` |
-| Record original screenshots | `scripts/gameplay.py` |
-| Replay screenshots | `scripts/observe.py replay data/raw/session_YOUR_ID --start 1 --limit 20` |
-| Review observation | `scripts/review.py timeline models/evaluation/engine_live_YOUR_ID` |
-| Evaluate obstacle detection | `scripts/distance.py` |
-| Stress-test detection | `scripts/distance.py benchmark` |
-| Rebuild combined dataset | `scripts/prepare.py combined` |
-| Configure RL capture/UI | `scripts/rl.py setup` |
-| Check RL lifecycle | `scripts/rl.py check` |
-| Train fresh DQN | `scripts/rl.py train --steps 10000` |
-| Evaluate trained DQN | `scripts/rl.py evaluate --model PATH --episodes 5` |
-| Offline recording report | `scripts/review.py report models/evaluation --replay-encoder --output models/evaluation/offline_NEW` |
-| Replay player movement | `scripts/review.py movement models/evaluation/engine_live_YOUR_ID/observation.mp4 --output models/evaluation/player_movement.json` |
+Inspect available gameplay recordings, original screenshots, and state logs before requesting new footage.
 
-### Live observation
+## 3. Evaluate obstacle lane accuracy
 
 Open Subway Surfers in Chrome. Select opposite corners of the gameplay region
 and press Enter; return to Chrome during the 15-second countdown. Keep the
@@ -50,54 +29,34 @@ default annotated MP4 or `--template-player` to compare the template tracker.
 Use `--gameplay-hud config/rl.local.json` with the matching crop to suppress
 diagnostic recommendations when the calibrated gameplay HUD is absent.
 
-The normal observer writes a unique folder under `models/evaluation/`
-containing `states.jsonl`, `observation_schema.json`, `benchmark.json` and
-optionally `observation.mp4` plus its timing sidecar. The observer's 141-value
-diagnostic vector is **not** the RL vector. For keyboard checks, timestamp
-analysis and timed avoidance trials, see [perception validation](docs/validation.md).
+Visually determine physical obstacle lanes from original footage, independently of predicted labels.
 
-### Reinforcement learning
+Target at least 300 reviewed observations across 100 distinct obstacle encounters and several recordings, if sufficient footage exists.
 
-For saved-log summaries and RL feature regression checks that leave your desktop
-free, see [offline evaluation](docs/offline.md). These checks send no
-input and do not require the game to be open.
+Evaluate all seven obstacle classes, prioritizing blocking trains, ramp trains, and barriers. Include:
 
-Run setup for the current Chrome framing. Leave Chrome on the green PLAY
-button on the post-run score screen before running the lifecycle check or
-training; return to Chrome during the countdown. See the
-[RL guide](docs/rl.md) for calibration, reset behavior,
-focus checks and checkpoint commands.
+- All three obstacle and player lanes
+- Different obstacle distances and gameplay speeds
+- Camera movement and player lane changes
+- Jumping, rolling, occlusion, and clipped boxes
+- Multiple simultaneous obstacles
+- Consecutive observations of persistent obstacle IDs
 
-The active RL encoder is **schema v3, revision 1: 244 float32 features**.
-It contains player/global state, two obstacle slots per lane and two
-uncertain-lane slots. DQN chooses NO_OP, LEFT, RIGHT, JUMP or ROLL directly.
-Reward remains survival time minus the death penalty. Earlier v2 and
-unrevisioned v3 models/replay buffers are incompatible; start a fresh run.
-Keep the model, replay and their schema sidecars together. Validate locally
-before a long training run.
+Do not fabricate ground truth or count nearly identical frames as independent encounters. Leave genuinely ambiguous examples unclassified.
 
-## Models and data
+## 4. Compare methods
 
-| Folder | Purpose |
-| --- | --- |
-| `models/class/best.pt` | Active obstacle detector |
-| `models/player/` | Active player detector |
-| `models/class/seed.pt` | Seven-class training seed |
-| `models/evaluation/` | Evaluation outputs and reviewed annotations |
+Evaluate these methods against identical reviewed evidence:
 
-Active checkpoints are named `best.pt`. The retired three-class checkpoint remains in [Git history](https://github.com/cx-57/subway-surfers-rl/blob/2ec48964cb9c0a4210e63ebf64e807f69abea320/models/class/3class.pt). The seven-class dataset
-(`data/combined/dataset.yaml`) contains 805 training and 367 validation frames.
-JPEGs remain local; Git tracks labels, fixed splits and provenance. See
-[dataset instructions](data/README.md). Train the detector with
-`scripts/train.py`; it starts from the seven-class seed and writes a new run.
+A. Original screen-column estimation.
+B. Current player-relative lane estimation.
+C. Experimental temporal lane guard.
 
-## Perception and evidence
+Measure unique-lane accuracy, candidate recall, singleton coverage, incorrect singleton rate, ambiguity, temporal consistency, unknown-slot overflow, and inference latency.
 
-The four core inputs are obstacle class, obstacle lane, proximity and player
-lane. Movement estimates remain optional evidence. Both detectors warm before
-live inference. The live cutoff is 0.50 (pillar 0.80); nearby box bottom/width
-thresholds are 0.55/0.06 for barriers and 0.65/0.12 for trains. Lanes and
-proximity are screen-space estimates, not physical distances or collision times.
+Separate results by obstacle class, proximity, player lane, and recording. Report detection misses and identity errors separately.
+
+Suggested initial acceptance targets:
 
 - Historical nearby mAP50: 75.78%; precision 86.92%, recall 86.37% on 367 frames
   at the uniform 0.50 cutoff.
@@ -108,31 +67,104 @@ proximity are screen-space estimates, not physical distances or collision times.
 - Player pose: partial coverage, no independent accuracy; see [player tracking](docs/player.md).
 - No imitation-learning trainer or validated live DQN performance yet.
 
-The [validation summary](docs/validation.md) links measured results
-and historical evidence. Run local regression tests after any refactor.
+- Nearby unique-lane accuracy: ≥95%
+- Nearby candidate recall: ≥98%
+- Nearby singleton coverage: ≥95%
+- Incorrect singleton rate: ≤2%
+- Additional estimation latency: ≤2 ms
+- All regression tests passing
 
-## Project layout
+Do not confuse candidate recall with actual lane accuracy.
 
-| Path | Purpose |
-| --- | --- |
-| `agent/` | Capture, detection/tracking, player, pipeline and read-only diagnostics |
-| `agent/rl/` | Shared RL observation encoder, environment, Chrome backend and DQN |
-| `scripts/` | Eight command modules for recording, observation, review, training and evaluation |
-| `data/` | Labels, manifests, split definitions and local screenshots |
-| `models/` | Detector weights; local RL and evaluation outputs |
-| `config/` | Player template assets and machine-specific RL configuration |
-| `tests/` | Automated regression and integration tests |
+## 5. Prevent overfitting
 
-Read the [architecture and development rules](docs/engine.md),
-[RL guide](docs/rl.md) and
-[perception validation report](docs/validation.md) before modifying
-the pipeline. Historical [player tracking](docs/player.md) and
-[historical proximity evaluation](https://github.com/cx-57/subway-surfers-rl/blob/cd1d105b8d918241d8132f83b651dc52e10471a4/docs/proximity_results.md) results remain available.
+Separate development footage from independent evaluation footage. Do not tune thresholds against the holdout set.
 
-Keep source images, active checkpoints and split provenance intact. Retain
-historical checkpoints in Git history. Do not turn
-provisional lanes or poses into confirmed measurements or override DQN actions.
-Work only on main with one tested commit per change. Superseded recovery files
-and development plans remain available in [Git history](https://github.com/cx-57/subway-surfers-rl/tree/53c0266bfaa75c7fd51b48cfcbd30be89b08c889).
+Identify systematic failure mechanisms rather than introducing exceptions for individual screenshots. Prefer simple, geometrically justified improvements.
 
-The source modules and command entry points were consolidated without intending to change the observation or action contract. Older command names remain available in [the previous Git revision](https://github.com/cx-57/subway-surfers-rl/tree/530d66cddd2a92cd6cbcf8bea88d3d6e6fdb91c7).
+Only modify the algorithm if evidence demonstrates a meaningful improvement without significant regressions, additional ambiguity, or reduced FPS. Otherwise, retain the baseline.
+
+## 6. Deliverables
+
+Provide a concise but comprehensive report covering:
+
+- Regression results and recording provenance
+- Accuracy metrics and method comparisons
+- Major failure mechanisms, with representative visual examples
+- Computational performance
+- Generalization risks and remaining limitations
+- Recommended next steps
+
+Update existing documentation rather than creating redundant reports. Keep raw evaluation outputs under the existing ignored evaluation directory. Remove disposable artifacts only when they are demonstrably unnecessary.
+
+If additional live gameplay is required, stop and give me precise commands, scenarios, and recording durations.
+
+Be extremely meticulous. Do not prioritize apparent progress over correctness. The objective is reliable, actionable obstacle-lane information for DQN while keeping the entire repository simple, maintainable, and clean.
+
+## December 3 implementation and measured results
+
+The original geometry assumed that the middle rail projects onto the horizontal
+image center at every distance. Visually reviewed Chrome frames showed distant
+middle-rail trains left of that position, causing incorrect left assignments;
+right-rail trains could also be assigned center. The shared screen estimator now
+uses a distant center of 0.46 image width, tapering linearly to 0.50 at box-bottom
+fraction 0.65. This preserves the previous center at nearby train depths.
+Both live observation and the RL fallback use the shared estimator. Explicit
+reviewed geometry retains precedence in RL. DQN, reward, detector weights,
+action space, and the 244-feature schema were not changed. The upstream experimental temporal guard remains disabled by default.
+The live evaluation below predates that upstream integration.
+
+### Live evaluation
+
+All results below use original screenshots captured from live Chrome gameplay
+and AI-assisted visual physical-lane review. Object IDs were shown for matching;
+predicted lane text was hidden during review. Repeated frames from an encounter
+are correlated observations, not independent encounters. Ads, score screens,
+opening animations and revive screens were excluded from scoring.
+
+| Evidence | Exact single-lane matches | Candidate recall | Nearby exact matches |
+| --- | --- | --- | --- |
+| Initial sample, previous geometry: 22 blocking-train observations, 8 encounters | 13/22 (59.1%) | 19/22 (86.4%) | 6/6 |
+| Fresh comparison, previous geometry: 16 observations | 7/16 (43.8%) | 13/16 (81.3%) | 6/7 |
+| Same fresh observations, corrected geometry | 12/16 (75.0%) | 15/16 (93.8%) | 6/7 |
+| Additional frozen-parameter run, previous geometry: 6 observations, 2 encounters | 5/6 (83.3%) | 6/6 | 2/2 |
+| Same additional run, corrected geometry | 6/6 (100%) | 6/6 | 2/2 |
+
+The 16-observation comparison includes blocking trains, ramps and an overhead
+barrier from two runs; a third run was excluded because its physical lanes were
+ambiguous. Incorrect singleton assignments fell from 3/16 to 1/16. One nearby
+ramp remained incorrect under both methods during camera/player displacement.
+No parameters were adjusted after the additional run. These samples do not
+establish 95% nearby accuracy, all-class accuracy, or freedom from overfitting;
+camera framing is a particular remaining risk.
+
+Distance uses the actual class-specific box-bottom/width gate: 0.65/0.12 for
+trains and ramps, and 0.55/0.06 for other obstacle classes, plus confidence
+filtering. These are screen-space proximity measures, not meters or calibrated
+collision times. Candidate recall means that a candidate set contains the
+reviewed lane; only a correct singleton counts as an exact lane match.
+
+### Verification, provenance and remaining work
+
+- Full regression suite after integrating upstream lane-module changes: **285 tests run, successful, one skipped**. A new
+  perspective regression failed before the change and passed afterward.
+- Existing six selected development train fixtures: screen columns uniquely
+  matched 3/6 with candidate recall 3/6; the preceding player-relative method
+  uniquely matched 2/6 with recall 6/6. These are development evidence, not
+  independent accuracy estimates.
+- Prior microbenchmark: median screen-column call approximately 0.0006 ms and
+  player-relative call 0.0018 ms. These measurements precede this geometry
+  change, exclude model inference, and do not establish current live FPS.
+- Live predictions and raw screenshots remain in ignored evaluation folders:
+  `models/evaluation/chrome_check_1796312724212975000/` (initial sample),
+  `chrome_check_1796313367117369000/` (fresh comparison), and
+  `chrome_check_1796313558011149000/` (additional run), with reviewed labels in
+  each folder's `lane_review.json`. Raw captures are local, not uploaded here.
+- The requested 300 reviewed observations across 100 distinct encounters,
+  seven-class breakdowns, speed/framing coverage, identity-error labeling,
+  overflow analysis and independent latency acceptance remain incomplete.
+
+See [the lane report](docs/lanes.md) for the detailed comparison. The next
+validation should freeze this geometry and review more encounters across
+different camera framing, player lanes, obstacle classes and distances before
+further tuning or claiming the README acceptance targets are met.
