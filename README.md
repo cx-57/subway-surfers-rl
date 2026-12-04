@@ -39,7 +39,7 @@ assigns them media controls. Ordinary screenshot mode remains available through
 The recorder uses pynput on macOS and stores only arrow presses, releases and
 OS repeat events during active episodes. Frames and events share
 `time.monotonic`. Original JPEGs and frame/action/episode JSONL logs are saved
-together under ignored `data/raw/session_*`; metadata records capture timing,
+together under ignored `data/raw/demonstrations/session_*`; metadata records capture timing,
 missed scheduled slots, and action-to-frame alignment within episode boundaries.
 No YOLO inference, observation extraction or imitation-learning trainer runs
 during capture. macOS Screen Recording and Accessibility/Input Monitoring
@@ -56,30 +56,24 @@ avoiding the macOS worker-thread Carbon lookup crash observed in early attempts.
 Startup waits for readiness with a timeout and reports failure rather than
 announcing successful capture before initialization.
 
-### Verified recording — December 3, 2026
+### Retained recordings through December 4, 2026
 
-Local session `data/raw/session_1796324370339297000` completed successfully:
+Six local demonstration sessions contain **26 minutes 11 seconds** of recorded
+footage, **23,376 frames**, and **2,659 arrow events**. Durations are rounded.
 
-| Check | Result |
-| --- | --- |
-| Saved original frames | 450; all referenced image files exist |
-| Duration / effective FPS | 30.005 seconds / approximately 15 FPS |
-| Requested FPS / missed scheduled slots | 30 FPS / 450 missed slots |
-| Arrow events | 101: 51 presses and 50 releases |
-| Press counts | Up 26, down 9, left 8, right 8 |
-| Press/release consistency | No invalid sequences; up held at session end, explicitly canceled at boundary |
-| Maximum action-to-frame bracket | 71.1 ms |
-| Maximum frame gap | 71.3 ms |
-| Unbracketed events | One final left release has no following frame |
+| Session ID | Duration | Frames | Arrow events | Overlapping presses | Missed capture slots |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `1796324960504905000` | 3:59 | 3,571 | 372 | 0 | unavailable |
+| `1796329447244036000` | 2:33 | 2,226 | 162 | 0 | unavailable |
+| `1796393180067690000` | 5:00 | 4,463 | 518 | 2 | 37 |
+| `1796407327781885000` | 5:00 | 4,484 | 506 | 2 | 16 |
+| `1796408490816736000` | 5:00 | 4,456 | 588 | 0 | 44 |
+| `1796408849222125000` | 4:39 | 4,176 | 513 | 2 | unavailable |
 
-Six sampled images throughout the recording show gameplay. This is a sampled
-visual check, not exhaustive episode approval. Logged events are internally
-consistent; completeness against every physical keypress cannot be proved
-without a separate reference. Effective capture speed was approximately half
-the requested rate, so use measured timestamps rather than assuming 30 FPS.
+Arrow events include presses and releases. All six session summaries report
+frame brackets for every logged action. The newest session was trimmed from the
+second death onward. The earlier revive sequence is still present. The total is
+retained footage duration. Review gameplay boundaries and overlapping inputs
+before using the sessions for training.
 
-Verification: 294 regression tests ran successfully, one skipped, including
-arrow decoding, repeat/release handling, startup readiness and episode-scoped
-alignment. A native macOS input/capture smoke test also saved arrow events and
-frames. Captures remain local in ignored data folders. Details and offline
-review guidance are in [docs/offline.md](docs/offline.md).
+Captures remain local in ignored data folders. See [offline review](docs/offline.md).

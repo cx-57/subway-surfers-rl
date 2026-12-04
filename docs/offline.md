@@ -82,7 +82,7 @@ missing HUD or lost Chrome focus, press F8 again during gameplay to begin the
 next episode. Keep Chrome on the game; process focus alone cannot identify tabs.
 
 Original JPEGs, `frames.jsonl`, `actions.jsonl`, `episodes.jsonl`, and atomic
-`metadata.json` are stored together in the existing ignored `data/raw/session_*`
+`metadata.json` are stored together in the existing ignored `data/raw/demonstrations/session_*`
 directory. Capture and input use `time.monotonic`; frame timestamps are capture
 midpoints with start/end bounds. Key events distinguish `press`, OS `repeat`,
 and `release`; held state and its measurement time are recorded separately.

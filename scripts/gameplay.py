@@ -151,7 +151,6 @@ def select_recording_region(screen):
     )
     return region
 
-
 def main():
     if '--demonstration' in sys.argv:
         return record_demonstration()
@@ -239,7 +238,6 @@ def main():
             save_metadata(folder, metadata)
             print(f'Saved {count} images at {metadata["actual_fps"]:.1f} FPS to {folder}')
 
-
 class DemonstrationLog:
     """Serialize monotonic arrow events and explicit episode boundaries."""
 
@@ -294,7 +292,6 @@ class DemonstrationLog:
         self.actions.close()
         self.episodes.close()
 
-
 def align_demonstration(folder):
     """Add neighboring frames without silently clamping across episode boundaries."""
     by_episode = {}
@@ -332,6 +329,16 @@ def align_demonstration(folder):
                     for frames in by_episode.values() for a, b in zip(frames, frames[1:])), default=0.),
                 alignment='neighboring frame midpoints in same episode; no extrapolation')
 
+def finalize_demonstration(folder, metadata, count, dropped, elapsed):
+    metadata.update(frames_saved=count, missed_capture_slots=dropped, actual_duration=elapsed)
+    if metadata['status'] != 'failed':
+        metadata['status'] = 'completed'
+    save_metadata(folder, metadata)  # Save actual counts before optional log rewriting.
+    try:
+        metadata['alignment'] = align_demonstration(folder)
+    except OSError as error:
+        metadata.update(status='needs_alignment', reason=f'Raw recording saved; alignment failed: {error}')
+    save_metadata(folder, metadata)
 
 def start_key_listener(listener):
     listener.start()
@@ -344,7 +351,6 @@ def start_key_listener(listener):
     if not listener.is_alive():
         listener.join()
         raise RuntimeError('Keyboard event tap could not start; check macOS Input Monitoring')
-
 
 def arrow_listener(callback):
     from pynput import keyboard
@@ -359,7 +365,6 @@ def arrow_listener(callback):
             return keys.get(CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode))
     return ArrowListener(on_press=lambda key: callback(key, True),
                          on_release=lambda key: callback(key, False))
-
 
 def record_demonstration():
     """Opt-in macOS capture. F8 arms an episode, F9 ends it, Escape stops."""
@@ -392,7 +397,7 @@ def record_demonstration():
         hud = GameOverDetector(template, spec['roi'], spec.get('threshold', .94))
     print('Switch back to the game. Recording starts in:', flush=True)
     countdown(START_DELAY)
-    folder = OUTPUT / f'session_{time.time_ns()}'
+    folder = OUTPUT / 'demonstrations' / f'session_{time.time_ns()}'
     folder.mkdir(parents=True)
     metadata = dict(mode='human_demonstration', clock='time.monotonic', region=config['region'],
                     requested_fps=args.fps, frames_saved=0, missed_capture_slots=0,
@@ -440,8 +445,10 @@ def record_demonstration():
                     if not listener.is_alive():
                         listener.join()
                         raise RuntimeError('Keyboard listener stopped')
-                    if shutil.disk_usage(folder).free < DISK_RESERVE:
-                        raise OSError('Low disk space')
+                    if shutil.disk_usage(folder).free < 256 * 1024 * 1024:
+                        metadata['reason'] = 'Low disk space; stopped safely with saved files retained'
+                        print(metadata['reason'], flush=True)
+                        break
                     before = time.monotonic()
                     image = np.asarray(screen.grab(config['region']))[:, :, :3].copy()
                     after = time.monotonic()
@@ -484,12 +491,7 @@ def record_demonstration():
                 metadata.update(status='failed', reason=f'Keyboard listener: {error}')
             log.end(time.monotonic(), 'recording finished')
             log.actions.flush()
-            metadata['alignment'] = align_demonstration(folder)
-            metadata.update(frames_saved=count, missed_capture_slots=dropped,
-                            actual_duration=time.monotonic()-start)
-            if metadata['status'] != 'failed':
-                metadata['status'] = 'completed'
-            save_metadata(folder, metadata)
+            finalize_demonstration(folder, metadata, count, dropped, time.monotonic()-start)
             print(f'Saved {count} frames; missed {dropped} scheduled capture slots.', flush=True)
 
 

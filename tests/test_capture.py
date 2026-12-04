@@ -20,6 +20,16 @@ from scripts import gameplay as g
 
 
 class CaptureTests(unittest.TestCase):
+    def test_demo_disk_full_alignment_preserves_frame_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            metadata = dict(status='recording', frames_saved=0)
+            with patch.object(g, 'align_demonstration', side_effect=OSError(28, 'No space')):
+                g.finalize_demonstration(path, metadata, 652, 3, 51.)
+            saved = json.loads((path/'metadata.json').read_text())
+            self.assertEqual(saved['frames_saved'], 652)
+            self.assertEqual(saved['status'], 'needs_alignment')
+
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS fixed-key listener')
     def test_demo_native_arrow_decoder_ignores_text_keys(self):
         from Quartz import CGEventCreateKeyboardEvent
