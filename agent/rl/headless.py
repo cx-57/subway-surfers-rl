@@ -207,7 +207,17 @@ class HeadlessBackend(VisualBackend):
         if not args.canvas_url:
             raise ValueError("Headless backend requires --canvas-url")
         super().__init__(config, checkpoint)
-        alternatives = [self._ui_detector(spec) for spec in config.get("terminal_alternatives", [])]
+        self.revive_ui = self.terminal
+        self.restart_ui = self._ui_detector(config["restart_ui"]) if "restart_ui" in config else None
+        prompt = config.get("restart_continue_ui")
+        self.restart_continue_ui = self._ui_detector(prompt) if prompt else None
+        alternatives = []
+        self.restart_score_ui = None
+        for spec in config.get("terminal_alternatives", []):
+            detector = self._ui_detector(spec)
+            alternatives.append(detector)
+            if prompt and spec.get("await_continue"):
+                self.restart_score_ui = detector
         if alternatives:
             self.terminal = TerminalScreens(self.terminal, alternatives)
         self.source = self.controller = BrowserSession(args, config["region"])
@@ -266,10 +276,49 @@ class HeadlessBackend(VisualBackend):
             previous = action
         raise RuntimeError("First-run tutorial did not reach its calibrated completion marker")
 
+    def _restart_in_page(self, deadline):
+        """Dismiss the known revive dialog and start from the verified results menu."""
+        self.restart_ui.reset()
+        if self.restart_continue_ui is not None:
+            self.restart_continue_ui.reset()
+        dismissed = continued = score_screen = False
+        menu_deadline = min(deadline, monotonic() + 1.2)
+        while monotonic() < menu_deadline:
+            frame = self.source()
+            play, play_score = self.restart_ui.update(frame.image, frame.timestamp)
+            if play:
+                self.controller.click(self.config["restart_ui"]["click"], menu_deadline)
+                return True
+            if self.restart_score_ui is not None and not score_screen:
+                _, score = self.restart_score_ui.update(frame.image, frame.timestamp)
+                if score >= self.restart_score_ui.threshold:
+                    score_screen = True
+                    menu_deadline = min(deadline, monotonic() + 5.0)
+            if score_screen and not continued:
+                ready, _ = self.restart_continue_ui.update(frame.image, frame.timestamp)
+                if ready:
+                    self.controller.page.keyboard.press("Space")
+                    continued = True
+            elif not dismissed and not continued:
+                _, revive_score = self.revive_ui.update(frame.image, frame.timestamp)
+                if revive_score >= self.revive_ui.threshold:
+                    self.controller.click(self.config["revive_dismiss"], menu_deadline)
+                    dismissed = True
+                elif play_score < self.restart_ui.threshold:
+                    return False
+            self.controller.wait(0.05)
+        return False
+
     def reset(self):
         if self.closed:
             raise RuntimeError("Backend is closed")
         deadline = monotonic() + self.config.get("reset_timeout", 90)
+        if self.revive_pending:
+            self.revive_pending = False
+            if self.restart_ui is not None and self.config.get("revive_dismiss"):
+                # Bound the menu attempt and preserve the normal navigation fallback.
+                if self._restart_in_page(deadline):
+                    return self._begin_episode(deadline)
         self.controller.load(deadline)
         self._wait_for_ui(self.opening_ui or self.start_ui, "opening menu", deadline)
         self.controller.click(self.start_point, deadline)

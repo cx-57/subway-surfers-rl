@@ -64,6 +64,14 @@ def load_config(path):
         opening["template_path"] = str(path.parent / opening["template"])
         if not all(0 <= opening["click"][axis] < 1 for axis in ("x", "y")):
             raise ValueError("Opening screen click must be inside the gameplay crop")
+    if "restart_ui" in config:
+        restart = config["restart_ui"]
+        restart["template_path"] = str(path.parent / restart["template"])
+        if not all(0 <= restart["click"][axis] < 1 for axis in ("x", "y")):
+            raise ValueError("Restart click must be inside the gameplay crop")
+    if "restart_continue_ui" in config:
+        prompt = config["restart_continue_ui"]
+        prompt["template_path"] = str(path.parent / prompt["template"])
     for group in ("tutorial", "terminal_alternatives"):
         for marker in config.get(group, []):
             marker["template_path"] = str(path.parent / marker["template"])

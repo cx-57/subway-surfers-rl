@@ -148,6 +148,81 @@ class TutorialTests(unittest.TestCase):
         self.assertEqual(backend.tutorial, [])
 
 
+class FastRestartTests(unittest.TestCase):
+    def backend(self):
+        from agent.rl.headless import HeadlessBackend
+
+        backend = HeadlessBackend.__new__(HeadlessBackend)
+        backend.controller = Mock()
+        backend.source = Mock(return_value=SimpleNamespace(image=None, timestamp=1))
+        backend.revive_ui = Mock(threshold=0.96, **{"update.return_value": (True, 1.0)})
+        backend.restart_continue_ui = backend.restart_score_ui = None
+        backend.restart_ui = Mock(threshold=0.96, **{
+            "update.side_effect": [(False, 0.5), (False, 0.5), (True, 1.0)],
+        })
+        backend.config = {
+            "revive_dismiss": {"x": 0.2, "y": 0.3},
+            "restart_ui": {"click": {"x": 0.58, "y": 0.92}},
+        }
+        return backend
+
+    def test_dismisses_revive_once_then_clicks_confirmed_play(self):
+        from time import monotonic
+
+        backend = self.backend()
+        self.assertTrue(backend._restart_in_page(monotonic() + 1))
+        self.assertEqual([call.args[0] for call in backend.controller.click.call_args_list],
+                         [{"x": 0.2, "y": 0.3}, {"x": 0.58, "y": 0.92}])
+
+    def test_unknown_screen_falls_back_without_clicking(self):
+        from time import monotonic
+
+        backend = self.backend()
+        backend.revive_ui.update.return_value = False, 0.5
+        self.assertFalse(backend._restart_in_page(monotonic() + 1))
+        backend.controller.click.assert_not_called()
+
+    def test_high_score_waits_for_continue_before_pressing_space(self):
+        from time import monotonic
+
+        backend = self.backend()
+        backend.restart_score_ui = Mock(threshold=0.96)
+        backend.restart_score_ui.update.side_effect = [(False, 0.5), (True, 1.0)]
+        backend.restart_continue_ui = Mock()
+        backend.restart_continue_ui.update.side_effect = [(False, 0.7), (True, 1.0)]
+        backend.restart_ui.update.side_effect = [(False, 0.5)] * 3 + [(True, 1.0)]
+        self.assertTrue(backend._restart_in_page(monotonic() + 1))
+        self.assertEqual([call.args[0] for call in backend.controller.click.call_args_list],
+                         [{"x": 0.2, "y": 0.3}, {"x": 0.58, "y": 0.92}])
+        backend.controller.page.keyboard.press.assert_called_once_with("Space")
+
+    def test_reset_uses_play_without_reload_after_confirmed_death(self):
+        backend = self.backend()
+        backend.closed = False
+        backend.revive_pending = True
+        backend._begin_episode = Mock()
+        backend._wait_for_ui = Mock()
+        self.assertIs(backend.reset(), backend._begin_episode.return_value)
+        self.assertFalse(backend.revive_pending)
+        backend.controller.load.assert_not_called()
+        backend._wait_for_ui.assert_not_called()
+
+    def test_reset_uses_navigation_fallback_for_unknown_menu(self):
+        backend = self.backend()
+        backend.closed = False
+        backend.revive_pending = True
+        backend.start_ui = object()
+        backend.opening_ui = None
+        backend.start_point = {"x": 0.5, "y": 0.65}
+        backend.tutorial = []
+        backend.revive_ui.update.return_value = False, 0.5
+        backend._begin_episode = Mock()
+        backend._wait_for_ui = Mock()
+        self.assertIs(backend.reset(), backend._begin_episode.return_value)
+        backend.controller.load.assert_called_once()
+        self.assertEqual(backend.controller.click.call_args.args[0], backend.start_point)
+
+
 class TerminalScreenTests(unittest.TestCase):
     def test_calibrated_high_score_is_terminal_and_gameplay_is_not(self):
         from pathlib import Path

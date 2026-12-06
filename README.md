@@ -90,3 +90,20 @@ and restarted between rounds.
 
 Use `--workers 2` for the corresponding two-worker tests. The full automated
 suite ran 314 tests with one skip and no failures.
+
+## Faster death-to-restart cycle
+
+The Playwright backend now recognizes the calibrated **Save me!** dialog as
+game over. It dismisses the revive offer and selects **Play** on the results
+screen within the same browser page, with navigation as a fallback if the
+expected menu does not appear. The new episode still begins with a confirmed,
+moving gameplay HUD.
+
+A headless Poki audit on December 6, 2026 verified three consecutive cycles.
+The earlier implementation took about 10.5 seconds from the last accepted
+gameplay frame to the next round's first accepted frame. The two ordinary
+restarts took **3.23 and 3.44 seconds** on the same measurement, including
+**2.35 and 2.39 seconds** after game-over confirmation to return the initial
+observation. The first cycle took **7.68 seconds** because Poki displayed its
+high-score animation before enabling Continue. Cold startup and tutorial
+completion are separate from these restart timings.
