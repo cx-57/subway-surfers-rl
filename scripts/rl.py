@@ -190,7 +190,10 @@ def main():
     parser.add_argument("mode", choices=("setup", "calibrate-ui", "calibrate-opening", "check",
                                          "train", "evaluate", "probe", "benchmark"))
     parser.add_argument("--game-url", default="https://poki.com/en/g/subway-surfers")
-    parser.add_argument("--backend", choices=("desktop", "headless"), default="desktop")
+    parser.add_argument("--backend", choices=("desktop", "headless"),
+                        help="Playwright by default, desktop for calibration or legacy control")
+    parser.add_argument("--headed", action="store_true",
+                        help="Show each Playwright agent in its own Chromium window")
     parser.add_argument("--browser-channel", choices=("chromium", "shell", "chrome"), default="chromium")
     parser.add_argument("--viewport", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--fullscreen-button", default="Fullscreen",
@@ -224,6 +227,10 @@ def main():
     parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
+    calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
+    args.backend = args.backend or ("desktop" if calibration else "headless")
+    if args.headed and (args.backend == "desktop" or args.browser_channel == "shell"):
+        parser.error("--headed requires the Playwright backend with chromium or chrome")
     args.config = args.config or Path(
         "config/rl.headless.json" if args.backend == "headless" else "config/rl.local.json")
     if args.no_save and (args.mode != "train" or args.output is not None):
@@ -236,7 +243,7 @@ def main():
         args.viewport = args.viewport or [1428, 822]
         print(json.dumps(probe(args), indent=2))
         return
-    if args.backend == "headless" and args.mode in ("setup", "calibrate-ui", "calibrate-opening"):
+    if args.backend == "headless" and calibration:
         parser.error("Desktop calibration commands require --backend desktop")
     if args.mode == "setup":
         setup(args)
@@ -302,7 +309,8 @@ def main():
             print("Switching away stops controls. PyAutoGUI's top-left mouse failsafe is enabled.", flush=True)
             countdown(args.countdown)
         else:
-            print(f"HEADLESS CHROMIUM. Output: {destination}", flush=True)
+            mode = "HEADED" if args.headed else "HEADLESS"
+            print(f"{mode} CHROMIUM. Output: {destination}", flush=True)
         if args.mode == "check":
             # Observe a complete no-op episode to test death recognition and resetting twice.
             for episode in range(2):

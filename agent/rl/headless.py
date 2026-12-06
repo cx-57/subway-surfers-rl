@@ -1,4 +1,4 @@
-"""Headless Chromium transport for the shared visual Gymnasium backend."""
+"""Playwright Chromium transport for the shared visual Gymnasium backend."""
 import base64
 from contextlib import ExitStack
 from math import ceil
@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import cv2
 
 from .chrome import VisualBackend
-from .probe import KEYS, decode_frame
+from .probe import KEYS, chromium_options, decode_frame
 
 
 class TerminalScreens:
@@ -47,6 +47,7 @@ class BrowserSession:
         self.page = None
         self.canvas = None
         self.number = 0
+        self.cdp_scale = 1.0
         self.capture_ms = self.decode_ms = None
 
     def open(self, deadline):
@@ -58,10 +59,8 @@ class BrowserSession:
         try:
             with ExitStack() as resources:
                 playwright = resources.enter_context(sync_playwright())
-                options = dict(headless=True, timeout=self.timeout(deadline))
-                if self.args.browser_channel != "shell":
-                    options["channel"] = self.args.browser_channel
-                self.browser = playwright.chromium.launch(**options)
+                self.browser = playwright.chromium.launch(**chromium_options(
+                    self.args, self.timeout(deadline)))
                 resources.callback(self.browser.close)
                 width, height = self.args.viewport
                 context = self.browser.new_context(
@@ -156,22 +155,33 @@ class BrowserSession:
     def capture(self, clip):
         self.check()
         started = monotonic()
-        if self.args.capture_method in {"cdp", "cdp-jpeg"}:
-            options = dict(format="png", clip=dict(clip, scale=1), captureBeyondViewport=False)
-            if self.args.capture_method == "cdp-jpeg":
-                options.update(format="jpeg", quality=95)
-            result = self.cdp.send("Page.captureScreenshot", options)
-            data = base64.b64decode(result["data"])
-        else:
-            data = self.page.screenshot(clip=clip, timeout=5000)
-        captured = monotonic()
         self.number += 1
-        frame = decode_frame(data, started, captured, self.number)
-        self.capture_ms = frame.capture_ms
-        self.decode_ms = (monotonic() - captured) * 1000
-        if frame.image.shape[:2] != (clip["height"], clip["width"]):
-            raise RuntimeError("Headless capture dimensions differ from the calibrated crop")
-        return frame
+        expected = (clip["height"], clip["width"])
+        use_cdp = self.args.capture_method in {"cdp", "cdp-jpeg"}
+        scale = self.cdp_scale
+        for _ in range(2):
+            if use_cdp:
+                options = dict(format="png", clip=dict(clip, scale=scale), captureBeyondViewport=False)
+                if self.args.capture_method == "cdp-jpeg":
+                    options.update(format="jpeg", quality=95)
+                result = self.cdp.send("Page.captureScreenshot", options)
+                data = base64.b64decode(result["data"])
+            else:
+                data = self.page.screenshot(clip=clip, scale="css", timeout=5000)
+            captured = monotonic()
+            frame = decode_frame(data, started, captured, self.number)
+            height, width = frame.image.shape[:2]
+            if (height, width) == expected:
+                self.cdp_scale = scale
+                self.capture_ms = frame.capture_ms
+                self.decode_ms = (monotonic() - captured) * 1000
+                return frame
+            # Headed CDP can use the native display density despite a CSS DPR of one.
+            if not (use_cdp and getattr(self.args, "headed", False)
+                    and height * expected[1] == width * expected[0]):
+                break
+            scale *= expected[1] / width
+        raise RuntimeError(f"Browser returned {width}x{height}, expected {expected[1]}x{expected[0]}")
 
     def close(self):
         try:

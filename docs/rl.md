@@ -79,17 +79,17 @@ Older configurations without these UI markers now require this calibration.
 ## Check, train, evaluate
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/rl.py check --episode-seconds 60
-.\.venv\Scripts\python.exe scripts/rl.py train --steps 10000
-.\.venv\Scripts\python.exe scripts/rl.py evaluate --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --episodes 5
+.\.venv\Scripts\python.exe scripts/rl.py check --backend desktop --episode-seconds 60
+.\.venv\Scripts\python.exe scripts/rl.py train --backend desktop --steps 10000
+.\.venv\Scripts\python.exe scripts/rl.py evaluate --backend desktop --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --episodes 5
 ```
 
 Every command prints a countdown. Focus the intended Chrome game tab during it
 and leave it visible. The check command plays **two complete no-op episodes**,
 checking reset and game-over recognition; a timeout raises an error rather than
-claiming detection worked. Watch this check before a longer training run. All live
-modes are headless so a preview cannot steal keyboard focus. Switch away from
-Chrome or press Ctrl+C to stop. PyAutoGUI's mouse-corner failsafe remains enabled.
+claiming detection worked. Watch this check before a longer desktop training
+run. Switch away from Chrome or press Ctrl+C to stop desktop controls.
+PyAutoGUI's mouse-corner failsafe remains enabled.
 
 `--action-seconds 0.12` sets the minimum action-to-capture delay; inference,
 rendering in Chrome, and DQN updates add real time. `--episode-seconds 120` bounds
@@ -125,7 +125,7 @@ The player detector initially uses the obstacle detector's selected device. Usef
 Resume weights, optimizer, counters and replay using:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/rl.py train --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --replay models/rl/YOUR_TRAIN_RUN/dqn_final.replay.pkl --steps 10000
+.\.venv\Scripts\python.exe scripts/rl.py train --backend desktop --model models/rl/YOUR_TRAIN_RUN/dqn_final.zip --replay models/rl/YOUR_TRAIN_RUN/dqn_final.replay.pkl --steps 10000
 ```
 
 Resume starts a new browser episode, not the exact previous game state. Without
@@ -196,7 +196,7 @@ No reward depends on guessed lanes, action success, or uncalibrated TTC.
 
 ## Outputs and evaluation limits
 
-Use `scripts/rl.py train --no-save` for an in-memory run with terminal output.
+Use `scripts/rl.py train --backend desktop --no-save` for an in-memory run with terminal output.
 This mode creates no training output directory, logs, or checkpoints. The
 trained policy and replay changes are lost when that process exits.
 
@@ -264,7 +264,7 @@ table and historical implementation discussion remain in
 4. Record a fresh live session; inspect obstacle lanes, player lanes, latency
    and HUD handling. Check actual avoidance rather than assuming commanded
    movement happened.
-5. Run `scripts/rl.py check` and a bounded DQN smoke test only after the
+5. Run `scripts/rl.py check --backend desktop` and a bounded DQN smoke test only after the
    lifecycle check passes. Report missing dependencies or failed steps.
 
 The [full historical acceptance protocol](https://github.com/cx-57/subway-surfers-rl/blob/cd1d105b8d918241d8132f83b651dc52e10471a4/docs/reinforcement_learning.md)
@@ -487,3 +487,18 @@ A review rerun completed four short episodes across two live workers, with both
 workers running both no-op and random policies. Interrupting a separate live
 benchmark after its first completed episode retained that result, marked the
 summary interrupted, and returned exit code 130.
+
+## Visible Playwright windows
+
+Playwright is the default for gameplay commands. Add `--headed` to show one
+Chromium window per worker, or use `--backend desktop` explicitly for the
+legacy path. Playwright's Chromium defaults keep background timers and occluded
+renderers active. Page-local input and capture do not request desktop focus.
+macOS can activate a Chromium window when it is first created.
+
+The 1428×822 game canvas fills the calibrated portion of the browser page.
+Headed CDP capture detects a uniform native density difference and corrects
+the screenshot scale in Chromium. The backend rejects unexpected dimensions
+before they reach perception. The diagnostic `probe --headed` reports the raw
+capture sizes for its selected method. See the [current README](../README.md#m1-verification)
+for the headed/headless comparison and background-input results.

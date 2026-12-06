@@ -18,6 +18,16 @@ from agent.capture import Frame
 KEYS = ("ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown")
 
 
+def chromium_options(args, timeout):
+    headed = getattr(args, "headed", False)
+    options = dict(headless=not headed, timeout=timeout)
+    if args.browser_channel != "shell":
+        options["channel"] = args.browser_channel
+    elif headed:
+        raise ValueError("The headless shell cannot launch a visible window")
+    return options
+
+
 def decode_frame(data, started, captured, number):
     if not data:
         raise RuntimeError("Browser returned an undecodable screenshot")
@@ -76,10 +86,7 @@ async def experiment(args, report, output):
     browser = None
     async with async_playwright() as playwright:
         try:
-            options = dict(headless=True, timeout=20000)
-            if args.browser_channel != "shell":
-                options["channel"] = args.browser_channel
-            browser = await playwright.chromium.launch(**options)
+            browser = await playwright.chromium.launch(**chromium_options(args, 20000))
             report["browser_version"] = browser.version
             context = await browser.new_context(
                 viewport=dict(zip(("width", "height"), args.viewport)),
@@ -190,6 +197,7 @@ def probe(args):
     output = args.output or Path("models/evaluation") / f"headless_probe_{time_ns()}"
     output.mkdir(parents=True, exist_ok=False)
     report = dict(status="failed", game_url=args.game_url, browser_channel=args.browser_channel,
+                  headed=getattr(args, "headed", False),
                   viewport=args.viewport, inputs=[], gameplay_verified=False,
                   controls_verified=False, reset_verified=False, isolation_verified=False)
 

@@ -1,4 +1,4 @@
-"""Independent headless evaluation workers with recoverable episode logs."""
+"""Independent Playwright evaluation workers with recoverable episode logs."""
 import json
 import math
 import multiprocessing as mp
@@ -179,6 +179,7 @@ def evaluate_headless(args, output):
             settings=dict(
                 config=str(args.config), game_url=args.game_url, viewport=args.viewport,
                 capture_method=args.capture_method, browser_channel=args.browser_channel,
+                headed=args.headed,
                 checkpoint=str(args.checkpoint), complete_tutorial=args.complete_tutorial,
                 action_seconds=args.action_seconds, episode_seconds=args.episode_seconds,
                 seed=args.seed,
