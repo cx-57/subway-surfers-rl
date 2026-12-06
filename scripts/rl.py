@@ -203,7 +203,7 @@ def main():
     parser.add_argument("--load-seconds", type=float, default=15.0)
     parser.add_argument("--probe-seconds", type=float, default=5.0)
     parser.add_argument("--canvas-url", help="URL substring identifying the inspected game iframe")
-    parser.add_argument("--capture-method", choices=("page", "canvas", "cdp", "cdp-jpeg"), default="page")
+    parser.add_argument("--capture-method", choices=("page", "canvas", "cdp", "cdp-jpeg"))
     parser.add_argument("--probe-click", type=float, nargs=2, action="append", metavar=("X", "Y"),
                         help="Explicit inspected canvas point to click, normalized to [0, 1)")
     parser.add_argument("--probe-actions", action="store_true", help="Probe all four page-local arrow keys")
@@ -217,6 +217,9 @@ def main():
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--algorithm", choices=("dqn", "apex"), default="dqn")
+    parser.add_argument("--headed-workers", type=int,
+                        help="Visible Ape-X actors (default: one)")
     parser.add_argument("--policy", action="append", help="Headless evaluation policy: noop, random, or dqn=PATH")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--checkpoint-every", type=int, default=1000)
@@ -227,8 +230,22 @@ def main():
     parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
+    apex = args.algorithm == "apex"
+    args.capture_method = args.capture_method or ("cdp-jpeg" if apex else "page")
     calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
     args.backend = args.backend or ("desktop" if calibration else "headless")
+    if apex:
+        if args.mode != "train" or args.backend != "headless":
+            parser.error("apex requires train with the Playwright backend")
+        if args.headed or args.policy:
+            parser.error("Ape-X uses --headed-workers and assigns its own actor policies")
+        args.headed_workers = 1 if args.headed_workers is None else args.headed_workers
+        if not 0 <= args.headed_workers <= args.workers <= args.steps or args.workers < 1:
+            parser.error("Require 0 <= headed workers <= workers <= steps and at least one worker")
+        if args.headed_workers and args.browser_channel == "shell":
+            parser.error("Visible actors require chromium or chrome")
+    elif args.headed_workers is not None:
+        parser.error("--headed-workers requires --algorithm apex")
     if args.headed and (args.backend == "desktop" or args.browser_channel == "shell"):
         parser.error("--headed requires the Playwright backend with chromium or chrome")
     args.config = args.config or Path(
@@ -257,8 +274,8 @@ def main():
     parallel = args.backend == "headless" and args.mode in ("evaluate", "benchmark")
     if args.mode == "benchmark" and not parallel:
         parser.error("benchmark requires --backend headless")
-    if not parallel and (args.workers != 1 or args.policy):
-        parser.error("--workers and --policy apply to headless evaluate or benchmark")
+    if not (parallel or apex) and (args.workers != 1 or args.policy):
+        parser.error("--workers applies to Playwright evaluate, benchmark, or Ape-X training")
     if args.policy and args.model:
         parser.error("Use either --model or repeated --policy assignments")
     if args.mode == "evaluate" and args.model is None and not parallel:
@@ -286,6 +303,11 @@ def main():
     else:
         output.mkdir(parents=True, exist_ok=False)
         (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+    if apex:
+        from agent.rl.apex import train_apex
+
+        train_apex(args, config, output)
+        return
     if parallel:
         from agent.rl.parallel import evaluate_headless
 

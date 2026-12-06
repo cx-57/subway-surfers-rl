@@ -1,109 +1,138 @@
-Extend the existing Playwright backend to support both headed and headless Chromium gameplay.
+Implement mixed headed/headless execution for the distributed Ape-X architecture.
+
+The intended configuration is one visible Chromium actor for live monitoring and an arbitrary number of headless Chromium actors running in the background.
 
 Requirements:
 
-- Add a `--headed` CLI flag.
-- Launch visible, independent Chromium windows when headed mode is enabled.
-- Preserve browser-specific screenshot capture and keyboard controls.
-- Agents must continue playing when their windows are unfocused or covered by another application.
-- Never use desktop screenshots or system-level keyboard inputs.
-- Support both single-agent and parallel-agent evaluation.
-- Preserve automatic tutorial completion, death detection, and episode resets.
-- Prevent unnecessary window focus stealing.
-- Verify background rendering and independent controls experimentally.
-- Benchmark headed versus headless performance on my M1 MacBook.
-- Keep headless mode as the default.
-- Reuse the existing backend rather than creating a separate implementation.
+- Support configurable total actor count and headed actor count.
+- Default to one headed actor and all remaining actors headless.
+- Allow zero headed actors for maximum training efficiency.
+- The visible actor must actively participate in training and contribute experiences to the same centralized prioritized replay buffer.
+- Assign the visible actor the lowest epsilon exploration rate by default so I can observe the current learned policy.
+- Synchronize the visible actor's policy parameters exactly as with all other actors.
+- Ensure visible gameplay continues while the window is unfocused or covered.
+- Do not use desktop screenshots or system-level keyboard controls.
+- Investigate consolidating headless actors into shared Chromium browser processes with isolated contexts.
+- Share YOLO model weights and inference resources where beneficial while preserving independent tracking histories.
+- Keep the visible window independent of background browser failures.
+- Avoid unnecessary rendering, screenshot encoding, disk writes, and model duplication.
+- Support arbitrary actor counts without hard-coded limits.
+- Benchmark 1, 2, 4, 8, 16, and 32 actors progressively, stopping when latency, memory consumption, or reliability becomes unacceptable.
+- Measure actual valid experience throughput rather than merely counting running browser instances.
+- Preserve existing observation freshness requirements.
+- Do not claim successful scaling unless actual gameplay experiments demonstrate it.
 
-Work exclusively on main. Make one commit. Minimize code changes and run all existing tests.
+The intended interface should resemble:
 
-Provide exact terminal commands and report actual verification results.
-## Run headed or headless
+python scripts/rl.py train --algorithm apex --workers 16 --headed-workers 1 --steps 100000
 
-Install the dependencies and Playwright Chromium from the repository root:
+This command should launch 15 invisible games and one visible game, all collaboratively training one shared DQN model.
+
+Preserve the existing single-agent training and evaluation interfaces. Work exclusively on main, make at most one commit, and minimize unnecessary files and architectural complexity.
+
+Provide actual benchmarks, verification results, exact commands, and limitations.
+
+## Run Ape-X
+
+Install the project requirements and the matching Playwright browser from the
+repository root.
 
 ```bash
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m playwright install chromium
+.venv/bin/python scripts/rl.py train --algorithm apex --workers 2 --steps 10000
 ```
 
-Headless Playwright is the default for gameplay. Add `--headed` to open one
-Chromium window per worker. Each worker has its own browser process and context.
-Chromium may activate its window when it opens. Gameplay and resets keep using
-the worker's own page for capture and input.
+The command starts one visible actor and one headless actor. Set
+`--headed-workers 0` to run entirely in the background. Chromium may activate
+a visible window when it first opens on macOS. Once open, the actor uses
+Playwright's browser input and capture, with Chromium's background and occlusion
+throttling disabled. Regular `train` and `evaluate` commands still use their
+existing interfaces.
+
+Actors send validated transitions to one learner. The visible actors use
+epsilon 0.01 and the headless actors use values between 0.0256 and 0.40
+depending on actor count. All actors read the same versioned Q-network. The
+learner samples proportional to TD error, applies importance weights, and
+updates priorities after each optimizer step. Time limit transitions still
+bootstrap. Each actor gets a share of the requested total transition budget.
+An actor error leaves the other actors running and marks the final run
+incomplete. Reports include accepted transitions, policy versions, episode
+ends, observation age, action latency, and peak sampled process-tree RSS.
+
+Ape-X uses cropped CDP JPEG capture by default. It stores observations in
+memory, writes model weights at checkpoint intervals, and saves replay with
+the final model after stopping the actors. Specify
+`--no-save` for a terminal-only run. Saved models work with `evaluate --model`.
+Resume from a model with `--model` and optionally restore its Ape-X
+`--replay`. The observation age limit remains 500 ms, and slow or otherwise
+invalid transitions never enter replay.
+
+### Browser and inference isolation
+
+The earlier two-context experiment demonstrated independently routed inputs and
+reloads inside one Chromium browser. That establishes context isolation for
+game state. A browser process crash can still take down all its contexts.
+Ape-X currently puts each actor in its own process and browser, which also
+gives the visible window independent browser lifetime.
+
+The obstacle and player YOLOs use image prediction, while the engine owns
+tracking history. A shared predictor could therefore keep actor histories
+independent. It would need to serialize mutable predictor and NMS state or
+batch requests centrally, and account for queueing and frame transfer against
+the same 500 ms age limit. This implementation retains one inference stack
+per actor. Shared Chromium and shared inference have no measured throughput
+advantage in the Ape-X runner.
+
+### Live M1 benchmarks
+
+The diagnostic runs used Playwright Chromium with CDP JPEG, fresh profiles,
+32 total accepted-transition slots, and a five-second episode limit. Throughput
+includes startup and resets. RSS sums the sampled learner, actor, and browser
+processes, so it can count shared pages more than once. The p95 columns report
+the highest actor p95 across valid transitions.
 
 ```bash
-# Headless evaluation
-.venv/bin/python scripts/rl.py evaluate --episodes 4 --policy random
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/apex-playwright \
+  .venv/bin/python -m playwright install chromium --no-shell
 
-# Visible evaluation with one or two independent windows
-.venv/bin/python scripts/rl.py evaluate --headed --episodes 4 --policy random
-.venv/bin/python scripts/rl.py evaluate --headed --workers 2 --episodes 4 --policy random
-
-# Tutorial, gameplay, death and restart check in a visible window
-.venv/bin/python scripts/rl.py check --headed --capture-method cdp-jpeg --episode-seconds 45
+# Run with N=1, then 2, 4, 8, 16 and 32 while timing and reliability allow.
+N=1
+TMPDIR=/private/tmp PLAYWRIGHT_BROWSERS_PATH=/private/tmp/apex-playwright \
+  .venv/bin/python scripts/rl.py train --algorithm apex --workers "$N" \
+  --headed-workers 0 --steps 32 --learning-starts 4 --episode-seconds 5 \
+  --no-complete-tutorial --output "/private/tmp/apex-dec06-bundled-bypass-$N"
 ```
 
-The episode count is shared across all workers. `--backend headless` remains
-an explicit selector for Playwright and also accepts `--headed`. Use
-`--backend desktop` to select the legacy screen-based backend explicitly.
-The Chromium headless shell has no headed mode.
+| Actors | Valid transitions | Elapsed | Valid transitions/s | Observation age p95 | Action to observation p95 | Peak tree RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 32/32 | 27.13 s | 1.18 | 179 ms | 354 ms | 1,012 MiB |
+| 2 | 17/32 | 30.72 s | 0.55 | 294 ms | 444 ms | 1,432 MiB |
 
-## M1 verification
+The single actor completed eight optimizer updates and used a published policy
+revision in gameplay. In the two-actor run, one actor completed all 16 assigned
+steps and the other stopped after one when the timing guard rejected a
+transition. The learner completed four optimizer updates on the admitted
+experience. The two-actor failure ended the scaling ladder before 4, 8, 16,
+or 32 actors.
 
-On Chromium 159.0.8154.6, two visible Poki windows rendered while a temporary
-foreground app covered nearly the entire display. Window A recorded only
-ArrowLeft and window B recorded only ArrowRight. Browser captures showed
-gameplay advancing in both windows. The foreground app stayed in front
-through the start clicks, captures, and key presses. The test used a
-temporary cover window, which closed when the test ended. Poki expanded the
-canvas within the page and the Chromium windows stayed in normal window mode.
+A separate run at one actor with normal tutorial handling reached Poki's
+tutorial and timed out after 94.25 s without admitting a transition. An earlier
+run using `--browser-channel chrome --no-complete-tutorial` admitted 1/32
+transitions in 25.51 s before rejecting a delayed transition. These failed
+baselines and the short diagnostic budgets limit what the results say about
+long training sessions.
 
-The visible browser uses the same canvas calibration, tutorial logic, and
-reset handling as headless mode. On this Retina display, raw headed CDP
-capture initially returned 2856×1644 pixels for the 1428×822 canvas.
-The backend detected the uniform density difference and requested 1428×822
-from Chromium without changing the game canvas or its coordinates.
+The live runs used headless actors to preserve the user's active window.
+The earlier headed Playwright tests verified covered-window rendering and
+independent keyboard input on the same backend. The new mixed actor test uses
+a local fixture to verify both modes contribute to one replay and learner.
+A live mixed run remains unverified.
 
-Sequential CDP JPEG benchmarks requested four no-op episodes total per
-configuration with a 2.5-second time limit. Each run includes browser
-startup and resets. Every episode reached the time limit.
-
-| Mode | Workers | Completed | Elapsed | Median decisions/s per episode | Aggregate decisions/s | Highest episode p95 observation age |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Headless | 1 | 4/4 | 32.66 s | 3.97 | 1.255 | 209 ms |
-| Headed | 1 | 4/4 | 32.58 s | 4.07 | 1.320 | 179 ms |
-| Headless | 2 | 4/4 | 22.00 s | 3.77 | 1.818 | 281 ms |
-| Headed | 2 | 4/4 | 22.60 s | 3.28 | 1.549 | 478 ms |
-
-These short runs are diagnostic. The two-window headed run approached the
-500 ms freshness limit, so start with one worker when using the visible mode.
-The headed runs verified startup and automatic time-limit resets. A complete
-headed tutorial and death-to-restart cycle was not separately verified.
-The default headless check completed the tutorial, detected two game overs,
-and restarted between rounds.
-
-```bash
-.venv/bin/python scripts/rl.py benchmark --workers 1 --episodes 4 --episode-seconds 2.5 --capture-method cdp-jpeg
-.venv/bin/python scripts/rl.py benchmark --headed --workers 1 --episodes 4 --episode-seconds 2.5 --capture-method cdp-jpeg
-```
-
-Use `--workers 2` for the corresponding two-worker tests. The full automated
-suite ran 314 tests with one skip and no failures.
-
-## Faster death-to-restart cycle
-
-The Playwright backend now recognizes the calibrated **Save me!** dialog as
-game over. It dismisses the revive offer and selects **Play** on the results
-screen within the same browser page, with navigation as a fallback if the
-expected menu does not appear. The new episode still begins with a confirmed,
-moving gameplay HUD.
-
-A headless Poki audit on December 6, 2026 verified three consecutive cycles.
-The earlier implementation took about 10.5 seconds from the last accepted
-gameplay frame to the next round's first accepted frame. The two ordinary
-restarts took **3.23 and 3.44 seconds** on the same measurement, including
-**2.35 and 2.39 seconds** after game-over confirmation to return the initial
-observation. The first cycle took **7.68 seconds** because Poki displayed its
-high-score animation before enabling Continue. Cold startup and tutorial
-completion are separate from these restart timings.
+A final one-actor repeat used the same diagnostic command with
+`--checkpoint-every 16 --output /private/tmp/apex-dec06-final-checkpoint`
+in place of the original output option. It accepted 32/32 transitions in
+38.70 s (0.83/s), including one confirmed death and two time limits. It
+completed eight optimizer updates, wrote weights at steps 16 and 32, and
+saved replay on exit. The full test suite ran 323 tests with one skip.
+`TMPDIR=/private/tmp .venv/bin/python -m unittest discover -s tests`

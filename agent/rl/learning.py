@@ -21,16 +21,19 @@ def json_value(value):
     raise TypeError(f"Cannot serialize {type(value).__name__}")
 
 
-def save_model(model, path):
+def save_model(model, path, *, include_replay=True):
     path = Path(path)
     # Finish all files before publishing any of them.
     with TemporaryDirectory(dir=path.parent) as folder:
         staged = Path(folder) / path.name
         model.save(staged)
-        with BufferedWriter(gzip.open(staged.with_suffix(".replay.pkl"), "wb", compresslevel=1)) as stream:
-            model.save_replay_buffer(stream)
+        suffixes = [".schema.json", ".zip"]
+        if include_replay:
+            with BufferedWriter(gzip.open(staged.with_suffix(".replay.pkl"), "wb", compresslevel=1)) as stream:
+                model.save_replay_buffer(stream)
+            suffixes.insert(0, ".replay.pkl")
         staged.with_suffix(".schema.json").write_text(json.dumps(schema(), indent=2) + "\n")
-        for suffix in (".replay.pkl", ".schema.json", ".zip"):
+        for suffix in suffixes:
             staged.with_suffix(suffix).replace(path.with_suffix(suffix))
 
 
