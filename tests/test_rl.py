@@ -200,6 +200,15 @@ class ChromeContractTests(unittest.TestCase):
         self.assertIsNone(sample.state.player.bbox)
         self.assertFalse(moving)
 
+    def test_first_death_match_blocks_perception_even_when_hud_is_visible(self):
+        backend = self.hud_loss_backend([(10.2, True, True), (10.4, True, True)])
+        backend._process_fresh = Mock(side_effect=AssertionError("mixed HUD/end screen reached perception"))
+        with patch("agent.rl.chrome.monotonic", return_value=10.45):
+            sample, moving = backend._sample()
+        self.assertTrue(sample.terminal)
+        self.assertFalse(moving)
+        self.assertAlmostEqual(sample.observation_wait_seconds, 0.2)
+
     def test_unconfirmed_hud_loss_aborts_without_inventing_death(self):
         backend = self.hud_loss_backend([(10.2, False, False)])
         with patch("agent.rl.chrome.monotonic", side_effect=[10.2, 11.3]):

@@ -187,8 +187,24 @@ def calibrate_opening(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("setup", "calibrate-ui", "calibrate-opening", "check", "train", "evaluate"))
-    parser.add_argument("--config", type=Path, default=Path("config/rl.local.json"))
+    parser.add_argument("mode", choices=("setup", "calibrate-ui", "calibrate-opening", "check",
+                                         "train", "evaluate", "probe", "benchmark"))
+    parser.add_argument("--game-url", default="https://poki.com/en/g/subway-surfers")
+    parser.add_argument("--backend", choices=("desktop", "headless"), default="desktop")
+    parser.add_argument("--browser-channel", choices=("chromium", "shell", "chrome"), default="chromium")
+    parser.add_argument("--viewport", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"))
+    parser.add_argument("--fullscreen-button", default="Fullscreen",
+                        help="Accessible name of the game's fullscreen button (empty to skip)")
+    parser.add_argument("--complete-tutorial", action=argparse.BooleanOptionalAction, default=None,
+                        help="Follow first-run tutorial prompts (default for calibrated headless runs except benchmark)")
+    parser.add_argument("--load-seconds", type=float, default=15.0)
+    parser.add_argument("--probe-seconds", type=float, default=5.0)
+    parser.add_argument("--canvas-url", help="URL substring identifying the inspected game iframe")
+    parser.add_argument("--capture-method", choices=("page", "canvas", "cdp", "cdp-jpeg"), default="page")
+    parser.add_argument("--probe-click", type=float, nargs=2, action="append", metavar=("X", "Y"),
+                        help="Explicit inspected canvas point to click, normalized to [0, 1)")
+    parser.add_argument("--probe-actions", action="store_true", help="Probe all four page-local arrow keys")
+    parser.add_argument("--config", type=Path)
     parser.add_argument("--checkpoint", type=Path,
                         default=DEFAULT_OBSTACLE_CHECKPOINT)
     parser.add_argument("--model", type=Path, help="DQN model for evaluation or training resume")
@@ -197,6 +213,8 @@ def main():
     parser.add_argument("--no-save", action="store_true", help="Train in memory with terminal output only")
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--episodes", type=int, default=5)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--policy", action="append", help="Headless evaluation policy: noop, random, or dqn=PATH")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--checkpoint-every", type=int, default=1000)
     parser.add_argument("--learning-starts", type=int, default=500)
@@ -206,10 +224,20 @@ def main():
     parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
+    args.config = args.config or Path(
+        "config/rl.headless.json" if args.backend == "headless" else "config/rl.local.json")
     if args.no_save and (args.mode != "train" or args.output is not None):
         parser.error("--no-save is for train and cannot be combined with --output")
     if args.countdown < 0 or args.episodes < 1 or args.steps < 1:
         parser.error("Countdown must be nonnegative; episodes/steps must be positive")
+    if args.mode == "probe":
+        from agent.rl.probe import probe
+
+        args.viewport = args.viewport or [1428, 822]
+        print(json.dumps(probe(args), indent=2))
+        return
+    if args.backend == "headless" and args.mode in ("setup", "calibrate-ui", "calibrate-opening"):
+        parser.error("Desktop calibration commands require --backend desktop")
     if args.mode == "setup":
         setup(args)
         return
@@ -219,23 +247,49 @@ def main():
     if args.mode == "calibrate-opening":
         calibrate_opening(args)
         return
-    if args.mode == "evaluate" and args.model is None:
+    parallel = args.backend == "headless" and args.mode in ("evaluate", "benchmark")
+    if args.mode == "benchmark" and not parallel:
+        parser.error("benchmark requires --backend headless")
+    if not parallel and (args.workers != 1 or args.policy):
+        parser.error("--workers and --policy apply to headless evaluate or benchmark")
+    if args.policy and args.model:
+        parser.error("Use either --model or repeated --policy assignments")
+    if args.mode == "evaluate" and args.model is None and not parallel:
         parser.error("evaluate requires --model")
     if args.replay is not None and args.model is None:
         parser.error("--replay requires --model")
+    if args.replay is not None and args.mode != "train":
+        parser.error("--replay is only supported in train mode")
     from stable_baselines3.common.monitor import Monitor
     from agent.rl.chrome import ChromeBackend, load_config
     from agent.rl.env import SubwayEnv
     from agent.rl.learning import evaluate, load_model, train
 
     config = load_config(args.config)
+    if args.backend == "headless":
+        if args.capture_method == "canvas":
+            parser.error("Headless gameplay supports page, cdp and cdp-jpeg capture")
+        args.viewport = args.viewport or [1428, 886]
+        args.canvas_url = args.canvas_url or ".gdn.poki.com/"
+        if args.complete_tutorial is None:
+            args.complete_tutorial = args.mode != "benchmark" and bool(config.get("tutorial"))
     output = args.output or Path("models/rl") / f"{args.mode}_{time_ns()}"
     if args.no_save:
         output = None
     else:
         output.mkdir(parents=True, exist_ok=False)
         (output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
-    backend = ChromeBackend(config, args.checkpoint)
+    if parallel:
+        from agent.rl.parallel import evaluate_headless
+
+        evaluate_headless(args, output)
+        return
+    if args.backend == "headless":
+        from agent.rl.headless import HeadlessBackend
+
+        backend = HeadlessBackend(config, args.checkpoint, args)
+    else:
+        backend = ChromeBackend(config, args.checkpoint)
     env = Monitor(SubwayEnv(backend, action_seconds=args.action_seconds,
                             max_episode_seconds=args.episode_seconds),
                   str(output / "episodes") if output is not None else None)
@@ -243,9 +297,12 @@ def main():
         # Model load happens before binding controls to the foreground Chrome window.
         model = load_model(args.model) if args.mode == "evaluate" else None
         destination = str(output) if output is not None else "terminal only"
-        print(f"AUTOMATED CONTROL: focus the selected Chrome window. Output: {destination}", flush=True)
-        print("Switching away stops controls. PyAutoGUI's top-left mouse failsafe is enabled.", flush=True)
-        countdown(args.countdown)
+        if args.backend == "desktop":
+            print(f"AUTOMATED CONTROL: focus the selected Chrome window. Output: {destination}", flush=True)
+            print("Switching away stops controls. PyAutoGUI's top-left mouse failsafe is enabled.", flush=True)
+            countdown(args.countdown)
+        else:
+            print(f"HEADLESS CHROMIUM. Output: {destination}", flush=True)
         if args.mode == "check":
             # Observe a complete no-op episode to test death recognition and resetting twice.
             for episode in range(2):
@@ -264,6 +321,10 @@ def main():
                   buffer_size=args.buffer_size, resume=args.model, replay=args.replay)
         else:
             print(json.dumps(evaluate(env, model, output, args.episodes, args.seed), indent=2))
+    except Exception:
+        if args.backend == "headless" and output is not None:
+            backend.source.save_failure(output / "failure.png")
+        raise
     finally:
         env.close()
 
@@ -273,12 +334,15 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("RL run stopped.")
+        raise SystemExit(130) from None
     except ModuleNotFoundError as exc:
+        if exc.name == "playwright":
+            raise SystemExit("Headless probe requires: pip install playwright; python -m playwright install chromium") from None
         if exc.name not in {"stable_baselines3", "gymnasium", "pyautogui", "AppKit"}:
             raise
         raise SystemExit(
             f"Missing RL dependency: {exc.name}. "
-            f"Run {sys.executable!r} -m pip install -r requirements-rl.txt"
+            f"Run {sys.executable!r} -m pip install -r requirements.txt"
         ) from None
     except (OSError, ValueError, RuntimeError) as exc:
         raise SystemExit(f"RL failed: {exc}")

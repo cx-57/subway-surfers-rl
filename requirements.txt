@@ -12,5 +12,7 @@ psutil==7.2.2; sys_platform == "win32"
 gymnasium==1.4.0
 stable-baselines3==2.9.2
 PyAutoGUI==0.9.54
+# Isolated browser feasibility checks (install Chromium separately).
+playwright==1.65.3
 pyobjc-framework-Cocoa; sys_platform == "darwin"
 pynput==1.8.2; sys_platform == "darwin"

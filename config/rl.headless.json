@@ -1,0 +1,91 @@
+{
+  "region": {
+    "left": 0,
+    "top": 0,
+    "width": 1428,
+    "height": 822
+  },
+  "start_ui": {
+    "template": "rl.headless.start_ui.png",
+    "roi": [
+      0.4334733893557423,
+      0.006082725060827251,
+      0.5665266106442577,
+      0.11070559610705596
+    ],
+    "threshold": 0.96
+  },
+  "gameplay_ui": {
+    "template": "rl.headless.gameplay_ui.png",
+    "roi": [
+      0.00980392156862745,
+      0.01824817518248175,
+      0.05672268907563025,
+      0.10097323600973236
+    ],
+    "threshold": 0.96
+  },
+  "game_over": {
+    "template": "rl.headless.game_over.png",
+    "roi": [
+      0.44258373205741625,
+      0.3382978723404255,
+      0.5550239234449761,
+      0.37872340425531914
+    ],
+    "threshold": 0.95
+  },
+  "reset_commands": [
+    {
+      "type": "click",
+      "x": 0.5,
+      "y": 0.65
+    }
+  ],
+  "reset_timeout": 90,
+  "terminal_grace_seconds": 15,
+  "tutorial": [
+    {
+      "action": 3,
+      "template": "rl.headless.tutorial_3.png",
+      "x": 538,
+      "y": 392
+    },
+    {
+      "action": 4,
+      "template": "rl.headless.tutorial_4.png",
+      "x": 512,
+      "y": 392
+    },
+    {
+      "action": 1,
+      "template": "rl.headless.tutorial_1.png",
+      "x": 530,
+      "y": 392
+    },
+    {
+      "action": 2,
+      "template": "rl.headless.tutorial_2.png",
+      "x": 517,
+      "y": 392
+    },
+    {
+      "action": 0,
+      "template": "rl.headless.tutorial_0.png",
+      "x": 547,
+      "y": 391
+    }
+  ],
+  "terminal_alternatives": [
+    {
+      "template": "rl.headless.high_score.png",
+      "roi": [
+        0.39775910364145656,
+        0.0364963503649635,
+        0.6015406162464986,
+        0.08394160583941605
+      ],
+      "threshold": 0.96
+    }
+  ]
+}

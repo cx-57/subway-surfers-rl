@@ -64,6 +64,9 @@ def load_config(path):
         opening["template_path"] = str(path.parent / opening["template"])
         if not all(0 <= opening["click"][axis] < 1 for axis in ("x", "y")):
             raise ValueError("Opening screen click must be inside the gameplay crop")
+    for group in ("tutorial", "terminal_alternatives"):
+        for marker in config.get(group, []):
+            marker["template_path"] = str(path.parent / marker["template"])
     for name, default in (("reset_timeout", 15.0), ("freeze_seconds", 5.0),
                           ("motion_threshold", 0.005), ("freeze_timeout_seconds", 60.0),
                           ("terminal_grace_seconds", 8.0)):
@@ -73,7 +76,7 @@ def load_config(path):
     return config
 
 
-class ChromeBackend:
+class VisualBackend:
     def __init__(self, config, checkpoint=DEFAULT_OBSTACLE_CHECKPOINT):
         self.config = config
         terminal = config["game_over"]
@@ -101,9 +104,7 @@ class ChromeBackend:
             np.zeros((region["height"], region["width"], 3), np.uint8),
         )
         print("READY — RL models warmed; gameplay can start.", flush=True)
-        self.source = ScreenSource(config["region"], fps=60)
         self.controller = None
-        self.locked = False
         self.closed = False
         self.engine = None
         self.last_image = None
@@ -118,58 +119,18 @@ class ChromeBackend:
             raise ValueError("Cannot read calibrated UI template: " + spec["template_path"])
         return GameOverDetector(template, spec["roi"], spec.get("threshold", 0.94))
 
-    def _open(self):
-        if self.closed:
-            raise RuntimeError("Backend is closed")
-        if not self.locked:
-            if not DESKTOP_LOCK.acquire(blocking=False):
-                raise RuntimeError("Only one desktop Chrome backend may run at once")
-            self.locked = True
-            try:
-                self.controller = ChromeController()
-            except Exception:
-                self.close()
-                raise
-
-    def reset(self):
-        self._open()
-        deadline = monotonic() + self.config.get("reset_timeout", 90.0)
-        guarded_start = False
-        commands = self.config["reset_commands"]
-        dismiss = self.config.get("revive_dismiss")
-        at_menu = bool(dismiss and self.engine is None)
-        if dismiss and self.revive_pending:
-            # Reconfirm the revive screen immediately before clicking the corner.
-            revive = self._wait_for_ui(self.terminal, "revive screen or PLAY menu",
-                                       deadline, alternative=self.start_ui)
-            if revive is not None:
-                self.controller.reset_game([dismiss], self.config["region"])
-            self.revive_pending = False
-            at_menu = True
-        if at_menu:
-            # The saved PLAY marker was captured on the post-death menu.
-            for index, command in enumerate(commands):
-                if command["type"] == "click":
-                    commands = commands[index:]
-                    break
-        for command in commands:
-            # Reload may show an interstitial before the configured start click.
-            # Never deliver that click until the actual start menu is recognized.
-            if command["type"] == "click" and not guarded_start:
-                menu = self._wait_for_ui(self.start_ui, "PLAY or opening screen",
-                                         deadline, alternative=self.opening_ui)
-                if menu is None:
-                    command = dict(type="click", **self.config["opening_ui"]["click"])
-                guarded_start = True
-            self.controller.reset_game([command], self.config["region"])
+    def _begin_episode(self, deadline):
         frame = self._wait_for_ui(self.gameplay_ui, "gameplay HUD", deadline, require_motion=True)
+        self.terminal.reset()
+        _, score = self.terminal.update(frame.image, frame.timestamp)
+        if score >= self.terminal.threshold:
+            raise RuntimeError("Gameplay HUD marker also matches the game-over UI; recalibrate-ui")
         # A new engine clears tracks, player flow, and all episode histories.
         # Ad frames were used only for UI matching, never perception or replay.
         self.engine = Engine(detector=self.detector,
                              settings=dict(automatic_geometry=False))
         self.engine.player.localizer = self.player_localizer
         frame, state = self._process_fresh(frame)
-        self.terminal.reset()
         self.last_image = self._small_image(frame.image)
         self.last_motion = frame.timestamp
         self.controller.check()
@@ -244,7 +205,7 @@ class ChromeBackend:
         terminal, score = self.terminal.update(frame.image, frame.timestamp)
         _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
         wait_started = frame.timestamp
-        if hud_score < self.gameplay_ui.threshold or terminal:
+        if hud_score < self.gameplay_ui.threshold or score >= self.terminal.threshold:
             # Moving crash animations must not become ordinary replay transitions.
             # HUD loss alone is not death: wait for positive UI evidence or abort.
             deadline = monotonic() + self.config.get("terminal_grace_seconds", 8.0)
@@ -255,7 +216,7 @@ class ChromeBackend:
                 frame = self.source()
                 terminal, score = self.terminal.update(frame.image, frame.timestamp)
                 playing, _ = self.gameplay_ui.update(frame.image, frame.timestamp)
-                if playing and not terminal:
+                if playing and score < self.terminal.threshold:
                     break
             if terminal:
                 # No perception of revive/ad/menu pixels, and no stale player box.
@@ -303,8 +264,64 @@ class ChromeBackend:
 
     def close(self):
         self.closed = True
+        self.source.close()
+
+
+class ChromeBackend(VisualBackend):
+    def __init__(self, config, checkpoint=DEFAULT_OBSTACLE_CHECKPOINT):
+        super().__init__(config, checkpoint)
+        self.source = ScreenSource(config["region"], fps=60)
+        self.locked = False
+
+    def _open(self):
+        if self.closed:
+            raise RuntimeError("Backend is closed")
+        if not self.locked:
+            if not DESKTOP_LOCK.acquire(blocking=False):
+                raise RuntimeError("Only one desktop Chrome backend may run at once")
+            self.locked = True
+            try:
+                self.controller = ChromeController()
+            except Exception:
+                self.close()
+                raise
+
+    def reset(self):
+        self._open()
+        deadline = monotonic() + self.config.get("reset_timeout", 90.0)
+        guarded_start = False
+        commands = self.config["reset_commands"]
+        dismiss = self.config.get("revive_dismiss")
+        at_menu = bool(dismiss and self.engine is None)
+        if dismiss and self.revive_pending:
+            # Reconfirm the revive screen immediately before clicking the corner.
+            revive = self._wait_for_ui(self.terminal, "revive screen or PLAY menu",
+                                       deadline, alternative=self.start_ui)
+            if revive is not None:
+                self.controller.reset_game([dismiss], self.config["region"])
+            self.revive_pending = False
+            at_menu = True
+        if at_menu:
+            # The saved PLAY marker was captured on the post-death menu.
+            for index, command in enumerate(commands):
+                if command["type"] == "click":
+                    commands = commands[index:]
+                    break
+        for command in commands:
+            # Reload may show an interstitial before the configured start click.
+            # Never deliver that click until the actual start menu is recognized.
+            if command["type"] == "click" and not guarded_start:
+                menu = self._wait_for_ui(self.start_ui, "PLAY or opening screen",
+                                         deadline, alternative=self.opening_ui)
+                if menu is None:
+                    command = dict(type="click", **self.config["opening_ui"]["click"])
+                guarded_start = True
+            self.controller.reset_game([command], self.config["region"])
+        return self._begin_episode(deadline)
+
+    def close(self):
         try:
-            self.source.close()
+            super().close()
             if self.controller is not None:
                 self.controller.close()
         finally:

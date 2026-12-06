@@ -1,0 +1,268 @@
+"""Headless Chromium transport for the shared visual Gymnasium backend."""
+import base64
+from contextlib import ExitStack
+from math import ceil
+from time import monotonic, sleep
+from urllib.parse import urlsplit
+
+import cv2
+
+from .chrome import VisualBackend
+from .probe import KEYS, decode_frame
+
+
+class TerminalScreens:
+    """Evaluate each calibrated end screen with its own confirmation history."""
+
+    def __init__(self, primary, alternatives):
+        self.threshold = primary.threshold
+        self.detectors = [primary, *alternatives]
+
+    def reset(self):
+        for detector in self.detectors:
+            detector.reset()
+
+    def update(self, image, timestamp):
+        confirmed = False
+        scores = []
+        for detector in self.detectors:
+            matched, score = detector.update(image, timestamp)
+            confirmed |= matched
+            # Preserve the primary detector's threshold contract for callers.
+            scores.append(score + self.threshold - detector.threshold)
+        return confirmed, min(1.0, max(0.0, max(scores)))
+
+
+class BrowserSession:
+    def __init__(self, args, region):
+        self.args = args
+        self.clip = dict(x=region["left"], y=region["top"],
+                         width=region["width"], height=region["height"])
+        width, height = args.viewport
+        if (min(self.clip["x"], self.clip["y"]) < 0
+                or self.clip["x"] + self.clip["width"] > width
+                or self.clip["y"] + self.clip["height"] > height):
+            raise ValueError("Headless capture crop must fit inside the viewport")
+        self.resources = ExitStack()
+        self.page = None
+        self.canvas = None
+        self.number = 0
+        self.capture_ms = self.decode_ms = None
+
+    def open(self, deadline):
+        from playwright.sync_api import sync_playwright
+
+        if self.page is not None:
+            self.check()
+            return
+        try:
+            with ExitStack() as resources:
+                playwright = resources.enter_context(sync_playwright())
+                options = dict(headless=True, timeout=self.timeout(deadline))
+                if self.args.browser_channel != "shell":
+                    options["channel"] = self.args.browser_channel
+                self.browser = playwright.chromium.launch(**options)
+                resources.callback(self.browser.close)
+                width, height = self.args.viewport
+                context = self.browser.new_context(
+                    viewport=dict(width=width, height=height), device_scale_factor=1,
+                )
+                resources.callback(context.close)
+                self.page = context.new_page()
+                self.page.set_default_timeout(5000)
+                self.cdp = context.new_cdp_session(self.page)
+                self.resources = resources.pop_all()
+        except BaseException:
+            self.page = None
+            raise
+
+    @staticmethod
+    def timeout(deadline):
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise RuntimeError("Headless reset timed out")
+        return max(1, int(remaining * 1000))
+
+    def load(self, deadline):
+        self.open(deadline)
+        self.canvas = None
+        response = self.page.goto(self.args.game_url, wait_until="domcontentloaded",
+                                  timeout=self.timeout(deadline))
+        if response is None or not response.ok:
+            status = response.status if response else "no response"
+            raise RuntimeError(f"Game navigation failed: {status}")
+        canvas = None
+        while monotonic() < deadline:
+            matches = [frame for frame in self.page.frames if self.args.canvas_url in frame.url]
+            if len(matches) == 1:
+                candidate = matches[0].locator("canvas")
+                if candidate.count() == 1:
+                    canvas = candidate
+                    break
+            self.wait(0.1)
+        if canvas is None:
+            seen = [frame.url.split("?")[0] for frame in self.page.frames]
+            raise RuntimeError(f"No unique canvas found in the configured game iframe; frames: {seen}")
+        box = canvas.bounding_box(timeout=self.timeout(deadline))
+        if self.matches_crop(box):
+            self.canvas = canvas
+            return
+        if self.args.fullscreen_button:
+            self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(
+                timeout=self.timeout(deadline))
+        while monotonic() < deadline:
+            box = canvas.bounding_box(timeout=min(1000, self.timeout(deadline)))
+            if self.matches_crop(box):
+                self.canvas = canvas
+                return
+            self.wait(0.1)
+        raise RuntimeError(f"Game canvas did not match the calibrated crop {self.clip}; last box: {box}")
+
+    def matches_crop(self, box):
+        return box is not None and all(abs(box[key] - value) < 0.5
+                                       for key, value in self.clip.items())
+
+    def check(self):
+        if self.page is None or self.page.is_closed() or not self.browser.is_connected():
+            raise RuntimeError("Headless game page or browser closed")
+
+    def wait(self, seconds):
+        self.check()
+        # Pump Playwright events so new frames and disconnects are delivered.
+        if seconds > 0:
+            deadline = monotonic() + seconds
+            self.page.wait_for_timeout(ceil(seconds * 1000))
+            sleep(max(0, deadline - monotonic()))
+
+    def click(self, point, deadline):
+        self.check()
+        if self.canvas is None or not self.matches_crop(
+                self.canvas.bounding_box(timeout=self.timeout(deadline))):
+            raise RuntimeError("Game canvas moved before the start click")
+        self.canvas.click(position=dict(x=point["x"] * self.clip["width"],
+                                        y=point["y"] * self.clip["height"]),
+                          timeout=self.timeout(deadline))
+
+    def act(self, action):
+        self.check()
+        issued = monotonic()
+        if action:
+            self.page.keyboard.press(KEYS[action - 1], delay=40)
+        return issued, monotonic()
+
+    def __call__(self):
+        return self.capture(self.clip)
+
+    def capture(self, clip):
+        self.check()
+        started = monotonic()
+        if self.args.capture_method in {"cdp", "cdp-jpeg"}:
+            options = dict(format="png", clip=dict(clip, scale=1), captureBeyondViewport=False)
+            if self.args.capture_method == "cdp-jpeg":
+                options.update(format="jpeg", quality=95)
+            result = self.cdp.send("Page.captureScreenshot", options)
+            data = base64.b64decode(result["data"])
+        else:
+            data = self.page.screenshot(clip=clip, timeout=5000)
+        captured = monotonic()
+        self.number += 1
+        frame = decode_frame(data, started, captured, self.number)
+        self.capture_ms = frame.capture_ms
+        self.decode_ms = (monotonic() - captured) * 1000
+        if frame.image.shape[:2] != (clip["height"], clip["width"]):
+            raise RuntimeError("Headless capture dimensions differ from the calibrated crop")
+        return frame
+
+    def close(self):
+        try:
+            self.resources.close()
+        finally:
+            self.page = None
+            self.canvas = None
+
+    def save_failure(self, path):
+        if self.page is not None:
+            try:
+                self.page.screenshot(path=str(path), timeout=3000)
+            except Exception:
+                # Preserve the original exception if the browser is unavailable.
+                pass
+
+
+class HeadlessBackend(VisualBackend):
+    def __init__(self, config, checkpoint, args):
+        url = urlsplit(args.game_url)
+        if url.scheme not in {"http", "https"} or not url.netloc:
+            raise ValueError("Headless game URL must be an absolute HTTP(S) URL")
+        if not args.canvas_url:
+            raise ValueError("Headless backend requires --canvas-url")
+        super().__init__(config, checkpoint)
+        alternatives = [self._ui_detector(spec) for spec in config.get("terminal_alternatives", [])]
+        if alternatives:
+            self.terminal = TerminalScreens(self.terminal, alternatives)
+        self.source = self.controller = BrowserSession(args, config["region"])
+        self.start_point = (config.get("opening_ui") or {}).get("click")
+        if self.start_point is None:
+            self.start_point = next((cmd for cmd in config["reset_commands"]
+                                     if cmd["type"] == "click"), None)
+        if self.start_point is None or not all(0 <= self.start_point[axis] < 1 for axis in ("x", "y")):
+            raise ValueError("Headless UI config requires a calibrated start click inside the canvas")
+        self.tutorial = []
+        if getattr(args, "complete_tutorial", False):
+            for marker in config.get("tutorial", []):
+                mask = cv2.imread(marker["template_path"], cv2.IMREAD_GRAYSCALE)
+                x, y, action = marker["x"], marker["y"], marker["action"]
+                if mask is None or not mask.any() or action not in range(5):
+                    raise ValueError("Invalid headless tutorial marker")
+                h, w = mask.shape
+                region = config["region"]
+                if not (0 <= x <= region["width"] - w and 0 <= y <= region["height"] - h):
+                    raise ValueError("Headless tutorial marker is outside the calibrated crop")
+                self.tutorial.append((action, slice(y, y + h), slice(x, x + w), mask > 0))
+            if {marker[0] for marker in self.tutorial} != set(range(5)):
+                raise ValueError("Tutorial completion requires all five calibrated tutorial markers")
+
+    def _complete_tutorial(self, deadline):
+        print("RESET: following the calibrated first-run tutorial prompts.", flush=True)
+        left = min(xs.start for _, _, xs, _ in self.tutorial)
+        right = max(xs.stop for _, _, xs, _ in self.tutorial)
+        top = min(ys.start for _, ys, _, _ in self.tutorial)
+        bottom = max(ys.stop for _, ys, _, _ in self.tutorial)
+        clip = dict(x=self.source.clip["x"] + left, y=self.source.clip["y"] + top,
+                    width=right - left, height=bottom - top)
+        prompts = [(action, slice(ys.start - top, ys.stop - top),
+                    slice(xs.start - left, xs.stop - left), mask)
+                   for action, ys, xs, mask in self.tutorial]
+        previous = None
+        last_action = -float("inf")
+        while monotonic() < deadline:
+            frame = self.source.capture(clip)
+            gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
+            candidates = [((gray[ys, xs][mask] > 205).mean(), action)
+                          for action, ys, xs, mask in prompts]
+            score, action = max(candidates)
+            if score < 0.82:
+                previous = None
+                continue
+            if action == 0:
+                self.tutorial.clear()
+                return
+            if action != previous and frame.timestamp - last_action > 0.55:
+                # The cue precedes the obstacle; this delay was measured on the live game.
+                self.controller.wait(min(0.42, self.controller.timeout(deadline) / 1000))
+                self.controller.timeout(deadline)
+                self.controller.act(action)
+                last_action = monotonic()
+            previous = action
+        raise RuntimeError("First-run tutorial did not reach its calibrated completion marker")
+
+    def reset(self):
+        if self.closed:
+            raise RuntimeError("Backend is closed")
+        deadline = monotonic() + self.config.get("reset_timeout", 90)
+        self.controller.load(deadline)
+        self._wait_for_ui(self.opening_ui or self.start_ui, "opening menu", deadline)
+        self.controller.click(self.start_point, deadline)
+        if self.tutorial:
+            self._complete_tutorial(deadline)
+        return self._begin_episode(deadline)

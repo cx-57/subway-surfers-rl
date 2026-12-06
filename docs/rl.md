@@ -273,3 +273,217 @@ No live DQN success or imitation-learning readiness is established by a static
 refactor. Current screen-lane estimates remain provisional; automatic rail
 extraction is removed. Never mix older rail-derived replay with current
 horizontal features despite matching vector dimensions.
+
+## Headless feasibility probe (December 5, 2026)
+
+The first implementation stage adds `scripts/rl.py probe`. This is a bounded
+browser experiment, not a Gymnasium backend or an evaluation/training command.
+Existing desktop commands, observations, reward rules and model loading are
+unchanged. No branch or commit was created, and the task README was preserved.
+
+Install the browser dependency and its browser separately:
+
+```bash
+.venv/bin/python -m pip install playwright==1.65.3
+.venv/bin/python -m playwright install chromium
+.venv/bin/python scripts/rl.py probe
+```
+
+The default URL is the user-confirmed `https://poki.com/en/g/subway-surfers`.
+The default browser channel is full Chromium in headless mode. `--browser-channel
+shell` compares Playwright's headless shell; `chrome` uses installed Chrome in a
+separate automation session. The probe never attaches to your ordinary browser,
+uses desktop screenshots, or sends system keyboard/mouse events.
+
+The command saves `probe.json`, initial/final page PNGs, and optionally four
+arrow-input PNGs in a new ignored `models/evaluation/headless_probe_*` folder.
+An existing output directory is never overwritten. Console errors and failed
+requests are bounded; partial reports survive errors and interruption. An overall
+timeout bounds the experiment. These diagnostic screenshots are excluded from
+perception, replay buffers and training data.
+
+For the inspected build only, the initial PRESS TO PLAY point was at approximately
+50% canvas width and 65% canvas height. Explicitly opt into this inspected click
+and four arrow taps:
+
+```bash
+.venv/bin/python scripts/rl.py probe \
+  --canvas-url .gdn.poki.com/ --probe-click 0.5 0.65 --probe-actions \
+  --capture-method canvas --probe-seconds 1
+```
+
+Click coordinates refer to the actual canvas, not the desktop or outer page.
+Reinspect the menu after a build/layout change before reusing them. No automatic
+ad dismissal or unknown-element clicks are attempted. `--canvas-url` must select
+exactly one iframe containing exactly one canvas before inputs can be delivered.
+`--viewport WIDTH HEIGHT` sets CSS pixels at device scale 1; images are decoded
+directly to uint8 BGR without resizing. `--capture-method page`, `canvas` and
+`cdp` select page PNGs, element PNGs and CDP page PNGs respectively. Each method
+uses PNG decoding; none is yet selected for the production backend. No direct
+WebGL canvas extraction is implemented or claimed to work.
+
+### Measured evidence and limits
+
+On this Apple M1 MacBook Air, Chromium 159.0.8154.6 loaded the actual Las Vegas
+game, build `90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b`, inside game ID
+`5dd312fa-015f-11ea-ad56-9cb6d0d995f7`'s nested Poki iframe. The outer page
+returned HTTP 200. The default Playwright shell reported ANGLE SwiftShader
+software rendering. Full Chromium reported
+`ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Version 15.6.1 (Build 24G90))`.
+This establishes that hardware rendering is available in the tested full
+headless Chromium configuration; MPS availability alone would not establish it.
+
+A throwaway live experiment visibly showed gameplay, left/right movement,
+jumping and a crouched roll after browser-only arrows. The game iframe reported
+`document.visibilityState == 'visible'` despite there being no visible browser
+window. These are short visual checks, not a controlled input accuracy study or
+a sustained test while the user works in another application. Initial shell
+console errors included an HTTP 401 and Poki ad-library initialization messages;
+the actual game nevertheless loaded.
+
+A separate integrated-command sample captured five 836×470 canvas frames in
+1.087 seconds: 4.60 captures/s, median/p95 capture latency 206/233 ms and PNG
+decode latency 5.2/13.9 ms. All five pixel hashes differed. The final screenshot
+showed a revive offer, so these numbers include a gameplay/death transition and
+**are not valid gameplay throughput or a scaling benchmark**. Pixel changes can
+come from UI animation; the report deliberately separates screenshot counts and
+changed-frame intervals and leaves gameplay verification false. Browser key issue
+and completion timestamps are recorded, but screenshot changes alone never mark
+an action successful.
+
+The 1428×822 outer viewport produced an embedded 836×470 canvas with surrounding
+Poki UI. It is incompatible with simply reusing the existing full-game desktop
+crop and template coordinates. Establish a reproducible fullscreen game layout
+and verify matching UI calibration before passing headless frames into the
+existing perception engine; do not stretch this canvas to fit the old crop.
+
+The automated suite ran 302 tests successfully, with one existing skip, using:
+
+```bash
+TMPDIR=/private/tmp .venv/bin/python -m unittest discover -s tests
+```
+
+The macOS hardware queries need execution outside this agent's restricted
+sandbox. The canonical temporary directory avoids an existing `/var` versus
+`/private/var` path-equality failure. Seven new deterministic tests cover pixel
+and timestamp preservation, input targeting requirements, invalid options,
+measurement summaries, partial failure reports and protection against accidental
+gameplay certification. They do not substitute for actual browser experiments.
+
+## Headless Gymnasium backend and evaluation
+
+Use the fullscreen calibration bundled in `config/rl.headless.json`. This
+configuration pairs a 1428×886 viewport with the 1428×822 game canvas. The
+backend validates the canvas geometry before sending game input. If Poki restores
+fullscreen on navigation, it leaves the toggle alone. A different game URL or
+layout requires matching UI markers and crop coordinates in `--config`.
+
+```bash
+.venv/bin/python scripts/rl.py check --backend headless \
+  --complete-tutorial --capture-method cdp-jpeg --episode-seconds 45
+
+.venv/bin/python scripts/rl.py benchmark --backend headless \
+  --workers 2 --episodes 4 --episode-seconds 2.5 --capture-method cdp-jpeg
+
+.venv/bin/python scripts/rl.py evaluate --backend headless \
+  --workers 2 --episodes 10 --complete-tutorial \
+  --policy random --policy dqn=models/rl/YOUR_RUN/dqn_final.zip
+```
+
+With the bundled calibration, headless check, evaluate, and train follow
+the visible first-run arrow prompts and wait for the completion message before
+handing control to the policy. Short benchmarks skip tutorial completion by
+default. Use `--complete-tutorial` to include onboarding in a benchmark or
+`--no-complete-tutorial` for an explicit diagnostic bypass. Rollouts that
+include the introductory tutorial should not be used to rank policy survival.
+
+The worker runner accepts `noop`, `random`, and `dqn=PATH`. Use repeat
+`--policy` arguments for multiple checkpoints, or `--model` for one DQN
+checkpoint across the workers. `--episodes` is the total episode budget
+across all workers and policies. Assignments rotate policies among workers as
+the episode budget allows. An evaluation with no model or policy uses
+random actions. A benchmark uses no-op by default. The desktop evaluation
+retains its existing per-policy episode argument and comparison behavior.
+
+Each worker owns a Chromium process, browser context, perception models and
+tracking state. The worker writes each completed episode to a separate JSONL
+file as it finishes. The coordinator writes a combined JSONL and JSON summary,
+including missing episode IDs and worker errors. A worker failure results in
+an incomplete run and a failing exit code. Only selected failure screenshots
+are saved. The code can load schema-compatible DQN checkpoints with the
+existing loader. The repository has a demonstration recorder and encoder but
+does not have a behavioral cloning policy loader to connect here.
+
+Full Chromium uses the GPU renderer described in the feasibility section.
+Page PNG is the conservative default. The cropped CDP JPEG option keeps the
+native dimensions and reduces capture and decoding overhead, with lossy
+compression. Selected latency statistics refer to successfully sampled frames
+and action boundaries. They do not measure the browser's render rate. Neither
+the 0.5 s observation freshness limit nor the environment's transition timing
+limits were relaxed.
+
+The two-context live isolation test recorded ArrowLeft only inside the target
+iframe. Both pages produced distinct screenshots across the action interval.
+Reloading page A caused no navigation in page B, whose capture continued to
+change. The worker runner uses separate processes so a browser failure can
+be reported independently of its peers.
+
+The single-worker integration run confirmed two automatic resets and two
+244-feature no-op rollouts that ended at a 2.5 s time limit. An earlier death
+check lost the HUD when Poki transitioned to its New High Score screen. The
+backend then gained a calibrated marker for that screen alongside the revive
+marker. The subsequent live `check` completed onboarding and both automatic
+round starts, confirming game over twice after 4.90 and 6.59 seconds of
+credited survival. The end screen appeared roughly seven seconds after each
+collision, and that wait was excluded from survival. An earlier onboarding
+attempt timed out. Tutorial completion and terminal UI coverage still need
+longer validation across fresh profiles and game builds.
+
+### Short worker comparison on Apple M1
+
+Each CDP JPEG run requested four no-op episodes total with a 2.5 s limit.
+These were short diagnostic rollouts in fresh profiles. Some overlapped with
+a tutorial investigation, so the timings are directional and do not isolate
+steady-state contention.
+
+| Workers | Completed | Elapsed | Median decisions/s per episode | Aggregate valid decisions/s including startup and resets | Observation age, median of episode medians / max episode p95 | Action to observation, median of episode medians / max episode p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4/4 | 47.52 s | 4.31 | 0.989 | 99 / 222 ms | 222 / 345 ms |
+| 2 | 4/4 | 43.33 s | 3.06 | 0.739 | 180 / 321 ms | 308 / 473 ms |
+| 4 | 1/4 | 71.18 s | 3.03 | 0.140 | 146 / 180 ms | 278 / 578 ms |
+
+The two-worker aggregate rate was 75% of the one-worker rate, or 37% scaling
+efficiency relative to ideal doubling. Three of four workers in the last run
+failed the freshness limit, with final observation ages of 530, 840 and 880 ms
+after recovery attempts. The four-worker latency row reflects the survivor only.
+Two workers can run concurrently, but one is the practical default for reaction
+speed on this hardware based on these runs. Eight workers were not tested.
+
+For the two-worker run, the median of per-episode medians was 87 ms for capture,
+13 ms for JPEG decode and 27 ms for obstacle model inference. The largest
+per-episode p95 values were 144, 38 and 53 ms respectively. The corresponding
+PNG two-worker run completed all four episodes but reached 436 ms p95 observation
+age and 1,468 ms p95 action-to-observation latency in its slowest episode.
+Parallel evaluation has a worker watchdog. The synchronous CDP request used
+in single-process check and train has no independent protocol timeout. Use
+`--capture-method page` when a per-screenshot timeout is required.
+A PNG one-worker run under competing load failed the observation freshness
+check. These samples do not isolate encoding cost and do not establish
+browser render FPS, sustained GPU or memory utilization, or thermal performance.
+
+A compatible retained DQN checkpoint was unavailable in the local model folders.
+The existing automated DQN tests exercise matching schemas, predictions, and
+checkpoint loading. A live learned-policy comparison remains unverified.
+Parallel experience collection and training are still separate work. The live
+game advances through inference and scheduling delays, making synchronous
+vectorized stepping a poor default until sustained freshness is measured.
+
+The regression suite ran 312 tests, with one existing skip. This
+includes the existing desktop and Gymnasium contracts plus new tests for
+browser input routing, crop preservation, action timing, fullscreen reset,
+tutorial prompt handling, terminal screen confirmation and total episode allocation.
+
+A review rerun completed four short episodes across two live workers, with both
+workers running both no-op and random policies. Interrupting a separate live
+benchmark after its first completed episode retained that result, marked the
+summary interrupted, and returned exit code 130.
