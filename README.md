@@ -218,8 +218,8 @@ npm install --prefix "$trial_dir" --ignore-scripts --no-audit --no-fund \
 (
   cd "$trial_dir" &&
   node_modules/.bin/esbuild probe_odie_core.mjs --bundle --platform=node \
-    --format=cjs --outfile=probe.cjs &&
-  node probe.cjs
+    --format=esm --outfile=odie-runtime.mjs &&
+  node odie-runtime.mjs
 )
 ```
 
@@ -271,5 +271,120 @@ The prior M1 browser Ape-X benchmark accepted 32/32 transitions at 1.18/s
 with one actor and 17/32 at 0.55/s with two. The second run hit the transition
 timing guard. Those results cover the existing Chromium path. Standalone
 gameplay throughput, memory, scaling and learner utilization are unmeasured
-because no game runtime loaded outside the browser. No simulator adapter or
-Ape-X changes were made.
+because no Subway Surfers runtime loaded outside the browser. The live
+perception and Ape-X paths retain their existing interfaces.
+
+### Standalone runtime contract checker
+
+The first implementation step is a Node checker for a caller-supplied,
+authorized runtime. It runs without Chromium or project dependencies.
+
+```bash
+node --test tests/test_standalone_runtime.mjs
+node scripts/check_standalone_runtime.mjs /path/to/authorized_runtime.mjs
+```
+
+The module must export `createRuntime({render})`. The checker requests
+`render: false`. Each call must return a new instance with `reset(seed)`,
+`step(action, simulation_duration)`, `observe()`, `get_simulation_time()`,
+and `close()`. The checker uses integer milliseconds for duration and time,
+expects reset to put the clock at zero, and takes a structured clone of each
+observation. Methods and the factory may be asynchronous.
+
+The checker exercises all five action IDs, compares repeated traces after
+resetting with the same seed, and compares each isolated trace with the
+equivalent trace interleaved with a second instance. It checks that
+observing or idling leaves time and state unchanged, and closes opened
+instances on failure. The automated tests use a generic accumulator, including
+variants that share state or advance the clock during observation. A passing
+contract check establishes the behavior of the supplied runtime on the
+checked schedules. Gameplay fidelity requires measurements from the original.
+
+A step may return `{terminated, reward}`. Both fields are optional. Report
+`terminated: true` if a step reaches the end of an episode. The terminal
+step can advance less than the requested duration, and subsequent steps
+require a reset. A step that continues the episode must advance by the full
+requested duration.
+
+### Record and compare a fixed action trace
+
+The trace command writes the plan, initial observation, per-step observations,
+simulated time, reward, and terminal status. It requires JSON-safe observations
+and stops at the first terminal step. Comparison checks both traces for
+completeness and reports the first differing field and step. Exit status 2
+signals a valid pair of traces that differ.
+
+```bash
+cat > "$trial_dir/trace-plan.json" <<'EOF'
+{"seed":17,"steps":[[0,120],[1,120],[2,120],[3,16],[4,16]]}
+EOF
+for run in a b; do
+  node scripts/check_standalone_runtime.mjs trace "$trial_dir/odie-runtime.mjs" \
+    "$trial_dir/trace-plan.json" > "$trial_dir/trace-$run.json"
+done
+node scripts/check_standalone_runtime.mjs compare \
+  "$trial_dir/trace-a.json" "$trial_dir/trace-b.json"
+```
+
+The two public Odie traces matched. They stopped on step three after 257 ms
+of simulated time, including a partial 17 ms terminal step. The Odie fixture
+uses a generic counter and an artificial episode limit. For a runtime that
+supports both modes, pass `--render` to one capture to request rendering
+and compare its saved trace against the renderer-free capture.
+
+### Benchmark a supplied Node runtime
+
+The benchmark checks the runtime contract before scaling. Each stage runs
+in a fresh Node process and produces a JSON report. Serial mode steps one
+environment at a time. Concurrent mode adds an isolation check with
+overlapping steps, then overlaps promises within each tick on the same
+JavaScript thread. Counts, RSS, and the wall time budget are configurable.
+A failed validation or exhausted budget ends the ladder. The watchdog
+can terminate the stage's Node process and preserve earlier results.
+Use self-contained runtimes that run inside that process.
+
+```bash
+for run in 1 2 3; do
+  for mode in serial concurrent; do
+    node scripts/benchmark_standalone_runtime.mjs "$trial_dir/odie-runtime.mjs" \
+      --mode "$mode" --steps 5000 --warmup 300 > "$trial_dir/$mode-$run.json"
+  done
+done
+```
+
+The report includes transitions admitted by the runtime contract, elapsed
+simulated time, startup and reset timing, CPU time, observed RSS, and relative
+scaling efficiency. The throughput window excludes startup and warmup and
+includes resets and validation. RSS covers the stage process, and transient
+peaks between samples may be missed.
+
+On Apple M1 with Node 18.16.0, all three repetitions in both modes
+completed every stage for the public Odie counter fixture. Each stage
+admitted `5,000 × environments` transitions, up to 1,280,000 at 256.
+The table shows the median of three runs.
+
+| Environments | Serial transitions/s | Concurrent transitions/s | Serial peak RSS (MiB) | Concurrent peak RSS (MiB) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 247k | 209k | 52.0 | 52.5 |
+| 2 | 389k | 303k | 51.8 | 52.0 |
+| 4 | 412k | 377k | 53.4 | 52.0 |
+| 8 | 462k | 438k | 52.6 | 51.4 |
+| 16 | 503k | 420k | 52.0 | 55.8 |
+| 32 | 543k | 444k | 52.0 | 63.7 |
+| 64 | 534k | 446k | 54.5 | 80.6 |
+| 128 | 538k | 438k | 58.4 | 81.2 |
+| 256 | 515k | 445k | 58.8 | 82.0 |
+
+At 256 environments the median serial rate was 7,784 simulated seconds per
+wall second, with about 98% process CPU during measurement. The serial rate
+plateaued by 32 environments. At 256, overlapping promises used more memory
+and admitted fewer transitions per second than serial stepping. These
+measurements describe a tiny counter on the public engine. Subway Surfers
+throughput, physics fidelity, policy observations, and learner utilization
+remain unmeasured.
+
+After tightening terminal and concurrent isolation validation, a final
+repeat completed all nine counts in both modes. At 256 environments it
+admitted 1,280,000 transitions per mode at about 515k/s serial and 438k/s
+concurrent. The 10 Node tests passed, and the existing Python suite ran
+323 tests with one skip.
