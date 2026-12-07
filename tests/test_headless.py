@@ -8,6 +8,18 @@ import numpy as np
 
 
 class BrowserCaptureTests(unittest.TestCase):
+    def test_browser_launcher_surfaces_the_install_error(self):
+        from io import StringIO
+
+        from agent.rl.browser_pool import browser_server
+
+        child = Mock(stdout=StringIO('{"error":"Executable doesn\'t exist at /missing/chromium"}\n'))
+        with patch("agent.rl.browser_pool.subprocess.Popen", return_value=child):
+            with self.assertRaisesRegex(RuntimeError, r"/missing/chromium.*playwright install chromium"):
+                with browser_server(SimpleNamespace(browser_channel="chromium")):
+                    self.fail("failed launcher returned an endpoint")
+        child.stdin.close.assert_called_once()
+
     def test_shared_browser_client_closes_its_context_before_disconnecting(self):
         from time import monotonic
 

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import platform
 import sys
@@ -215,6 +216,8 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--no-save", action="store_true", help="Train in memory with terminal output only")
     parser.add_argument("--steps", type=int, default=10_000)
+    parser.add_argument("--duration-seconds", type=float,
+                        help="Ape-X measurement window after every actor has contributed; steps is a safety cap")
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--contexts-per-browser", type=int, default=1,
@@ -240,6 +243,9 @@ def main():
     args.capture_method = args.capture_method or ("cdp-jpeg" if apex else "page")
     calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
     args.backend = args.backend or ("desktop" if calibration else "headless")
+    if args.duration_seconds is not None and (
+            not apex or not math.isfinite(args.duration_seconds) or args.duration_seconds <= 0):
+        parser.error("--duration-seconds must be positive and finite and requires Ape-X training")
     if args.contexts_per_browser < 1:
         parser.error("--contexts-per-browser must be positive")
     if args.actors_per_process < 1 or (not apex and args.actors_per_process > 1):

@@ -23,7 +23,7 @@ from torch.nn.utils import parameters_to_vector, vector_to_parameters
 from agent.state import ACTIONS
 from .observation import FIELDS
 from .browser_pool import browser_count, browser_endpoints
-from .profiling import SystemProfile, Timings
+from .profiling import SustainedWindow, SystemProfile, Timings
 
 
 class PrioritizedReplay(ReplayBuffer):
@@ -162,9 +162,17 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
     started = monotonic()
     stage = "startup"
     setup = {}
+    resets = dict(attempts=0, successes=0)
     policy_ms = None
     rejected = 0
     step = 0
+
+    def reset(**kwargs):
+        resets["attempts"] += 1
+        result = env.reset(**kwargs)
+        resets["successes"] += 1
+        return result
+
     try:
         args.headed = headed
         env = SubwayEnv(HeadlessBackend(config, args.checkpoint, args),
@@ -180,7 +188,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
         setup["policy_warmup_ms"] = (monotonic() - policy_started) * 1000
         stage = "initial_reset"
         reset_started = monotonic()
-        obs, reset_info = env.reset(seed=args.seed + index)
+        obs, reset_info = reset(seed=args.seed + index)
         ready = monotonic()
         first_frame = reset_info["observation_timestamp"]
         setup.update(first_reset_ms=(ready - reset_started) * 1000,
@@ -207,7 +215,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
                 # An old observation cannot start a new transition. Begin a new episode.
                 stage = "timing_recovery_reset"
                 reset_started = monotonic()
-                obs, _ = env.reset()
+                obs, _ = reset()
                 setup["recovery_reset_ms"] = (monotonic() - reset_started) * 1000
                 credited_survival = 0.0
                 continue
@@ -215,7 +223,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
             detail = dict(timings={**info["profile"], **setup, "policy_selection_ms": policy_ms},
                           started=started, ready=ready, first_frame=first_frame, queued=finished,
                           active_seconds=info["survival_seconds"] - credited_survival,
-                          rejected_step_attempts=rejected)
+                          rejected_step_attempts=rejected, resets=dict(resets))
             credited_survival = info["survival_seconds"]
             setup = {}
             stage = "queue"
@@ -226,14 +234,14 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
             if step < budget and (dead or truncated) and not stop.is_set():
                 stage = "episode_reset"
                 reset_started = monotonic()
-                obs, _ = env.reset()
+                obs, _ = reset()
                 setup["episode_reset_ms"] = (monotonic() - reset_started) * 1000
                 credited_survival = 0.0
             else:
                 obs = after
     except Exception as error:
         send("error", (stage, f"{type(error).__name__}: {error}",
-                       dict(setup, failed_policy_selection_ms=policy_ms), rejected))
+                       dict(setup, failed_policy_selection_ms=policy_ms), rejected, resets))
     finally:
         if shutdown.is_set():
             # The learner no longer needs unread messages from this actor.
@@ -246,6 +254,11 @@ def train_apex(args, config, output):
     from .learning import load_model, save_model
 
     settings = actor_settings(args.workers, args.headed_workers, args.steps)
+    duration = getattr(args, "duration_seconds", None)
+    sustained = SustainedWindow(args.workers, duration) if duration is not None else None
+    if sustained is not None:
+        # Individual actors must remain available until the shared window ends.
+        settings = [(headed, epsilon, args.steps) for headed, epsilon, _ in settings]
     if min(args.buffer_size, args.checkpoint_every) < 1 or args.learning_starts < 0:
         raise ValueError("Invalid training step/buffer limits")
     torch.set_num_threads(1)
@@ -278,7 +291,7 @@ def train_apex(args, config, output):
     ]
     actor_timings = [Timings() for _ in rows]
     learner_timing = Timings()
-    system = SystemProfile()
+    system = SystemProfile(sample_gpu=sustained is not None)
     actor_spans = {}
     accepted_at = [deque(maxlen=2048) for _ in rows]
     first_accepted_at = {}
@@ -289,6 +302,8 @@ def train_apex(args, config, output):
     next_measure = started
     next_checkpoint = args.checkpoint_every
     status = "failed"
+    run_error = None
+    run_phase = "browser_startup"
     browsers = ExitStack()
     endpoints = []
     pool_startup_seconds = None
@@ -299,6 +314,7 @@ def train_apex(args, config, output):
         endpoints = browser_endpoints(browsers, args, [spec[0] for spec in settings])
         if any(endpoints):
             pool_startup_seconds = monotonic() - pool_started
+        run_phase = "actor_startup"
         jobs = []
         for index, spec in enumerate(settings):
             stop = ctx.Event()
@@ -314,7 +330,10 @@ def train_apex(args, config, output):
             process.start()
             processes.append(process)
             process_by_actor.update({index: process for index in group})
+        run_phase = "collection"
         while model.num_timesteps < args.steps:
+            if sustained is not None and (sustained.ended or any(row["error"] for row in rows)):
+                break
             now = monotonic()
             if now >= next_measure:
                 system.sample()
@@ -342,7 +361,7 @@ def train_apex(args, config, output):
             if row["error"] is not None:
                 continue
             if kind == "error":
-                row["failure_stage"], row["error"], failure_timings, rejected = payload
+                row["failure_stage"], row["error"], failure_timings, rejected, row["resets"] = payload
                 actor_timings[index].add(failure_timings)
                 row["rejected_step_attempts"] = rejected
                 print(f"Actor {index} failed in {row['failure_stage']}: {row['error']}", flush=True)
@@ -354,6 +373,7 @@ def train_apex(args, config, output):
                 timings.update(detail["timings"], replay_queue_delay_ms=(monotonic() - detail["queued"]) * 1000)
                 row["active_gameplay_seconds"] = row.get("active_gameplay_seconds", 0.0) + detail["active_seconds"]
                 row["rejected_step_attempts"] = detail["rejected_step_attempts"]
+                row["resets"] = detail["resets"]
                 actor_spans[index] = (detail["started"], detail["ready"], detail["first_frame"],
                                       detail["queued"])
                 accepted_at[index].append(detail["queued"])
@@ -368,6 +388,8 @@ def train_apex(args, config, output):
             row["time_limits"] += int(truncated)
             row["policy_version"] = version
             model.num_timesteps += 1
+            if sustained is not None:
+                sustained.add(index, details[0]["queued"] if details else monotonic(), age)
             step = model.num_timesteps
             if step >= max(1, args.learning_starts) and step % 4 == 0:
                 update_started = monotonic()
@@ -380,11 +402,16 @@ def train_apex(args, config, output):
             if output is not None and step >= next_checkpoint:
                 save_model(model, output / f"dqn_{step}", include_replay=False)
                 next_checkpoint += args.checkpoint_every
-        if model.num_timesteps != args.steps or any(row["error"] for row in rows):
+        if sustained is not None and not sustained.complete:
+            raise RuntimeError("Ape-X sustained window incomplete; check the actor results and step cap")
+        if (sustained is None and model.num_timesteps != args.steps) or any(row["error"] for row in rows):
             raise RuntimeError("Ape-X run incomplete; check the actor results")
         status = "completed"
     except KeyboardInterrupt:
         status = "interrupted"
+        raise
+    except Exception as error:
+        run_error = f"{type(error).__name__}: {error}"
         raise
     finally:
         elapsed = monotonic() - started
@@ -432,6 +459,8 @@ def train_apex(args, config, output):
                                counts_are_tail_samples=True,
                                sample_limit_per_actor=2048)
         summary = dict(status=status, algorithm="apex", elapsed_seconds=elapsed,
+                       run_error=run_error, run_phase=run_phase,
+                       sustained_window=sustained.summary(started + elapsed) if sustained else None,
                        contexts_per_browser=getattr(args, "contexts_per_browser", 1),
                        actors_per_process=actor_process_size, actor_processes=len(processes),
                        timing_retries=getattr(args, "timing_retries", 0),

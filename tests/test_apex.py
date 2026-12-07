@@ -7,7 +7,7 @@ import pickle
 from queue import Queue
 from tempfile import TemporaryDirectory
 from threading import Event
-from time import monotonic
+from time import monotonic, sleep
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -25,7 +25,57 @@ def fixture_actor(args, config, index, settings, network, snapshot, messages, st
                                            False, 0, 100., 200.)))
 
 
+def timed_actor(args, config, index, settings, network, snapshot, messages, stop, shutdown):
+    from agent.rl.observation import FIELDS
+
+    observation = np.zeros(len(FIELDS), dtype=np.float32)
+    while not stop.is_set():
+        messages.put((index, "transition", (observation, 0, 1., observation, False,
+                                           False, 0, 100., 200.)), timeout=2)
+        sleep(0.01)
+
+
 class ApeXTests(unittest.TestCase):
+    def test_timed_collection_finishes_before_step_cap_only_with_both_actors(self):
+        from agent.rl.apex import train_apex
+
+        output = StringIO()
+        args = SimpleNamespace(workers=2, headed_workers=0, steps=512, buffer_size=512,
+                               checkpoint_every=512, learning_starts=4, model=None, seed=0,
+                               duration_seconds=.08)
+        with patch("agent.rl.apex.run_actor", timed_actor), redirect_stdout(output):
+            model = train_apex(args, {}, None)
+        summary = json.loads(output.getvalue())
+        self.assertEqual(summary["status"], "completed")
+        self.assertLess(model.num_timesteps, args.steps)
+        self.assertEqual(summary["sustained_window"]["actors_after_deadline"], [0, 1])
+        self.assertTrue(all(summary["sustained_window"]["valid_steps_by_actor"]))
+
+    def test_sustained_window_requires_every_actor_across_duration(self):
+        from agent.rl.profiling import SustainedWindow
+
+        run = SustainedWindow(actor_count=2, duration=125)
+        run.add(0, 5)     # Before all actors are ready.
+        run.add(1, 12)    # Interval starts here.
+        run.add(0, 10)    # An earlier timestamp delivered from another process.
+        for actor, clock in [(0, 13), (0, 72), (1, 80), (0, 132), (1, 136), (0, 137)]:
+            run.add(actor, clock)
+        self.assertFalse(run.ended)
+        run.add(1, 138)
+        self.assertTrue(run.ended)
+        self.assertTrue(run.complete)
+        report = run.summary(138)
+        self.assertEqual(report["measured_seconds"], 125)
+        self.assertEqual(report["valid_steps_by_actor"], [3, 3])
+
+        empty = SustainedWindow(actor_count=2, duration=125)
+        for actor, clock in [(0, 5), (1, 12), (0, 13), (1, 80), (0, 132),
+                             (1, 136), (0, 137), (1, 138)]:
+            empty.add(actor, clock)
+        self.assertTrue(empty.ended)
+        self.assertFalse(empty.complete)
+        self.assertEqual(empty.summary(138)["buckets"][1]["valid_steps_by_actor"], [0, 1])
+
     def test_timing_recovery_resets_and_enqueues_only_the_valid_step(self):
         import torch
 
@@ -55,6 +105,7 @@ class ApeXTests(unittest.TestCase):
         _, kind, payload = messages.get_nowait()
         self.assertEqual(kind, "transition")
         self.assertEqual(payload[-1]["rejected_step_attempts"], 1)
+        self.assertEqual(payload[-1]["resets"], {"attempts": 2, "successes": 2})
         self.assertEqual(env.step.call_count, 2)
 
     def test_actor_process_groups_keep_visible_actors_separate(self):

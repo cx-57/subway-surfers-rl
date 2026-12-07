@@ -5,6 +5,7 @@ import json
 import os
 from queue import Empty, Queue
 import subprocess
+import sys
 from threading import Thread
 from urllib.parse import urlsplit
 
@@ -26,11 +27,10 @@ const options = JSON.parse(process.argv[2]);
     if (process.stdin.readableEnded) {
         await server.close();
     } else {
-        console.log(server.wsEndpoint());
+        console.log(JSON.stringify({ endpoint: server.wsEndpoint() }));
     }
 })().catch(error => {
-    console.error(error.message);
-    process.exit(1);
+    process.stdout.write(JSON.stringify({ error: error.message }) + '\\n', () => process.exit(1));
 });
 """
 
@@ -51,9 +51,21 @@ def browser_server(args, startup_seconds=25):
     reader.start()
     try:
         try:
-            endpoint = reply.get(timeout=startup_seconds + 2)
+            line = reply.get(timeout=startup_seconds + 2)
         except Empty:
             raise RuntimeError("Shared Chromium server did not report its endpoint") from None
+        try:
+            result = json.loads(line)
+        except ValueError:
+            raise RuntimeError("Shared Chromium server exited without a startup report") from None
+        if not isinstance(result, dict):
+            raise RuntimeError("Shared Chromium server returned an invalid startup report")
+        if result.get("error"):
+            error = result["error"].splitlines()[0]
+            if "Executable doesn't exist" in error and args.browser_channel != "chrome":
+                error += f". Install it with: {sys.executable} -m playwright install chromium"
+            raise RuntimeError(f"Shared Chromium startup failed: {error}")
+        endpoint = result.get("endpoint", "")
         url = urlsplit(endpoint)
         if url.scheme != "ws" or url.hostname != "127.0.0.1" or not url.port:
             raise RuntimeError("Shared Chromium server failed to start on loopback")
