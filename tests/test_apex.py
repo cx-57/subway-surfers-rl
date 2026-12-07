@@ -3,10 +3,14 @@ from io import StringIO
 import json
 import multiprocessing as mp
 from pathlib import Path
+import pickle
+from queue import Queue
 from tempfile import TemporaryDirectory
+from threading import Event
+from time import monotonic
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -22,6 +26,56 @@ def fixture_actor(args, config, index, settings, network, snapshot, messages, st
 
 
 class ApeXTests(unittest.TestCase):
+    def test_timing_recovery_resets_and_enqueues_only_the_valid_step(self):
+        import torch
+
+        from agent.rl.apex import run_actor
+        from agent.rl.env import TransitionTimingError
+
+        vector = np.zeros(8, np.float32)
+        env = Mock()
+        env.observation_space.shape = vector.shape
+        env.backend.warmup_ms = 1
+        env.backend.source.startup_ms = env.backend.source.navigation_ms = 1
+        env.reset.return_value = (vector, {"observation_timestamp": monotonic()})
+        env.step.side_effect = [
+            TransitionTimingError("stale"),
+            (vector + 1, 1., False, False, dict(
+                observation_age=.01, profile={}, survival_seconds=.12, action_issued_at=monotonic())),
+        ]
+        messages = Queue()
+        args = SimpleNamespace(seed=0, checkpoint=None, timing_retries=1,
+                               action_seconds=.12, episode_seconds=5)
+        with patch("agent.rl.apex.init_actor_process"), patch("agent.rl.headless.HeadlessBackend"), \
+                patch("agent.rl.env.SubwayEnv", return_value=env):
+            run_actor(args, {}, 0, (False, 0., 1), pickle.dumps(torch.nn.Linear(8, 5)),
+                      Mock(), messages, Event(), Event())
+        self.assertEqual(env.reset.call_count, 2)
+        self.assertEqual(messages.qsize(), 1)
+        _, kind, payload = messages.get_nowait()
+        self.assertEqual(kind, "transition")
+        self.assertEqual(payload[-1]["rejected_step_attempts"], 1)
+        self.assertEqual(env.step.call_count, 2)
+
+    def test_actor_process_groups_keep_visible_actors_separate(self):
+        from agent.rl.apex import actor_process_groups
+
+        self.assertEqual(actor_process_groups(5, 1, 2), [(0,), (1, 2), (3, 4)])
+        self.assertEqual(actor_process_groups(4, 0, 4), [(0, 1, 2, 3)])
+
+    def test_profile_reports_complete_counts_and_maximum_after_sample_window_wraps(self):
+        from agent.rl.profiling import Timings
+
+        timings = Timings(limit=3)
+        for duration in (200, 1, 5, 8):
+            timings.add({"capture_ms": duration, "unavailable": None})
+        capture = timings.summary()["capture_ms"]
+        self.assertEqual((capture["count"], capture["samples"], capture["maximum"]), (4, 3, 200))
+        self.assertEqual(capture["median"], 5)
+        self.assertLess(capture["median"], capture["p90"])
+        self.assertLess(capture["p90"], capture["p95"])
+        self.assertLess(capture["p95"], capture["p99"])
+
     def test_spawned_mixed_actors_fill_one_replay_and_train_one_model(self):
         from agent.rl.apex import train_apex
 

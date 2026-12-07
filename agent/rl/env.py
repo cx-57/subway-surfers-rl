@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import math
+from time import monotonic
 from typing import Protocol
 import gymnasium as gym
 from gymnasium import spaces
@@ -19,6 +20,10 @@ class Sample:
     observation_wait_seconds: float = 0.0
 
 
+class TransitionTimingError(RuntimeError):
+    """An observation or transition fell outside the time limits."""
+
+
 class Backend(Protocol):
     def reset(self) -> Sample: ...
     def act(self, action: int) -> tuple[float, float]: ...
@@ -30,7 +35,8 @@ class SubwayEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, backend: Backend, action_seconds=0.12, max_episode_seconds=120.0,
-                 death_penalty=1.0, max_observation_age=0.5, max_transition_seconds=2.0):
+                 death_penalty=1.0, max_observation_age=0.5, max_transition_seconds=2.0,
+                 profile=False):
         super().__init__()
         for value in (action_seconds, max_episode_seconds, max_observation_age,
                       max_transition_seconds):
@@ -49,11 +55,12 @@ class SubwayEnv(gym.Env):
         self.encoder = ObservationEncoder()
         self.finished = True
         self.before_reset = None
+        self.profile = profile
 
     def _validate(self, sample):
         age = sample.state.observation_age
         if not math.isfinite(age) or not 0 <= age <= self.max_age:
-            raise RuntimeError("RL observation is stale; transition was not recorded")
+            raise TransitionTimingError("RL observation is stale; transition was not recorded")
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
@@ -108,7 +115,9 @@ class SubwayEnv(gym.Env):
                     or (waited > 0 and (not sample.terminal or sample.terminal_at is None))):
                 raise RuntimeError("Invalid terminal observation wait")
             if timestamp < finished_at + self.action_seconds or not 0 < dt - waited <= self.max_transition_seconds:
-                raise RuntimeError("Unsynchronized or delayed transition; transition was not recorded")
+                raise TransitionTimingError(
+                    f"Unsynchronized or delayed transition (interval {dt - waited:.3f}s, "
+                    f"action-to-frame {timestamp - finished_at:.3f}s); transition was not recorded")
             survival = timestamp - self.start_timestamp
             if sample.terminal_at is not None:
                 if (not sample.terminal or not math.isfinite(sample.terminal_at)
@@ -119,7 +128,10 @@ class SubwayEnv(gym.Env):
             reward = survival - self.survival_seconds - (self.death_penalty if sample.terminal else 0.0)
             terminated = bool(sample.terminal)
             truncated = bool(not terminated and timestamp - self.start_timestamp >= self.max_episode_seconds)
+            encode_started = monotonic() if self.profile else None
             observation = self.encoder.encode(sample.state, action)
+            encoding_ms = ((monotonic() - encode_started) * 1000
+                           if encode_started is not None else None)
         except Exception:
             self.finished = True
             raise
@@ -133,6 +145,17 @@ class SubwayEnv(gym.Env):
                     action_finished_at=finished_at, transition_seconds=dt,
                     terminal_at=sample.terminal_at, terminal_wait_seconds=waited,
                     termination_reason="game_over" if terminated else "time_limit" if truncated else None)
+        if self.profile:
+            stages = dict(sample.state.timings)
+            if "inference_ms" in stages:
+                stages["obstacle_inference_ms"] = stages.pop("inference_ms")
+            source = getattr(self.backend, "source", None)
+            stages.update(getattr(source, "last_capture_timings", {}))
+            stages.update(observation_encoding_ms=encoding_ms,
+                          terminal_hud_matching_ms=getattr(self.backend, "observation_ui_ms", None),
+                          terminal_grace_ms=waited * 1000 if terminated else None,
+                          action_dispatch_ms=(finished_at - issued_at) * 1000)
+            info["profile"] = stages
         return observation, float(reward), terminated, truncated, info
 
     def close(self):

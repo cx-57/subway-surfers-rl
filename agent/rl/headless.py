@@ -49,6 +49,9 @@ class BrowserSession:
         self.number = 0
         self.cdp_scale = 1.0
         self.capture_ms = self.decode_ms = None
+        self.startup_ms = None
+        self.navigation_ms = None
+        self.last_capture_timings = {}
 
     def open(self, deadline):
         from playwright.sync_api import sync_playwright
@@ -56,11 +59,16 @@ class BrowserSession:
         if self.page is not None:
             self.check()
             return
+        started = monotonic()
         try:
             with ExitStack() as resources:
                 playwright = resources.enter_context(sync_playwright())
-                self.browser = playwright.chromium.launch(**chromium_options(
-                    self.args, self.timeout(deadline)))
+                endpoint = getattr(self.args, "browser_endpoint", None)
+                if endpoint:
+                    self.browser = playwright.chromium.connect(endpoint, timeout=self.timeout(deadline))
+                else:
+                    self.browser = playwright.chromium.launch(**chromium_options(
+                        self.args, self.timeout(deadline)))
                 resources.callback(self.browser.close)
                 width, height = self.args.viewport
                 context = self.browser.new_context(
@@ -71,6 +79,7 @@ class BrowserSession:
                 self.page.set_default_timeout(5000)
                 self.cdp = context.new_cdp_session(self.page)
                 self.resources = resources.pop_all()
+                self.startup_ms = (monotonic() - started) * 1000
         except BaseException:
             self.page = None
             raise
@@ -85,8 +94,10 @@ class BrowserSession:
     def load(self, deadline):
         self.open(deadline)
         self.canvas = None
+        started = monotonic()
         response = self.page.goto(self.args.game_url, wait_until="domcontentloaded",
                                   timeout=self.timeout(deadline))
+        self.navigation_ms = (monotonic() - started) * 1000
         if response is None or not response.ok:
             status = response.status if response else "no response"
             raise RuntimeError(f"Game navigation failed: {status}")
@@ -159,22 +170,36 @@ class BrowserSession:
         expected = (clip["height"], clip["width"])
         use_cdp = self.args.capture_method in {"cdp", "cdp-jpeg"}
         scale = self.cdp_scale
-        for _ in range(2):
+        protocol_seconds = base64_seconds = decode_seconds = 0.0
+        for attempt in range(2):
+            request_started = monotonic()
             if use_cdp:
                 options = dict(format="png", clip=dict(clip, scale=scale), captureBeyondViewport=False)
                 if self.args.capture_method == "cdp-jpeg":
                     options.update(format="jpeg", quality=95)
                 result = self.cdp.send("Page.captureScreenshot", options)
+                transferred = monotonic()
                 data = base64.b64decode(result["data"])
             else:
                 data = self.page.screenshot(clip=clip, scale="css", timeout=5000)
+                transferred = monotonic()
             captured = monotonic()
+            protocol_seconds += transferred - request_started
+            base64_seconds += captured - transferred
             frame = decode_frame(data, started, captured, self.number)
+            decode_time = monotonic() - captured
+            decode_seconds += decode_time
             height, width = frame.image.shape[:2]
             if (height, width) == expected:
                 self.cdp_scale = scale
                 self.capture_ms = frame.capture_ms
-                self.decode_ms = (monotonic() - captured) * 1000
+                self.decode_ms = decode_time * 1000
+                self.last_capture_timings = dict(
+                    capture_protocol_ms=protocol_seconds * 1000,
+                    capture_base64_ms=base64_seconds * 1000,
+                    image_decode_ms=decode_seconds * 1000,
+                    capture_attempts=attempt + 1, encoded_image_bytes=len(data),
+                )
                 return frame
             # Headed CDP can use the native display density despite a CSS DPR of one.
             if not (use_cdp and getattr(self.args, "headed", False)

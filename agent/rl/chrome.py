@@ -4,14 +4,14 @@ import json
 import math
 from pathlib import Path
 from threading import Lock
-from time import monotonic
+from time import monotonic, perf_counter
 import cv2
 import numpy as np
 from agent.pipeline import Engine
 from agent.detection import Detector, warm_models, DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from agent.capture import ScreenSource, GameOverDetector
 from agent.state import GameState
-from .env import Sample
+from .env import Sample, TransitionTimingError
 from agent.controls import ChromeController
 
 DESKTOP_LOCK = Lock()
@@ -184,8 +184,10 @@ class VisualBackend:
 
     def act(self, action):
         self.controller.check()
-        if monotonic() - self.last_state_timestamp > 0.5:
-            raise RuntimeError("Source observation is stale before action; control stopped")
+        age = monotonic() - self.last_state_timestamp
+        if age > 0.5:
+            raise TransitionTimingError(
+                f"Source observation is stale before action ({age * 1000:.0f} ms); control stopped")
         return self.controller.act(action)
 
     def _process_fresh(self, frame):
@@ -198,20 +200,27 @@ class VisualBackend:
                     raise RuntimeError("Gameplay HUD lost during freshness retry; transition was not recorded")
             state = self.engine.process(frame)
             if 0 <= state.observation_age <= self.engine.max_age:
+                state.timings["freshness_retries"] = attempt
                 return frame, state
             if attempt < 2:
                 self.controller.check()
                 frame = self.source()
-        raise RuntimeError(
+        raise TransitionTimingError(
             f"RL capture remained stale after three frames ({state.observation_age:.2f}s); "
             "transition was not recorded"
         )
 
+    def _match_lifecycle(self, frame):
+        started = perf_counter()
+        terminal, score = self.terminal.update(frame.image, frame.timestamp)
+        playing, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
+        self.observation_ui_ms = getattr(self, "observation_ui_ms", 0) + (perf_counter() - started) * 1000
+        return terminal, score, playing, hud_score
+
     def _sample(self):
         self.controller.check()
         frame = self.source()
-        terminal, score = self.terminal.update(frame.image, frame.timestamp)
-        _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
+        terminal, score, _, hud_score = self._match_lifecycle(frame)
         wait_started = frame.timestamp
         if hud_score < self.gameplay_ui.threshold or score >= self.terminal.threshold:
             # Moving crash animations must not become ordinary replay transitions.
@@ -222,8 +231,7 @@ class VisualBackend:
                     raise RuntimeError("Gameplay HUD disappeared without confirmed game over; control stopped")
                 self.controller.wait(0.1)
                 frame = self.source()
-                terminal, score = self.terminal.update(frame.image, frame.timestamp)
-                playing, _ = self.gameplay_ui.update(frame.image, frame.timestamp)
+                terminal, score, playing, _ = self._match_lifecycle(frame)
                 if playing and score < self.terminal.threshold:
                     break
             if terminal:
@@ -245,6 +253,7 @@ class VisualBackend:
         return Sample(state, terminal, score), moving
 
     def observe(self, after):
+        self.observation_ui_ms = 0.0
         self.controller.wait(max(0.0, after - monotonic()))
         sample, _ = self._sample()
         if sample.state.timestamp < after:

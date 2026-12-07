@@ -1,16 +1,19 @@
 """Local Ape-X actors with an asynchronous, centralized DQN learner."""
 
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from copy import copy
 import json
 import multiprocessing as mp
 import pickle
 from queue import Empty, Full
 import signal
+from threading import current_thread, main_thread
 from time import monotonic
 
 import gymnasium as gym
 import numpy as np
-import psutil
 import torch
 from stable_baselines3 import DQN
 from stable_baselines3.common.buffers import ReplayBuffer
@@ -19,7 +22,8 @@ from torch.nn.utils import parameters_to_vector, vector_to_parameters
 
 from agent.state import ACTIONS
 from .observation import FIELDS
-from .probe import distribution
+from .browser_pool import browser_count, browser_endpoints
+from .profiling import SystemProfile, Timings
 
 
 class PrioritizedReplay(ReplayBuffer):
@@ -90,6 +94,14 @@ def actor_settings(workers, headed_workers, steps):
     ]
 
 
+def actor_process_groups(workers, headed_workers, group_size):
+    """Group headless actors in Python while keeping visible actors independent."""
+    groups = [(index,) for index in range(headed_workers)]
+    groups.extend(tuple(range(start, min(start + group_size, workers)))
+                  for start in range(headed_workers, workers, group_size))
+    return groups
+
+
 class PolicySnapshot:
     """Atomically publish a complete Q-network version to every actor."""
 
@@ -113,13 +125,26 @@ class PolicySnapshot:
         return current
 
 
-def run_actor(args, config, index, settings, network, snapshot, messages, stop, shutdown):
-    from .env import SubwayEnv
-    from .headless import HeadlessBackend
-
+def init_actor_process():
     # Ctrl-C belongs to the coordinator so actors can close their browsers.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     torch.set_num_threads(1)
+
+
+def run_actor_group(jobs):
+    init_actor_process()
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        futures = [pool.submit(run_actor, *job) for job in jobs]
+        for future in futures:
+            future.result()
+
+
+def run_actor(args, config, index, settings, network, snapshot, messages, stop, shutdown):
+    from .env import SubwayEnv, TransitionTimingError
+    from .headless import HeadlessBackend
+
+    if current_thread() is main_thread():
+        init_actor_process()
     headed, epsilon, budget = settings
     rng = np.random.default_rng(args.seed + index)
     policy = pickle.loads(network).eval()
@@ -134,51 +159,87 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
                 continue
 
     env = None
+    started = monotonic()
+    stage = "startup"
+    setup = {}
+    policy_ms = None
+    rejected = 0
+    step = 0
     try:
         args.headed = headed
         env = SubwayEnv(HeadlessBackend(config, args.checkpoint, args),
-                        action_seconds=args.action_seconds, max_episode_seconds=args.episode_seconds)
-        obs, _ = env.reset(seed=args.seed + index)
-        for step in range(budget):
-            if stop.is_set():
-                break
+                        action_seconds=args.action_seconds, max_episode_seconds=args.episode_seconds,
+                        profile=True)
+        setup = dict(model_startup_ms=(monotonic() - started) * 1000,
+                     model_warmup_ms=env.backend.warmup_ms)
+        # Materialize lazy PyTorch kernels before the game begins advancing.
+        policy_started = monotonic()
+        version = snapshot.read(policy, version)
+        with torch.inference_mode():
+            policy(torch.zeros((1, *env.observation_space.shape), dtype=torch.float32))
+        setup["policy_warmup_ms"] = (monotonic() - policy_started) * 1000
+        stage = "initial_reset"
+        reset_started = monotonic()
+        obs, reset_info = env.reset(seed=args.seed + index)
+        ready = monotonic()
+        first_frame = reset_info["observation_timestamp"]
+        setup.update(first_reset_ms=(ready - reset_started) * 1000,
+                     browser_session_startup_ms=env.backend.source.startup_ms,
+                     first_navigation_ms=env.backend.source.navigation_ms)
+        credited_survival = 0.0
+        while step < budget and not stop.is_set():
+            stage = "policy"
+            policy_started = monotonic()
             version = snapshot.read(policy, version)
             if rng.random() < epsilon:
                 action = int(rng.integers(env.action_space.n))
             else:
                 with torch.inference_mode():
                     action = int(policy(torch.from_numpy(obs[None])).argmax())
-            after, reward, dead, truncated, info = env.step(action)
+            policy_ms = (monotonic() - policy_started) * 1000
+            stage = "step"
+            try:
+                after, reward, dead, truncated, info = env.step(action)
+            except TransitionTimingError:
+                rejected += 1
+                if rejected > getattr(args, "timing_retries", 0) or stop.is_set():
+                    raise
+                # An old observation cannot start a new transition. Begin a new episode.
+                stage = "timing_recovery_reset"
+                reset_started = monotonic()
+                obs, _ = env.reset()
+                setup["recovery_reset_ms"] = (monotonic() - reset_started) * 1000
+                credited_survival = 0.0
+                continue
+            finished = monotonic()
+            detail = dict(timings={**info["profile"], **setup, "policy_selection_ms": policy_ms},
+                          started=started, ready=ready, first_frame=first_frame, queued=finished,
+                          active_seconds=info["survival_seconds"] - credited_survival,
+                          rejected_step_attempts=rejected)
+            credited_survival = info["survival_seconds"]
+            setup = {}
+            stage = "queue"
             send("transition", (obs, action, reward, after, dead, truncated, version,
                                 info["observation_age"] * 1000,
-                                (monotonic() - info["action_issued_at"]) * 1000))
-            if step + 1 < budget and (dead or truncated) and not stop.is_set():
+                                (finished - info["action_issued_at"]) * 1000, detail))
+            step += 1
+            if step < budget and (dead or truncated) and not stop.is_set():
+                stage = "episode_reset"
+                reset_started = monotonic()
                 obs, _ = env.reset()
+                setup["episode_reset_ms"] = (monotonic() - reset_started) * 1000
+                credited_survival = 0.0
             else:
                 obs = after
     except Exception as error:
-        send("error", f"{type(error).__name__}: {error}")
+        send("error", (stage, f"{type(error).__name__}: {error}",
+                       dict(setup, failed_policy_selection_ms=policy_ms), rejected))
     finally:
         if shutdown.is_set():
             # The learner no longer needs unread messages from this actor.
             messages.cancel_join_thread()
         if env is not None:
             env.close()
-
-
-def tree_rss_mib():
-    root = psutil.Process()
-    try:
-        processes = [root, *root.children(recursive=True)]
-    except (PermissionError, psutil.AccessDenied):
-        return None
-    sizes = []
-    for process in processes:
-        try:
-            sizes.append(process.memory_info().rss)
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
-    return round(sum(sizes) / 2**20)
 
 
 def train_apex(args, config, output):
@@ -209,34 +270,55 @@ def train_apex(args, config, output):
     stops = []
     messages = ctx.Queue(maxsize=max(16, args.workers * 2))
     processes = []
+    process_by_actor = {}
     rows = [
         dict(actor=i, headed=headed, epsilon=epsilon, budget=budget, valid_steps=0,
              deaths=0, time_limits=0, policy_version=None, error=None)
         for i, (headed, epsilon, budget) in enumerate(settings)
     ]
-    ages = [deque(maxlen=2048) for _ in rows]
-    latencies = [deque(maxlen=2048) for _ in rows]
+    actor_timings = [Timings() for _ in rows]
+    learner_timing = Timings()
+    system = SystemProfile()
+    actor_spans = {}
+    accepted_at = [deque(maxlen=2048) for _ in rows]
+    first_accepted_at = {}
+    throughput = deque(maxlen=1200)
     started = monotonic()
     last_progress = [started] * len(rows)
     timeout = 90 + config.get("reset_timeout", 90) + config.get("freeze_timeout_seconds", 60)
-    rss = None
     next_measure = started
     next_checkpoint = args.checkpoint_every
     status = "failed"
+    browsers = ExitStack()
+    endpoints = []
+    pool_startup_seconds = None
+    actor_process_size = getattr(args, "actors_per_process", 1)
     try:
+        system.sample()
+        pool_started = monotonic()
+        endpoints = browser_endpoints(browsers, args, [spec[0] for spec in settings])
+        if any(endpoints):
+            pool_startup_seconds = monotonic() - pool_started
+        jobs = []
         for index, spec in enumerate(settings):
             stop = ctx.Event()
-            process = ctx.Process(target=run_actor, args=(
-                args, config, index, spec, network, snapshot, messages, stop, shutdown))
+            actor_args = copy(args)
+            actor_args.browser_endpoint = endpoints[index]
+            jobs.append((actor_args, config, index, spec, network, snapshot, messages, stop, shutdown))
+            stops.append(stop)
+        for group in actor_process_groups(args.workers, args.headed_workers, actor_process_size):
+            if len(group) == 1:
+                process = ctx.Process(target=run_actor, args=jobs[group[0]])
+            else:
+                process = ctx.Process(target=run_actor_group, args=([jobs[index] for index in group],))
             process.start()
             processes.append(process)
-            stops.append(stop)
+            process_by_actor.update({index: process for index in group})
         while model.num_timesteps < args.steps:
             now = monotonic()
             if now >= next_measure:
-                measured = tree_rss_mib()
-                if measured is not None:
-                    rss = max(rss or 0, measured)
+                system.sample()
+                throughput.append((now - started, model.num_timesteps))
                 next_measure = now + 1
                 for index, row in enumerate(rows):
                     if (row["error"] is None and row["valid_steps"] < row["budget"]
@@ -249,7 +331,7 @@ def train_apex(args, config, output):
             try:
                 index, kind, payload = messages.get(timeout=0.2)
             except Empty:
-                for index, process in enumerate(processes):
+                for index, process in process_by_actor.items():
                     row = rows[index]
                     if row["valid_steps"] < row["budget"] and row["error"] is None:
                         if not process.is_alive():
@@ -260,22 +342,37 @@ def train_apex(args, config, output):
             if row["error"] is not None:
                 continue
             if kind == "error":
-                row["error"] = payload
-                print(f"Actor {index} failed: {payload}", flush=True)
+                row["failure_stage"], row["error"], failure_timings, rejected = payload
+                actor_timings[index].add(failure_timings)
+                row["rejected_step_attempts"] = rejected
+                print(f"Actor {index} failed in {row['failure_stage']}: {row['error']}", flush=True)
                 continue
-            obs, action, reward, after, dead, truncated, version, age, latency = payload
+            obs, action, reward, after, dead, truncated, version, age, latency, *details = payload
+            timings = dict(observation_age_ms=age, action_to_observation_ms=latency)
+            if details:
+                detail = details[0]
+                timings.update(detail["timings"], replay_queue_delay_ms=(monotonic() - detail["queued"]) * 1000)
+                row["active_gameplay_seconds"] = row.get("active_gameplay_seconds", 0.0) + detail["active_seconds"]
+                row["rejected_step_attempts"] = detail["rejected_step_attempts"]
+                actor_spans[index] = (detail["started"], detail["ready"], detail["first_frame"],
+                                      detail["queued"])
+                accepted_at[index].append(detail["queued"])
+                first_accepted_at.setdefault(index, detail["queued"])
+            actor_timings[index].add(timings)
+            replay_started = monotonic()
             model.replay_buffer.add(obs, after, np.array([action]), np.array([reward]),
                                     np.array([dead or truncated]), [{"TimeLimit.truncated": truncated}])
+            learner_timing.add({"replay_insertion_ms": (monotonic() - replay_started) * 1000})
             row["valid_steps"] += 1
             row["deaths"] += int(dead)
             row["time_limits"] += int(truncated)
             row["policy_version"] = version
-            ages[index].append(age)
-            latencies[index].append(latency)
             model.num_timesteps += 1
             step = model.num_timesteps
             if step >= max(1, args.learning_starts) and step % 4 == 0:
+                update_started = monotonic()
                 optimize(model, rng)
+                learner_timing.add({"learner_optimization_ms": (monotonic() - update_started) * 1000})
                 if model._n_updates % 4 == 0:
                     snapshot.publish(model.q_net)
             if step % 500 == 0:
@@ -291,6 +388,8 @@ def train_apex(args, config, output):
         raise
     finally:
         elapsed = monotonic() - started
+        throughput.append((elapsed, model.num_timesteps))
+        system.sample()
         shutdown.set()
         for stop in stops:
             stop.set()
@@ -306,14 +405,46 @@ def train_apex(args, config, output):
                 process.kill()
                 process.join()
         messages.close()
+        browsers.close()
         for index, row in enumerate(rows):
-            row["observation_age_ms"] = distribution(ages[index])
-            row["action_to_observation_ms"] = distribution(latencies[index])
+            stats = actor_timings[index].summary()
+            row["observation_age_ms"] = stats.get("observation_age_ms")
+            row["action_to_observation_ms"] = stats.get("action_to_observation_ms")
+            row["timings"] = stats
+            row.setdefault("rejected_step_attempts", 0)
+            if index in actor_spans:
+                born, ready, first_frame, last = actor_spans[index]
+                active = max(0, row["active_gameplay_seconds"])
+                row["startup_seconds"] = ready - born
+                row["valid_steps_per_second"] = row["valid_steps"] / (last - born)
+                row["post_startup_valid_steps_per_second"] = row["valid_steps"] / (last - ready)
+                row["active_gameplay_utilization"] = min(1, active / (last - first_frame))
+        system_report = system.summary()
+        overlap = None
+        if all(accepted_at):
+            overlap_start = max(first_accepted_at.values())
+            overlap_end = min(times[-1] for times in accepted_at)
+            if overlap_end >= overlap_start:
+                overlap = dict(seconds=overlap_end - overlap_start,
+                               valid_steps_by_actor=[
+                                   sum(overlap_start <= recorded <= overlap_end for recorded in times)
+                                   for times in accepted_at],
+                               counts_are_tail_samples=True,
+                               sample_limit_per_actor=2048)
         summary = dict(status=status, algorithm="apex", elapsed_seconds=elapsed,
+                       contexts_per_browser=getattr(args, "contexts_per_browser", 1),
+                       actors_per_process=actor_process_size, actor_processes=len(processes),
+                       timing_retries=getattr(args, "timing_retries", 0),
+                       configured_browser_count=browser_count(endpoints),
+                       shared_browser_startup_seconds=pool_startup_seconds,
                        requested_steps=args.steps, valid_steps=model.num_timesteps,
                        valid_steps_per_second=model.num_timesteps / elapsed,
                        optimizer_updates=model._n_updates, policy_version=snapshot.version.value,
-                       peak_sampled_tree_rss_mib=rss, actors=rows)
+                       peak_sampled_tree_rss_mib=system_report["samples"].get(
+                           "tree_rss_mib", {}).get("maximum"),
+                       throughput_samples=list(throughput),
+                       common_actor_window=overlap,
+                       system=system_report, learner_timings=learner_timing.summary(), actors=rows)
         if output is not None:
             (output / "training.json").write_text(json.dumps(summary, indent=2) + "\n")
             save_model(model, output / "dqn_final")

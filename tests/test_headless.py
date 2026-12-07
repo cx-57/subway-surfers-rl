@@ -1,13 +1,53 @@
 """Headless backend behavior without a network or desktop session."""
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock, patch
 
 import cv2
 import numpy as np
 
 
 class BrowserCaptureTests(unittest.TestCase):
+    def test_shared_browser_client_closes_its_context_before_disconnecting(self):
+        from time import monotonic
+
+        from agent.rl.headless import BrowserSession
+
+        args = SimpleNamespace(viewport=[16, 12], browser_endpoint="ws://127.0.0.1:4200/test")
+        session = BrowserSession(args, dict(left=0, top=0, width=16, height=12))
+        chromium = Mock()
+        browser = chromium.connect.return_value
+        context = browser.new_context.return_value
+        calls = []
+        context.close.side_effect = lambda: calls.append("context")
+        browser.close.side_effect = lambda: calls.append("client")
+        manager = MagicMock()
+        manager.__enter__.return_value.chromium = chromium
+        with patch("playwright.sync_api.sync_playwright", return_value=manager):
+            session.open(monotonic() + 2)
+            session.close()
+        chromium.launch.assert_not_called()
+        self.assertEqual(chromium.connect.call_args.args, (args.browser_endpoint,))
+        browser.new_context.assert_called_once_with(viewport=dict(width=16, height=12),
+                                                   device_scale_factor=1)
+        self.assertEqual(calls, ["context", "client"])
+
+    def test_grouping_keeps_visible_actor_and_remainder_in_own_browser(self):
+        from contextlib import ExitStack
+
+        from agent.rl.browser_pool import browser_endpoints
+
+        args = SimpleNamespace(contexts_per_browser=2)
+        server = MagicMock()
+        server.__enter__.return_value = "ws://127.0.0.1:4200/test"
+        with patch("agent.rl.browser_pool.browser_server", return_value=server) as start:
+            with ExitStack() as stack:
+                endpoints = browser_endpoints(stack, args, [True, False, False, False])
+                self.assertEqual(endpoints, [None, server.__enter__.return_value,
+                                             server.__enter__.return_value, None])
+        start.assert_called_once()
+        server.__exit__.assert_called_once()
+
     def test_browser_launch_mode_keeps_headless_default(self):
         from agent.rl.probe import chromium_options
 

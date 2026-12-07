@@ -30,10 +30,12 @@ class LearnedPlayerLocalizer:
     def locate(self, image, timestamp):
         width = image.shape[1]
         left, right = int(width * 0.28), int(width * 0.72)
-        boxes = self.model.predict(
+        result = self.model.predict(
             image[:, left:right], imgsz=384, conf=0.15, max_det=1,
             device=self.device, verbose=False,
-        )[0].boxes
+        )[0]
+        boxes = result.boxes
+        self.last_inference_ms = getattr(result, "speed", {}).get("inference")
         if not len(boxes):
             self.last_diagnostics = {"reason": "Player detector found no confident box"}
             return None

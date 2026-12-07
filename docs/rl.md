@@ -502,3 +502,180 @@ the screenshot scale in Chromium. The backend rejects unexpected dimensions
 before they reach perception. The diagnostic `probe --headed` reports the raw
 capture sizes for its selected method. See the [current README](../README.md#m1-verification)
 for the headed/headless comparison and background-input results.
+
+## Grouped headless Chromium for concurrent Ape-X
+
+`--contexts-per-browser` controls the number of headless actors per Chromium
+instance for Ape-X training, headless benchmark, and headless evaluation.
+The default of 1 retains the original browser per actor. With four headless
+actors, 2 starts two shared browsers and 4 starts one. The coordinator owns
+loopback Playwright servers. Each actor connects with its own client and
+creates a separate context, page, and CDP session. A visible actor in a
+mixed Ape-X run keeps its own browser. Closing one client or reloading its
+page leaves the other actor contexts open. A shared browser failure affects
+all contexts in that browser. See [Playwright's connection and context
+behavior](https://playwright.dev/python/docs/api/class-browser).
+
+### How the research applies
+
+| Approach | Application here |
+| --- | --- |
+| [Ape-X](https://arxiv.org/abs/1803.00933) | Keep independent asynchronous actors, versioned weights, and the current centralized replay buffer. This lets a slow context avoid blocking the other actors. |
+| [EnvPool](https://arxiv.org/abs/2206.10558) and [Sample Factory](https://www.samplefactory.dev/07-advanced-topics/batched-non-batched/) | Separate data collection from learning and measure possible batching. A running browser cannot wait at a batching barrier like a simulation. Adding queues can consume the freshness budget before an actor can act. |
+| [OpenAI Universe](https://openai.com/index/universe/) | Treat the rendered game as asynchronous and measure end-to-end pixel age. This setup pairs an action with a later observation and keeps the existing 500 ms freshness guard. |
+| [Playwright server connections](https://playwright.dev/python/docs/api/class-browsertype#browser-type-connect) and [CDP screenshot capture](https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-captureScreenshot) | Share browser infrastructure and retain a page-local capture and input channel. CDP capture time combines pipeline scheduling, encoding, and transfer; the Python side can separately time Base64 and image decoding. |
+| [Ultralytics prediction and batching](https://docs.ultralytics.com/modes/predict/) | Test batched detection only if measured inference warrants it. Measure the wait to fill a batch and validate equivalent detections before consuming those observations. |
+| [PyTorch MPS](https://docs.pytorch.org/docs/stable/notes/mps.html), [Apple Core ML](https://developer.apple.com/documentation/coreml/mlcomputeunits), and [ONNX Runtime Core ML EP](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html) | MPS targets the GPU. Core ML exposes compute unit selection, including the Neural Engine, subject to model and operator support. Compare device traces and end-to-end accuracy before switching providers. This change does not export models or assume Neural Engine execution. |
+
+### Profiling and comparison
+
+The Ape-X `training.json` now includes per-actor accepted transitions, the
+stage of any actor failure, rejected step attempts, startup latency, and
+credited gameplay time divided by elapsed actor time after the first reset.
+The learner reports replay insertion and optimizer timings separately. Actor
+profiles include browser startup, first and later resets, capture round
+trip, encoded bytes, decoding, obstacle and player inference, tracking,
+player localization, lane estimation, observation encoding, action dispatch,
+terminal UI matching, and queue delay. Policy selection includes any
+weight refresh or exploration sampling. A terminal UI wait includes polling
+and is reported independently of the matching calculation. Some fields are
+nested, so their durations should not be summed.
+
+Latency summaries give median, p90, p95, p99, and the maximum across all
+observed samples. The percentiles use the latest 2,048 samples for each
+metric. Evaluation also includes accepted decisions before a recoverable
+worker failure. A worker killed before reporting can lose the final partial
+episode. Tree RSS includes Chromium and Node subprocesses and can count
+shared memory more than once. System available memory and swap are
+machine-wide. Process CPU estimates derive from processes seen in
+consecutive samples, so short-lived subprocesses may be missed. GPU
+utilization and thermal state are not provided by the current sampler.
+
+Use identical build, viewport, actor budget, policy, capture method and
+episode settings across runs. The example runs the one, two, and four
+actor baselines first, followed by the grouped four actor runs. Supply a
+calibrated and authorized game URL and write to a new output directory for
+each repeat.
+
+```bash
+for layout in 1:1 2:1 4:1 4:2 4:4; do
+  workers=${layout%:*}
+  group=${layout#*:}
+  .venv/bin/python scripts/rl.py train --algorithm apex --headed-workers 0 \
+    --workers "$workers" --contexts-per-browser "$group" \
+    --steps "$((workers * 100))" --seed 0 --learning-starts 16 \
+    --capture-method cdp-jpeg --episode-seconds 45 \
+    --game-url "$AUTHORIZED_GAME_URL" --canvas-url "$GAME_IFRAME_MATCH" \
+    --config "$CALIBRATED_CONFIG" --output "$NEW_OUTPUT_DIR/$workers-$group"
+done
+```
+
+Keep failed runs in the comparison. Use the first four simultaneous
+successful gameplay actors as the starting point for longer runs and
+compare observation age and throughput across time windows before choosing
+a topology.
+
+### December 7 local checks on Apple M1
+
+Four local canvas contexts each received only its assigned arrow and
+kept separate local storage. All four animated and could be captured.
+Reloading and then closing actor 0 left the other three running. This
+passed for one, two, and four contexts per browser. The check used a
+160×120 test canvas served on loopback.
+
+A separate loopback test drove the full 1428×822 browser capture,
+perception models, observation encoder, and Ape-X learner. The page
+contains animated rectangles and independent UI markers. An initial
+one- and two-actor run accepted 10/10 and 20/20 transitions at 0.71 and
+1.46 transitions/s respectively, including startup. With four actors before
+policy warmup, four, two, and one browser admitted 0/40, 1/40, and 37/40.
+The failed runs reported source observations already stale at action time
+or that an action-to-frame interval fell outside the existing timing gate.
+
+Each policy now executes one forward pass before its browser starts real-time
+gameplay. The following repeat used ten transitions per actor.
+
+| Chromium instances | Contexts each | Valid transitions | Valid transitions/s including startup | Peak sampled tree RSS | Highest actor p95 observation age |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 1 | 40/40 | 3.31 | 2,672 MiB | 210 ms |
+| 2 | 2 | 40/40 | 2.50 | 2,256 MiB | 479 ms |
+| 1 | 4 | 40/40 | 2.49 | 1,835 MiB | 326 ms |
+
+One shared browser reduced sampled tree RSS in this repeat. Four browser
+instances delivered higher short-run throughput. The two-browser fixture
+came close to the freshness limit. These are short, non-replicated runs
+of an inexpensive local drawing load, and do not establish the fastest
+topology for Subway Surfers.
+
+Local experiment commands and raw reports are retained under
+`/private/tmp/subway-context-isolation-dec07.py`,
+`/private/tmp/subway-grouping-apex-fixture-dec07.py`,
+`/private/tmp/subway-grouped-apex-1796647135693241000`, and
+`/private/tmp/subway-grouped-apex-1796647365625246000`. For example:
+
+```bash
+PYTHONPATH=. PLAYWRIGHT_BROWSERS_PATH=/private/tmp/apex-playwright \
+  .venv/bin/python /private/tmp/subway-context-isolation-dec07.py
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/apex-playwright \
+  .venv/bin/python /private/tmp/subway-grouping-apex-fixture-dec07.py 4:4 4:2 4:1
+```
+
+The supplied URL was the public Poki listing. No new automated gameplay
+was run there. The four-actor gameplay requirement still needs a calibrated
+test build or permission to automate the public deployment. Benchmark
+telemetry and the current Chromium, detection, and replay behavior are ready
+for that test. [Poki website terms](https://poki.com/en/c/terms-of-use)
+
+### Sustained local run and process grouping
+
+`--actors-per-process` is an independent Ape-X setting for the number of
+headless actors in a Python process. Every actor thread has its own Playwright
+client, policy, perception models, trackers, and episode state. The setting
+defaults to 1. It groups the Python runtime and library overhead without
+sharing mutable model or tracking objects. A Python process failure affects
+its actors. [Playwright's per-thread client requirement](https://playwright.dev/python/docs/library#threading)
+
+A longer fixture run requested 112 transitions, 28 per actor, using one
+Chromium browser and a four-second episode limit. Four Python processes
+accepted 16 transitions and then reported four timing failures. The remaining
+slots were unattempted. System swap was already 5,253 MiB at startup and
+reached 7,276 MiB during the run. One Python process accepted 85 transitions
+and recorded valid transitions from all four actors in a common 6.10-second
+window. Two actors completed all 28 steps. The other two hit the
+500 ms pre-action guard at 501 and 502 ms. The process tree peaked at
+1,560 MiB sampled RSS and the host's swap usage reached 5,864 MiB.
+These were consecutive runs with different host load. The change in swap
+usage does not isolate the cause of the timing failures.
+
+`--timing-retries` lets a training actor start a new episode after a bounded
+number of timing rejections in one run. It defaults to 0, which is useful for
+baseline comparisons. Other failures remain fatal for that actor. A rejected
+transition never advances its replay budget, and neither freshness nor
+transition duration limits change. The common actor window is computed from
+each actor's first and last accepted transition. The per-actor counts inside
+that window use the latest 2,048 accepted timestamps from each actor.
+
+The two extended runs are in
+`/private/tmp/subway-grouped-apex-1796647469366121000` and
+`/private/tmp/subway-grouped-apex-1796647687674824000`. Both also
+completed two grouped evaluation episodes. The fixture supports longer runs
+and process grouping with environment variables.
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/apex-playwright \
+  FIXTURE_ACTORS_PER_PROCESS=4 FIXTURE_TIMING_RETRIES=3 \
+  FIXTURE_STEPS_PER_ACTOR=28 FIXTURE_EPISODE_SECONDS=4 \
+  .venv/bin/python /private/tmp/subway-grouping-apex-fixture-dec07.py 4:4
+```
+
+The final local run used one Python actor process, one Chromium instance,
+four contexts, and a retry budget of three. It completed **112/112 fresh
+transitions**, 28 per actor, with zero timing retries and two time-limit
+resets per actor. The actor overlap was 9.09 seconds, containing 26, 27, 25,
+and 27 accepted transitions respectively. The learner performed 28
+updates. The rate was 4.72 transitions/s including startup, peak sampled
+tree RSS was 1,367 MiB, and the highest actor p95 observation age was
+223 ms, with a 267 ms maximum. The two-worker shared-browser evaluation
+also completed both episodes and accepted 14 decisions. Reports are under
+`/private/tmp/subway-grouped-apex-1796647825660527000`. The unit test
+exercises recovery separately by injecting a timing rejection.

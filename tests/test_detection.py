@@ -269,6 +269,18 @@ class Model:
 
 
 class PerceptionTests(unittest.TestCase):
+    def test_nms_timeout_logging_does_not_cross_actor_threads(self):
+        from threading import Thread
+
+        from ultralytics.utils import LOGGER
+
+        from agent.detection import complete_nms
+
+        with complete_nms():
+            worker = Thread(target=LOGGER.warning, args=("NMS time limit 2.050s exceeded",))
+            worker.start()
+            worker.join()
+
     def test_postprocessing_timeout_retries_without_disabling_mps(self):
         from ultralytics.utils import LOGGER
 

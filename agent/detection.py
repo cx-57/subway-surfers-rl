@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import math
 import os
 from pathlib import Path
+from threading import get_ident
 from time import perf_counter
 
 import numpy as np
@@ -103,9 +104,10 @@ def complete_nms():
     from ultralytics.utils import LOGGER
 
     errors = []
+    caller = get_ident()
 
     def watch(record):
-        if "NMS time limit" in record.getMessage():
+        if record.thread == caller and "NMS time limit" in record.getMessage():
             errors.append(record.getMessage())
         return True
 

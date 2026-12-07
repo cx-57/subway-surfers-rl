@@ -75,13 +75,17 @@ class Engine:
         geometry_start = perf_counter()
         valid, reason = self.geometry.validate_frame(shape, frame_id)
         geometry_ms = (perf_counter() - geometry_start) * 1000
+        tracker_start = perf_counter()
         tracks = self.tracker.update(detections, frame.timestamp, shape)
+        tracking_ms = (perf_counter() - tracker_start) * 1000
+        lane_start = perf_counter()
         for track in tracks:
             track.lane = self.geometry.assign(
                 Detection(track.class_id, track.confidence, track.bbox, track.last_seen),
                 shape,
                 frame_id,
             )
+        lane_ms = (perf_counter() - lane_start) * 1000
         player_start = perf_counter()
         player = self.player.update(frame.image, frame.timestamp, frame_id, shape, self.geometry)
         player_ms = (perf_counter() - player_start) * 1000
@@ -93,12 +97,14 @@ class Engine:
             # Retain missed tracks for uncertainty/history, not current nearby counts.
             active = nearby_tracks(tracks, shape)
             nearby_ids = [track.id for track in active]
+        lane_start = perf_counter()
         if valid:
             self.lanes.reset()
         else:
             provisional_nearby = nearby_ids if nearby_ids is not None else [t.id for t in nearby_tracks(tracks, shape)]
             self.lanes.apply(tracks, shape, player, frame.timestamp, provisional_nearby,
                              fresh=age <= self.max_age)
+        lane_ms += (perf_counter() - lane_start) * 1000
         hazards = self.hazards.estimate(active, player, shape, age, valid)
         visibility = self.calibration.get("lane_visibility", {}).get(
             Path(frame_id).name, [None, None, None]
@@ -142,8 +148,17 @@ class Engine:
             state_ms=(perf_counter() - start) * 1000,
             geometry_ms=geometry_ms,
             player_ms=player_ms,
+            tracking_ms=tracking_ms,
+            obstacle_lane_ms=lane_ms,
             observation_age_ms=age * 1000,
         )
+        for name, attribute in (("player_localization_ms", "last_localize_ms"),
+                                ("player_inference_ms", "last_inference_ms"),
+                                ("player_pose_ms", "last_pose_ms"),
+                                ("player_lane_ms", "last_lane_ms")):
+            value = getattr(self.player, attribute, None)
+            if value is not None:
+                state.timings[name] = value
         # Return an owned snapshot: tracker mutates its internal records next frame.
         return deepcopy(state)
 

@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from time import perf_counter
 import cv2
 import numpy as np
 
@@ -171,6 +172,8 @@ class PlayerEstimator:
         self.movement_tracker = PlayerMovementTracker(self.config.get("movement_tracking"))
 
     def update(self, image, timestamp, frame_id="", image_shape=None, geometry=None):
+        self.last_localize_ms = self.last_inference_ms = self.last_pose_ms = None
+        self.last_lane_ms = None
         previous_lane, previous_time = self.last_rail_lane, self.last_rail_time
         self.last_rail_lane = self.last_rail_time = None
         self.last_diagnostics = {}
@@ -206,7 +209,10 @@ class PlayerEstimator:
                 settings = getattr(self.localizer, "config", {}).get("lane_tracking")
             if settings is not None:
                 self.lane_tracker = PlayerLaneTracker(settings)
+        started = perf_counter()
         observation = self.localizer.locate(image, timestamp)
+        self.last_localize_ms = (perf_counter() - started) * 1000
+        self.last_inference_ms = getattr(self.localizer, "last_inference_ms", None)
         self.last_diagnostics = dict(self.localizer.last_diagnostics)
         if observation is None:
             self.movement_tracker.reset()
@@ -228,9 +234,12 @@ class PlayerEstimator:
             "template_source",
         ):
             unknown.localization[key] = observation.get(key)
+        started = perf_counter()
         movement = self.movement_tracker.update(image, timestamp, observation)
+        self.last_pose_ms = (perf_counter() - started) * 1000
         unknown.movement = movement["movement"]
         unknown.localization["movement"] = movement
+        lane_started = perf_counter()
         if geometry is not None:
             estimate = geometry.player_candidates(
                 unknown.bbox, image_shape or image.shape[:2], frame_id
@@ -251,6 +260,7 @@ class PlayerEstimator:
                 if previous_lane == lane and 0 < timestamp - previous_time <= 0.35:
                     unknown.estimated_lane = lane
                     unknown.lane_reason = "Estimated from consecutive rail observations"
+            self.last_lane_ms = (perf_counter() - lane_started) * 1000
             return unknown
         if self.lane_tracker is not None:
             estimated = self.lane_tracker.estimate(
@@ -267,6 +277,7 @@ class PlayerEstimator:
             if estimated["lane"] in (0, 1, 2):
                 unknown.estimated_lane = estimated["lane"]
         # Visible pose never establishes foot contact or a verified ground lane.
+        self.last_lane_ms = (perf_counter() - lane_started) * 1000
         return unknown
 
     def _reviewed(self, timestamp, frame_id):

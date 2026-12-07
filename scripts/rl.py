@@ -217,6 +217,12 @@ def main():
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--contexts-per-browser", type=int, default=1,
+                        help="Headless actors sharing each Chromium process (default: one)")
+    parser.add_argument("--actors-per-process", type=int, default=1,
+                        help="Headless Ape-X actors per Python process (default: one)")
+    parser.add_argument("--timing-retries", type=int, default=0,
+                        help="Ape-X episode recovery budget per actor after rejected timing (default: zero)")
     parser.add_argument("--algorithm", choices=("dqn", "apex"), default="dqn")
     parser.add_argument("--headed-workers", type=int,
                         help="Visible Ape-X actors (default: one)")
@@ -234,6 +240,16 @@ def main():
     args.capture_method = args.capture_method or ("cdp-jpeg" if apex else "page")
     calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
     args.backend = args.backend or ("desktop" if calibration else "headless")
+    if args.contexts_per_browser < 1:
+        parser.error("--contexts-per-browser must be positive")
+    if args.actors_per_process < 1 or (not apex and args.actors_per_process > 1):
+        parser.error("--actors-per-process must be positive and grouping requires Ape-X training")
+    if args.timing_retries < 0 or (not apex and args.timing_retries):
+        parser.error("--timing-retries must be nonnegative and is supported only by Ape-X training")
+    if args.contexts_per_browser > 1 and (
+            args.backend != "headless" or args.headed
+            or (not apex and args.mode not in {"benchmark", "evaluate"})):
+        parser.error("--contexts-per-browser requires headless evaluate, benchmark, or Ape-X training")
     if apex:
         if args.mode != "train" or args.backend != "headless":
             parser.error("apex requires train with the Playwright backend")
