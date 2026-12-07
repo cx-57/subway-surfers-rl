@@ -1,390 +1,484 @@
-# Investigate a Standalone Subway Surfers Simulation Runtime
+# Locate and Analyze the Actual Subway Surfers Gameplay Implementation
 
 ## Objective
 
-Investigate whether we can execute the original Subway Surfers gameplay systems independently of Chromium, rendering, screenshots, and computer vision.
+Locate the JavaScript implementation of the official Poki Subway Surfers game, investigate its internal architecture, and determine whether its gameplay systems can execute independently of rendering and Chromium.
 
-The ultimate objective is to create an emulator-like reinforcement learning environment comparable in functionality to the Arcade Learning Environment used by DeepMind's Ape-X DQN.
+We have already demonstrated that public Odie components can execute in Node.js with independent simulation clocks. Do not repeat that experiment.
 
-We want dozens or potentially hundreds of independent environments collaboratively training one centralized Ape-X policy.
+The missing component is the actual Subway Surfers gameplay implementation.
 
-Do not build another graphical renderer.
+## 1. Recover existing evidence
 
-## Phase 1 — Feasibility investigation
+Inspect the entire repository, including ignored local diagnostic files.
 
-Research the original Unity implementation and Goodboy Digital's HTML5/Odie port for Poki.
+Our previous browser investigation identified:
+
+- Poki game ID: `5dd312fa-015f-11ea-ad56-9cb6d0d995f7`
+- Inspected build ID: `90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b`
+- Game version: Las Vegas
+- Hosting domain: `gdn.poki.com`
+- Framework: Goodboy Digital's Odie
+- Existing browser investigation: `agent/rl/probe.py`
+- Diagnostic reports: `models/evaluation/headless_probe_*/probe.json`
+
+The existing probe records JavaScript entry points using:
+
+```javascript
+scripts: [...document.scripts]
+    .map(s => s.src)
+    .filter(Boolean)
+```
+
+Locate every retained probe.json file and extract the game iframe URLs and JavaScript entry points.
+
+Determine whether the previous build is still available. If not, inspect the currently served official build.
+
+Do not assume that previously recorded build identifiers remain current.
+
+## 2. Locate the complete delivered implementation
+
+Launch the official Poki game using our existing Playwright infrastructure.
+
+Using permitted browser debugging and network inspection, identify:
+
+- Nested iframe hierarchy.
+- Main game document.
+- JavaScript entry bundles.
+- Dynamically imported modules.
+- JavaScript chunks.
+- WebAssembly modules, if any.
+- Workers and service workers.
+- Gameplay configuration files.
+- Level and obstacle definitions.
+- Asset manifests.
+- Publicly available source maps.
+- Engine initialization code.
+
+Use Chromium DevTools Protocol and Playwright network instrumentation where appropriate.
+
+Distinguish Poki platform infrastructure, advertisements, analytics, Odie engine code, graphics dependencies, and actual Subway Surfers gameplay code.
+
+Produce a concrete inventory of the resources involved in executing gameplay.
+
+The investigation must identify actual resource URLs and module boundaries wherever accessible, not merely cite public descriptions of Odie.
+
+Respect licensing, access restrictions, and applicable terms. Do not bypass authentication, encryption, or technical access controls.
+
+## 3. Determine how the implementation is packaged
+
+For each relevant script, establish whether it is:
+
+- Ordinary JavaScript.
+- Bundled JavaScript.
+- Minified JavaScript.
+- Obfuscated JavaScript.
+- WebAssembly.
+- A combination of these formats.
+
+Identify the bundler or module system where possible.
+
+For accessible JavaScript, investigate available source maps, pretty-printing, syntax trees, module graphs, runtime call stacks, and browser performance traces.
+
+Use established JavaScript analysis tools where beneficial, including Babel parser, Acorn, esbuild, and Chromium DevTools.
+
+Do not blindly search for a handful of guessed variable names and conclude that the implementation is inaccessible.
+
+Minified identifiers do not necessarily prevent architectural analysis.
+
+## 4. Locate gameplay systems through runtime behavior
+
+Investigate what executes when the player performs each supported action:
+
+- Left.
+- Right.
+- Jump.
+- Roll.
+- No-op.
+
+Use permitted debugger instrumentation, event observation, and call-stack analysis to trace the relationship between input events and gameplay updates.
+
+Investigate the systems responsible for:
+
+- Player position.
+- Lane switching.
+- Vertical motion.
+- Jump physics.
+- Rolling.
+- Forward progression.
+- Acceleration.
+- Obstacle generation.
+- Obstacle placement.
+- Moving trains.
+- Collision detection.
+- Stumbling.
+- Recovery.
+- Power-ups.
+- Death.
+- Episode initialization.
+- Resetting.
+
+Identify actual modules, callbacks, classes, functions, and state objects wherever possible.
+
+For every finding, record the supporting evidence and distinguish verified behavior from inference.
+
+## 5. Identify the game loop
+
+This is a critical objective.
 
 Determine:
 
-- Whether an authorized source distribution or development build is available.
-- The actual architecture of the web gameplay runtime.
-- Which gameplay systems depend on rendering.
-- Whether physics and collision detection are independent of graphics.
-- Whether procedural generation depends on graphical assets.
-- Whether gameplay can execute under Node.js or another lightweight runtime.
-- Whether multiple independent game-state instances can coexist in one process.
-- Whether seeded randomness and deterministic stepping are possible.
+- Which callback advances gameplay.
+- How simulation time is calculated.
+- Whether Odie Scene.update() controls gameplay.
+- Whether rendering and simulation have separate update paths.
+- Whether requestAnimationFrame drives simulation.
+- Whether gameplay depends on browser timers.
+- Whether gameplay updates depend on graphical animation.
+- Whether simulation uses a fixed or variable timestep.
+- Whether mutable state belongs to individual scenes or global singletons.
+- Whether random-number generation can be seeded independently.
 
-Distinguish verified findings from assumptions.
+Determine whether the game has an execution structure conceptually equivalent to:
 
-Respect software licensing and access restrictions. Do not commit proprietary game code or assets.
+```javascript
+game.applyAction(action);
+game.update(deltaTime);
+game.observe();
+```
 
-## Phase 2 — Gameplay dependency inventory
+Do not assume this API already exists.
 
-Identify the minimum components required to reproduce original gameplay:
+We are investigating whether equivalent functionality can be established through permitted interfaces.
 
-- Player movement and acceleration.
+## 6. Identify rendering dependencies
+
+Build a dependency map separating:
+
+### Essential gameplay systems
+
+- Physics.
+- Collision detection.
+- Procedural generation.
+- Movement.
+- Timing.
+- Gameplay state.
+- Episode lifecycle.
+
+### Potentially removable systems
+
+- WebGL rendering.
+- Texture loading.
+- Shaders.
+- Lighting.
+- Audio.
+- Cosmetic animations.
+- Graphical menus.
+- Other presentation systems.
+
+Investigate whether any apparently graphical components supply essential information such as hitboxes, skeletal transforms, collision geometry, animation timing, or obstacle spawn markers.
+
+Do not remove dependencies merely because their names suggest they are graphical.
+
+## 7. Investigate three execution strategies
+
+### Preferred: standalone original gameplay runtime
+
+Determine whether authorized gameplay modules can execute in Node.js using the already verified public Odie runtime.
+
+Investigate the minimum dependencies required for initialization and execution.
+
+The goal is to run actual Subway Surfers gameplay without Chromium, rendering, screenshots, or YOLO.
+
+### Intermediate: lightweight compatible runtime
+
+If the game requires browser-specific interfaces, investigate whether a lightweight compatible runtime could provide the necessary functionality without a complete graphical browser.
+
+Identify concrete missing APIs and dependencies.
+
+Do not build extensive compatibility layers until their feasibility has been established.
+
+### Fallback: controlled Chromium execution
+
+If standalone execution is not currently possible, investigate whether permitted runtime controls can:
+
+- Freeze gameplay.
+- Advance gameplay in controlled increments.
+- Reduce rendering.
+- Separate gameplay updates from drawing.
+- Expose numerical observations.
+- Run independent instances at different simulation speeds.
+
+This is a fallback investigation, not permission to abandon Version C prematurely.
+
+## 8. Demonstrate actual gameplay
+
+If a permitted execution strategy succeeds, build the smallest possible proof of concept.
+
+It should demonstrate:
+
+- Initialization.
+- Forward movement.
 - Lane switching.
-- Jumping and rolling.
-- Collision detection and hitboxes.
-- Obstacle spawning.
-- Moving trains.
-- Procedural track generation.
-- Difficulty and speed progression.
-- Stumbling and recovery.
-- Gameplay-affecting power-ups.
+- Jumping.
+- Rolling.
+- Obstacle movement.
+- Collision detection.
+- Death.
+- Resetting.
+- Controlled simulation time.
+
+Use our existing standalone runtime contract where applicable:
+
+```javascript
+createRuntime({ render: false })
+reset(seed)
+step(action, simulation_duration)
+observe()
+get_simulation_time()
+close()
+```
+
+The success criterion is actual Subway Surfers gameplay execution.
+
+A generic counter, synthetic obstacle fixture, or independently invented approximation does not satisfy this requirement.
+
+## 9. Direct numerical observations
+
+Investigate whether permitted game-state access can provide the information required by our existing policy:
+
+- Player lane.
+- Player position.
+- Vertical displacement.
+- Vertical velocity.
+- Jumping and rolling state.
+- Forward speed.
+- Obstacle positions.
+- Obstacle classes.
+- Moving obstacle velocities.
+- Collision-relevant geometry.
 - Episode termination.
-- Camera projection mathematics.
 
-Identify dependencies that can be removed or replaced without altering gameplay semantics.
+Determine how these could be translated into our existing 244-dimensional observation representation.
 
-Exclude textures, audio, graphical menus, cosmetic systems, advertisements and rendering operations from the proposed standalone simulation.
+Do not prematurely rewrite the observation encoder.
 
-## Phase 3 — Minimal proof of concept
+Do not expose privileged future information to a policy intended for deployment through computer vision.
 
-If authorized gameplay logic is available and separable, create a minimal logic-only runtime.
+## 10. Research depth and persistence
 
-The desired interface is:
+Do not terminate the investigation after:
 
-- reset(seed)
-- step(action, simulation_duration)
-- observe()
-- get_simulation_time()
-- close()
+- Discovering that the game is proprietary.
+- Failing to find an official GitHub repository.
+- Encountering minified JavaScript.
+- Finding a large bundle.
+- Discovering missing source maps.
+- Encountering an initial dependency error.
+- Finding that Odie alone does not contain the gameplay implementation.
 
-The simulation must not advance autonomously.
+Investigate alternative legitimate approaches before reaching a conclusion.
 
-Support all five existing actions: no-op, left, right, jump and roll.
+Use actual runtime evidence rather than speculation.
 
-Use simulated time instead of wall-clock time for physics, rewards and episode duration.
+However, respect licensing and technical access restrictions. If obtaining or independently executing the gameplay implementation requires developer authorization, identify that specific blocker and the exact access required.
 
-Do not integrate into the production Ape-X pipeline until the minimal proof of concept works.
+Do not fabricate discoveries or circumvent restrictions.
 
-If the original gameplay logic is inaccessible or inseparable, report the blocker rather than pretending that an approximation is the original game.
+## 11. Avoid wasting development time
 
-## Phase 4 — Verify gameplay fidelity
+Do not create additional generic:
 
-Compare the standalone runtime against the actual browser game.
+- Benchmarking frameworks.
+- Counter simulations.
+- Runtime contract checkers.
+- Synthetic scaling tests.
+- Speculative interfaces.
+- Unnecessary abstractions.
 
-Measure and compare:
+We already have these.
 
-- Lane-switch durations.
-- Jump duration and trajectory.
-- Rolling duration.
-- Collision boundaries.
-- Obstacle approach speeds.
-- Speed acceleration.
-- Train movement.
-- Obstacle spawn distributions.
-- Obstacle sequence constraints.
-- Recovery behavior.
-- Death conditions.
+Spend the majority of the investigation locating and understanding actual gameplay code.
 
-Where exact paired comparisons are impossible, use controlled experiments and statistical comparisons.
+Do not benchmark dozens of environments until at least one actual gameplay environment works.
 
-Do not proceed to large-scale training until meaningful gameplay fidelity is established.
-
-## Phase 5 — Observation compatibility
-
-Preserve compatibility with the existing 244-dimensional observation representation.
-
-Create an adapter that converts internal game-state information into the same features available through our computer vision pipeline.
-
-Avoid exposing privileged information unavailable to the live policy.
-
-Investigate realistic observation noise, missed detections, occlusion, tracking errors and latency distributions using existing recordings.
-
-Preserve the current live perception pipeline for deployment.
-
-## Phase 6 — Scalability
-
-Investigate running multiple independent environments within a single runtime process.
-
-Compare:
-
-- Sequential simulation.
-- Batched simulation.
-- Thread-based parallelism.
-- Multiprocessing.
-- Vectorized simulation where appropriate.
-
-Benchmark 1, 2, 4, 8, 16, 32, 64, 128 and 256 environments.
-
-Measure:
-
-- Valid transitions per second.
-- Simulated seconds per wall-clock second.
-- Memory per environment.
-- CPU utilization.
-- Scaling efficiency.
-- Reset overhead.
-- Determinism.
-- Learner utilization.
-
-Stop scaling when resource saturation occurs.
-
-## Phase 7 — Ape-X integration
-
-Once simulation fidelity is validated, integrate the standalone runtime with the existing Ape-X implementation.
-
-Reuse centralized prioritized replay, Double DQN, heterogeneous exploration and shared policy synchronization.
-
-Improve local experience buffering and batched transmission where necessary.
-
-Allow one optional visible Chromium instance to evaluate the latest policy on the actual game.
-
-Keep live evaluation experiences separate initially so simulator training performance and real-game performance can be evaluated independently.
-
-## Repository constraints
+## 12. Repository constraints
 
 - Work exclusively on main.
+- Never create branches.
 - Make at most one commit.
-- Keep Python files under 500 lines.
-- Minimize unnecessary files and dependencies.
-- Preserve existing functionality.
-- Do not remove the current Chromium backend.
-- Do not fabricate feasibility, fidelity or performance results.
+- Keep source files under 500 lines.
+- Preserve existing perception, Chromium, DQN, and Ape-X functionality.
+- Minimize dependencies and new files.
+- Do not commit downloaded proprietary game bundles or assets.
+- Keep permitted local research artifacts outside tracked source files.
+- Do not overwrite previous experimental evidence.
+- Do not start building a custom simulator without approval.
 
-Begin with feasibility research and a minimal proof of concept, not an extensive speculative implementation.
+## 13. Required final report
 
-Provide actual findings, demonstrated capabilities, blockers, benchmark results, reproduction commands and a clear recommendation on whether the standalone runtime is technically viable.
+Provide concrete findings for each of the following:
 
-## Feasibility results — December 6, 2026
+1. Actual game iframe URL.
+2. JavaScript entry-point URLs.
+3. Identified gameplay bundles.
+4. Packaging and module format.
+5. Available source maps.
+6. Identified gameplay systems.
+7. Game-loop architecture.
+8. Rendering dependency architecture.
+9. Game-state access feasibility.
+10. Standalone execution feasibility.
+11. Actual gameplay functionality demonstrated.
+12. Exact experiments performed.
+13. Exact remaining blockers.
+14. Reproduction commands.
+15. Recommended next step.
 
-**Recommendation:** Keep the Chromium backend for live gameplay. The public
-Odie core can run custom update systems in Node with separate clocks, so an
-authorized logic-only build is technically plausible. No authorized Subway
-Surfers logic build, source distribution, or simulation API was found. The
-game-specific proof of concept is blocked until an authorized build is available.
+Include a concise evidence table classifying each finding as verified, inferred, unverified, or blocked.
 
-### Release and architecture evidence
+Do not report that the implementation is standalone merely because Odie runs outside Chromium.
 
-- **Unity.** Unity documents the original mobile game. The Knights of U
-  separately documents its work on the earlier Unity WebGL build for Poki
-  from 2019 to 2021. [Unity case study](https://legacy-activation-v2.unity3d.com/resources/subway-surfers) ·
-  [The Knights of U case study](https://theknightsofu.com/projects/poki-subway-surfers/)
-- **Odie.** Goodboy Digital reports a bespoke HTML5 port that moved the Unity
-  assets and gameplay systems to Odie. It lists WebGL and PixiJS in the web
-  stack. The repository's retained December 5 probe saw the Poki page host a
-  wrapper iframe, which hosted the Las Vegas build
-  `90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b` with one 836×470 canvas and a
-  JavaScript entry script. Chromium reported ANGLE Metal on the Apple M1.
-  This establishes the browser boundary and the renderer used in that run.
-  The game build's update graph and initialization dependencies remain unknown.
-  [Goodboy Digital case study](https://www.goodboydigital.com/case-study/subway-surfers) ·
-  [Retained probe summary](docs/rl.md#measured-evidence-and-limits)
-- **Availability.** The verified SYBO GitHub organization listed three public
-  repositories, all unrelated to Subway Surfers. Poki describes its official
-  browser distribution partnership and SYBO lists the official mobile storefronts.
-  The public ISC-licensed Odie package offers engine components. Its license
-  does not establish permission for the separate game implementation.
-  [SYBO GitHub](https://github.com/SYBOGames) ·
-  [Poki announcement](https://poki.com/blog/subway-surfers-match-and-blast-live-on-poki) ·
-  [SYBO Help Center](https://sybo.helpshift.com/hc/en/5-subway-surfers/faq/202-what-is-subway-surfers/) ·
-  [Public Odie package](https://www.npmjs.com/package/@goodboydigital/odie) ·
-  [SYBO terms](https://sybogames.com/terms-of-service/)
+The ultimate objective is to execute the actual Subway Surfers gameplay systems efficiently enough to support large-scale Ape-X training.
 
-### Node proof of concept on the public engine
+Find the implementation first. Understand its architecture second. Attempt standalone execution third. Optimize only after genuine gameplay works.
 
-Directly requiring `@goodboydigital/odie@12.3.2` on Node 18.16.0 failed with
-`Unexpected token 'export'`. Bundling just the public `Scene` and `Component`
-imports made the probe runnable. A scene with its normal clock stayed idle
-until explicitly stepped. That step read elapsed wall time (31.37 ms in the
-initial run after a requested 25 ms wait). With a separate injected clock per
-scene, five interleaved updates left scene A at three ticks and 35 simulated
-milliseconds and scene B at two ticks and 20 simulated milliseconds. Replaying
-the same schedule gave identical traces. The render hook was never called.
-The probe exercises generic counters, so it establishes neither gameplay
-isolation nor seeded game determinism.
+## Investigation results — December 7, 2026
 
-Run from the repository root. Dependencies and the bundle stay in a temporary
-directory.
+The retained browser evidence identifies the official Las Vegas build's
+JavaScript entry point. The bundle is a concrete lead for an authorized
+debug session. The available evidence does not establish a callable
+gameplay module or a renderer-free execution path.
 
-```bash
-trial_dir=$(mktemp -d)
-cp scripts/probe_odie_core.mjs "$trial_dir/"
-npm install --prefix "$trial_dir" --ignore-scripts --no-audit --no-fund \
-  --no-package-lock @goodboydigital/odie@12.3.2 esbuild@0.25.12
-(
-  cd "$trial_dir" &&
-  node_modules/.bin/esbuild probe_odie_core.mjs --bundle --platform=node \
-    --format=esm --outfile=odie-runtime.mjs &&
-  node odie-runtime.mjs
-)
-```
+### Delivered resource inventory
 
-### Gameplay dependency inventory
+The repository, including ignored diagnostics, contained one `probe.json`,
+at `models/evaluation/headless_probe_initial/probe.json`. The December 5
+probe recorded three frames in Chromium 159.0.8154.6. The HTTP 200 in the
+report belongs to the outer page. The nested frame URL and rendered canvas
+establish that the game document loaded in that historical run.
 
-The middle column describes evidence from gameplay recordings or public
-documentation. The last column names data an authorized build would need
-to expose before any dependency can be removed safely.
-
-| System | Evidence available | Dependency to establish |
+| Layer | Recorded URL or resource | Finding |
 | --- | --- | --- |
-| Movement, acceleration and difficulty | The browser shows lane motion and approaching obstacles. Screen-space motion mixes world motion with perspective. | Input buffering, transition curves, forward speed, timers and progression rules. |
-| Jumping and rolling | Existing reviewed clips show both actions. Occlusion makes pose and exact action boundaries uncertain. | Vertical trajectory, support surfaces, roll duration and any animation state used by collisions. |
-| Collision, stumbling, recovery and death | One reviewed crash records a visible impact. The browser backend confirms death via the HUD or revive screen. | Collision shapes, contact ordering, action-specific hitboxes, recovery rules and the terminal state independently of UI. |
-| Obstacle spawning, moving trains and procedural track | The tracker retains identities across some approaches. Its boxes do not establish whether a train is moving in world coordinates or which generator produced it. | Generation tables and constraints, train motion, RNG ownership, and whether collision or spawn markers live in model assets. |
-| Power-ups | No controlled power-up traces were used for this audit. | Effect parameters, duration, eligibility and ordering against collisions. |
-| Camera projection | The encoder consumes screen-space boxes and motion. Built-in geometry remains provisional. | Camera transforms, viewport projection, actor bounds and occlusion that affect what vision could observe. |
+| Poki page | [Official game page](https://poki.com/en/g/subway-surfers) | 68 externally sourced script tags. This page supplies the portal UI. Its script list includes Poki client assets and third-party analytics or advertising tags. |
+| Poki wrapper | `https://games.poki.com/5dd312fa-015f-11ea-ad56-9cb6d0d995f7` | The wrapper snapshot showed zero external script tags and no canvas. This snapshot does not rule out inline or previously executed scripts. |
+| Game document | `https://5dd312fa-015f-11ea-ad56-9cb6d0d995f7.gdn.poki.com/90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b/index.html` | One 836×470 canvas and three external script tags. |
+| Platform SDK | `https://game-cdn.poki.com/scripts/v2/poki-sdk.js` | Documented integration script for lifecycle notifications, ads, and platform services. [Poki HTML5 SDK](https://developers.poki.com/guide/sdk-html5) |
+| Platform bridge | `https://game-cdn.poki.com/scripts/75dbdbca9714645db340de3ded756416151db286/poki-sdk-hoist-75dbdbca9714645db340de3ded756416151db286.js` | Recorded on the game's document. Its filename suggests a platform bridge. |
+| Game entry | `https://5dd312fa-015f-11ea-ad56-9cb6d0d995f7.gdn.poki.com/90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b/assets/index-B6SYJY94.js` | The only externally sourced game-origin script tag in the recorded game document. The filename is consistent with a generated entry bundle. |
 
-Textures, sound, UI, cosmetics, and ads are candidates to omit. Retain any
-metadata their assets supply to collision, animation, camera or spawn systems
-until renderer-off state traces match. The public core experiment does not
-answer whether the game currently attaches those systems to render callbacks,
-requires graphical assets at initialization, or uses global clocks or random
-sources.
+The official listing still advertises the game. That listing and searches for
+the exact historical build ID and entry filename did not establish today's
+deployment ID or the old entry's current availability. The retained report
+contains no response bodies, script types, successful request graph, parsed
+script events, or source-map references. Its empty failed-request list cannot
+answer which assets loaded. [Official game page](https://poki.com/en/g/subway-surfers)
 
-### Fidelity, observations and scale gates
+### Evidence for actual gameplay and its boundaries
 
-The [browser recordings](docs/validation/live.md) provide baseline observations:
-84/84 reviewed gameplay frames had a detected player box, 77/84 had a
-provisional lane, and eight of 70 nearby obstacle observations had multiple
-lane candidates. The [movement investigation](docs/player.md) documents
-occluded or unknown roll states and false jump estimates. The
-[timing review](docs/validation.md) reports visible jump onset 0.467–0.667 s
-before one pass. That is an observed event interval. True trajectory,
-collision boundaries, acceleration, spawn distributions, and recovery are
-still unmeasured against a simulator.
+- **Player actions and forward progression.** The separate retained
+  `/private/tmp/subway-controls.log` identifies the same build. I inspected
+  its four corresponding canvas images in `/private/tmp/subway-spike/`.
+  They show left and right shifts, an airborne avatar after Up, and the
+  crouched avatar after Down. The four score displays read 13, 17, 20, and
+  25. These are observed results following input, with other game updates
+  happening between samples. They give no callback names or motion curves.
+- **No-op, death, and reset.** The retained
+  `models/rl/death_restart_audit_1796573588646842000/` artifacts record
+  three no-op runs that reached a confirmed game-over UI, followed by three
+  successful restarts. The runs recorded 11, 8, and 19 steps at death.
+  The last playable frame to the next active observation took 7.68,
+  3.44, and 3.23 seconds. Each reset returned a 244-element perception
+  observation. These are wall-clock measurements from the browser backend.
+- **Independent browser sessions.** The earlier two-context test recorded
+  ArrowLeft only in the intended context. Both contexts produced changed
+  frames, and reloading the first left the second rendering independently.
+  The covered-window test also reported each input only in its intended
+  window. This demonstrates input and navigation isolation at the browser
+  boundary. [Historical headless validation](docs/rl.md#headless-gymnasium-backend-and-evaluation) ·
+  [Historical headed-window results](https://github.com/cx-57/subway-surfers-rl/blob/8814c4e/README.md#m1-verification)
+- **Rendering boundary.** The retained probe reported ANGLE Metal and a
+  canvas. The port developer documents Odie, WebGL, and PixiJS. No existing
+  artifact ties collisions, terrain markers, animation timing, spawn
+  definitions, or transforms to a renderer or asset loader. The SDK's
+  documented start and stop methods notify the platform and do not expose
+  a gameplay scheduler or numerical game-state interface.
+  [Goodboy Digital case study](https://www.goodboydigital.com/case-study/subway-surfers) ·
+  [Poki SDK events](https://developers.poki.com/guide/sdk-overview)
 
-If a licensed build becomes available, first run a fixed action trace with
-rendering on and off, then replay it with the same seed after reset. Interleave
-two instances in a single process and compare each state trace with its
-isolated trace. Resolve divergence before fitting noisy observations or
-benchmarking. Project into the existing camera viewport, then measure misses,
-occlusions, tracking errors, and latency against recordings before running
-the existing [244-value encoder](docs/rl.md#observation-and-timing-contract).
-Internal world distances, invisible obstacles, and future spawn state stay
-out of the policy inputs.
+| Question | Evidence status | Result |
+| --- | --- | --- |
+| Game iframe and entry URLs | Verified for the retained run | One versioned game document and one game-origin entry script, plus two platform scripts. |
+| Packaging | Inferred | The hashed name suggests generated packaging. Minification, obfuscation, ESM versus classic script, and the bundler are unknown. |
+| Additional chunks, workers, WASM, configuration, manifests, maps | Unverified | The saved DOM snapshot cannot identify these. No HAR or parsed-script record for this build was found in the retained diagnostics. |
+| Gameplay systems | Verified at the browser boundary | Input, forward progression, jump, roll, death, and restart. Exact functions, physics, collisions, obstacle generation, power-ups and recovery internals remain unknown. |
+| Game loop, timestep and RNG | Unverified | Gameplay advances within the browser between inputs. The evidence does not identify its scheduler, timing source, rendering hooks, or seed ownership. |
+| Rendering dependencies | Verified at the browser boundary | The historical game draws through WebGL. Dependency direction between rendering, gameplay, and authored metadata is unverified. |
+| Numerical state | Blocked for direct access | Existing numbers come from the screen-based perception path. No supported export of world state was identified. |
+| Standalone or lightweight runtime | Blocked | A game module and its initialization dependencies are required. Current evidence is insufficient to implement a compatibility layer. |
+| Controlled Chromium stepping | Unverified | Background rendering and input isolation were demonstrated. Freeze, one-step advance, renderer suppression, and independent speeds were not. Chromium virtual time is available as a scheduler control, but that alone does not show how this game's physics or animation clock responds. [Chromium Emulation protocol](https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setVirtualTimePolicy) |
 
-The prior M1 browser Ape-X benchmark accepted 32/32 transitions at 1.18/s
-with one actor and 17/32 at 0.55/s with two. The second run hit the transition
-timing guard. Those results cover the existing Chromium path. Standalone
-gameplay throughput, memory, scaling and learner utilization are unmeasured
-because no Subway Surfers runtime loaded outside the browser. The live
-perception and Ape-X paths retain their existing interfaces.
+### Reproduce the local evidence audit
 
-### Standalone runtime contract checker
-
-The first implementation step is a Node checker for a caller-supplied,
-authorized runtime. It runs without Chromium or project dependencies.
-
-```bash
-node --test tests/test_standalone_runtime.mjs
-node scripts/check_standalone_runtime.mjs /path/to/authorized_runtime.mjs
-```
-
-The module must export `createRuntime({render})`. The checker requests
-`render: false`. Each call must return a new instance with `reset(seed)`,
-`step(action, simulation_duration)`, `observe()`, `get_simulation_time()`,
-and `close()`. The checker uses integer milliseconds for duration and time,
-expects reset to put the clock at zero, and takes a structured clone of each
-observation. Methods and the factory may be asynchronous.
-
-The checker exercises all five action IDs, compares repeated traces after
-resetting with the same seed, and compares each isolated trace with the
-equivalent trace interleaved with a second instance. It checks that
-observing or idling leaves time and state unchanged, and closes opened
-instances on failure. The automated tests use a generic accumulator, including
-variants that share state or advance the clock during observation. A passing
-contract check establishes the behavior of the supplied runtime on the
-checked schedules. Gameplay fidelity requires measurements from the original.
-
-A step may return `{terminated, reward}`. Both fields are optional. Report
-`terminated: true` if a step reaches the end of an episode. The terminal
-step can advance less than the requested duration, and subsequent steps
-require a reset. A step that continues the episode must advance by the full
-requested duration.
-
-### Record and compare a fixed action trace
-
-The trace command writes the plan, initial observation, per-step observations,
-simulated time, reward, and terminal status. It requires JSON-safe observations
-and stops at the first terminal step. Comparison checks both traces for
-completeness and reports the first differing field and step. Exit status 2
-signals a valid pair of traces that differ.
+Run from the repository root. The commands read retained diagnostics and do
+not access the game. The files under `models/` are ignored local artifacts.
 
 ```bash
-cat > "$trial_dir/trace-plan.json" <<'EOF'
-{"seed":17,"steps":[[0,120],[1,120],[2,120],[3,16],[4,16]]}
-EOF
-for run in a b; do
-  node scripts/check_standalone_runtime.mjs trace "$trial_dir/odie-runtime.mjs" \
-    "$trial_dir/trace-plan.json" > "$trial_dir/trace-$run.json"
-done
-node scripts/check_standalone_runtime.mjs compare \
-  "$trial_dir/trace-a.json" "$trial_dir/trace-b.json"
+rg --files --hidden --no-ignore -g probe.json -g '!.git/**' -g '!.venv/**'
+rg -l --hidden --no-ignore '90a06ba8-9354-4bb2-9b5e-3b9ca53cbb9b|index-B6SYJY94\.js' \
+  -g '!.git/**' -g '!.venv/**' -g '*.json' -g '*.log' -g '*.md' .
+
+.venv/bin/python - <<'PY'
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+probe = Path("models/evaluation/headless_probe_initial/probe.json")
+report = json.loads(probe.read_text())
+for frame in report["frames"]:
+    canvases = [(item["width"], item["height"]) for item in frame["canvases"]]
+    print(frame["url"], len(frame["scripts"]), canvases)
+    if urlsplit(frame["url"]).hostname.endswith(".gdn.poki.com"):
+        print(*frame["scripts"], sep="\n")
+
+audit = Path("models/rl/death_restart_audit_1796573588646842000")
+print((audit / "summary.json").read_text().strip())
+for line in (audit / "events.jsonl").read_text().splitlines():
+    row = json.loads(line)
+    if row["event"] == "reset":
+        print(row["episode"], row["observation_size"], row["last_playable_to_next_observation"])
+    elif row["event"] == "confirmed_death":
+        print(row["episode"], row["action"], row["episode_steps"], row["termination_reason"])
+PY
 ```
 
-The two public Odie traces matched. They stopped on step three after 257 ms
-of simulated time, including a partial 17 ms terminal step. The Odie fixture
-uses a generic counter and an artificial episode limit. For a runtime that
-supports both modes, pass `--render` to one capture to request rendering
-and compare its saved trace against the renderer-free capture.
+### Required access and next experiment
 
-### Benchmark a supplied Node runtime
+Poki's terms restrict automated site access and reverse engineering of
+delivered software. SYBO's terms also restrict technical extraction and
+automation. These constraints apply to the requested fresh production
+instrumentation in the absence of separate authorization. Reviewing
+existing diagnostics and the documented developer interface established the
+entry point and visible behavior without a new sweep of the production game.
+[Poki Terms of Use](https://poki.com/en/c/terms-of-use) ·
+[SYBO Terms of Service](https://sybogames.com/terms-of-service/)
 
-The benchmark checks the runtime contract before scaling. Each stage runs
-in a fresh Node process and produces a JSON report. Serial mode steps one
-environment at a time. Concurrent mode adds an isolation check with
-overlapping steps, then overlaps promises within each tick on the same
-JavaScript thread. Counts, RSS, and the wall time budget are configurable.
-A failed validation or exhausted budget ends the ladder. The watchdog
-can terminate the stage's Node process and preserve earlier results.
-Use self-contained runtimes that run inside that process.
+Request a pinned debug build or a documented local runtime from SYBO and
+Goodboy Digital, with permission to automate it, profile it, and run it
+outside Poki. Request its dependency manifest, symbols or source maps, an
+explicit tick and reset interface, and a read-only state export. If the
+authorized build still needs a browser, begin with one instance and trace
+initialization and a fixed five-action sequence. Compare rendered and
+renderer-free state traces, then check two seeded instances only after
+one works. For experiments on Poki infrastructure, ask Poki for a test
+deployment and automation permission.
+[SYBO partnerships](https://sybogames.com/contact/) ·
+[Poki developer support](https://developers.poki.com/guide/sdk-html5)
 
-```bash
-for run in 1 2 3; do
-  for mode in serial concurrent; do
-    node scripts/benchmark_standalone_runtime.mjs "$trial_dir/odie-runtime.mjs" \
-      --mode "$mode" --steps 5000 --warmup 300 > "$trial_dir/$mode-$run.json"
-  done
-done
-```
-
-The report includes transitions admitted by the runtime contract, elapsed
-simulated time, startup and reset timing, CPU time, observed RSS, and relative
-scaling efficiency. The throughput window excludes startup and warmup and
-includes resets and validation. RSS covers the stage process, and transient
-peaks between samples may be missed.
-
-On Apple M1 with Node 18.16.0, all three repetitions in both modes
-completed every stage for the public Odie counter fixture. Each stage
-admitted `5,000 × environments` transitions, up to 1,280,000 at 256.
-The table shows the median of three runs.
-
-| Environments | Serial transitions/s | Concurrent transitions/s | Serial peak RSS (MiB) | Concurrent peak RSS (MiB) |
-| ---: | ---: | ---: | ---: | ---: |
-| 1 | 247k | 209k | 52.0 | 52.5 |
-| 2 | 389k | 303k | 51.8 | 52.0 |
-| 4 | 412k | 377k | 53.4 | 52.0 |
-| 8 | 462k | 438k | 52.6 | 51.4 |
-| 16 | 503k | 420k | 52.0 | 55.8 |
-| 32 | 543k | 444k | 52.0 | 63.7 |
-| 64 | 534k | 446k | 54.5 | 80.6 |
-| 128 | 538k | 438k | 58.4 | 81.2 |
-| 256 | 515k | 445k | 58.8 | 82.0 |
-
-At 256 environments the median serial rate was 7,784 simulated seconds per
-wall second, with about 98% process CPU during measurement. The serial rate
-plateaued by 32 environments. At 256, overlapping promises used more memory
-and admitted fewer transitions per second than serial stepping. These
-measurements describe a tiny counter on the public engine. Subway Surfers
-throughput, physics fidelity, policy observations, and learner utilization
-remain unmeasured.
-
-After tightening terminal and concurrent isolation validation, a final
-repeat completed all nine counts in both modes. At 256 environments it
-admitted 1,280,000 transitions per mode at about 515k/s serial and 438k/s
-concurrent. The 10 Node tests passed, and the existing Python suite ran
-323 tests with one skip.
+For the 244-value adapter, the minimum useful export is timestamped
+player and obstacle state, camera projection, visible bounds and occlusion,
+and terminal status. Use screen-projected boxes with the existing field order,
+masks, and track rules. World speeds and physical hitboxes can help validate
+fidelity. The policy should receive the observable projections and masks,
+with invisible obstacles and future spawn state excluded. The original
+encoder describes this distinction. [Observation schema](docs/rl.md#observation-and-timing-contract)
