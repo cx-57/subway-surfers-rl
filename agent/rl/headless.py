@@ -3,12 +3,11 @@ import base64
 from contextlib import ExitStack
 from math import ceil
 from time import monotonic, sleep
-from urllib.parse import urlsplit
 
 import cv2
 
 from .chrome import VisualBackend
-from .probe import KEYS, chromium_options, decode_frame
+from .probe import KEYS, chromium_options, decode_frame, validate_game_url
 
 
 class TerminalScreens:
@@ -226,9 +225,7 @@ class BrowserSession:
 
 class HeadlessBackend(VisualBackend):
     def __init__(self, config, checkpoint, args):
-        url = urlsplit(args.game_url)
-        if url.scheme not in {"http", "https"} or not url.netloc:
-            raise ValueError("Headless game URL must be an absolute HTTP(S) URL")
+        validate_game_url(args.game_url)
         if not args.canvas_url:
             raise ValueError("Headless backend requires --canvas-url")
         super().__init__(config, checkpoint)
@@ -278,28 +275,44 @@ class HeadlessBackend(VisualBackend):
         prompts = [(action, slice(ys.start - top, ys.stop - top),
                     slice(xs.start - left, xs.stop - left), mask)
                    for action, ys, xs, mask in self.tutorial]
-        previous = None
+        handled_action = None
         last_action = -float("inf")
+        last_prompt = None
+        sent_actions = []
+        frames = 0
+        max_capture_age_ms = 0
+        best_scores = [0.0] * 5
         while monotonic() < deadline:
             frame = self.source.capture(clip)
+            frames += 1
+            max_capture_age_ms = max(max_capture_age_ms, (monotonic() - frame.timestamp) * 1000)
             gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
             candidates = [((gray[ys, xs][mask] > 205).mean(), action)
                           for action, ys, xs, mask in prompts]
+            for score, action in candidates:
+                best_scores[action] = max(best_scores[action], float(score))
             score, action = max(candidates)
             if score < 0.82:
-                previous = None
+                handled_action = None
                 continue
+            last_prompt = action
             if action == 0:
                 self.tutorial.clear()
                 return
-            if action != previous and frame.timestamp - last_action > 0.55:
+            if action != handled_action and frame.timestamp - last_action > 0.55:
                 # The cue precedes the obstacle; this delay was measured on the live game.
-                self.controller.wait(min(0.42, self.controller.timeout(deadline) / 1000))
-                self.controller.timeout(deadline)
+                self.controller.wait(min(0.42, max(0, deadline - monotonic())))
+                if monotonic() >= deadline:
+                    break
                 self.controller.act(action)
                 last_action = monotonic()
-            previous = action
-        raise RuntimeError("First-run tutorial did not reach its calibrated completion marker")
+                handled_action = action
+                sent_actions.append(action)
+        raise RuntimeError(
+            f"First-run tutorial timed out after {frames} frames; last prompt={last_prompt}, "
+            f"inputs sent={sent_actions}, best marker scores={[round(v, 3) for v in best_scores]}, "
+            f"max capture age={max_capture_age_ms:.0f} ms"
+        )
 
     def _restart_in_page(self, deadline):
         """Dismiss the known revive dialog and start from the verified results menu."""

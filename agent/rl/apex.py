@@ -240,6 +240,14 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
             else:
                 obs = after
     except Exception as error:
+        if env is not None and stage.endswith("_reset"):
+            source = env.backend.source
+            setup.update(failed_reset_ms=(monotonic() - reset_started) * 1000,
+                         browser_session_startup_ms=source.startup_ms,
+                         first_navigation_ms=source.navigation_ms)
+            failure_directory = getattr(args, "failure_directory", None)
+            if failure_directory is not None:
+                source.save_failure(failure_directory / f"actor_{index}.reset_failure.png")
         send("error", (stage, f"{type(error).__name__}: {error}",
                        dict(setup, failed_policy_selection_ms=policy_ms), rejected, resets))
     finally:
@@ -320,6 +328,7 @@ def train_apex(args, config, output):
             stop = ctx.Event()
             actor_args = copy(args)
             actor_args.browser_endpoint = endpoints[index]
+            actor_args.failure_directory = output
             jobs.append((actor_args, config, index, spec, network, snapshot, messages, stop, shutdown))
             stops.append(stop)
         for group in actor_process_groups(args.workers, args.headed_workers, actor_process_size):

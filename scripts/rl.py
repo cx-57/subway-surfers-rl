@@ -276,6 +276,13 @@ def main():
         parser.error("--no-save is for train and cannot be combined with --output")
     if args.countdown < 0 or args.episodes < 1 or args.steps < 1:
         parser.error("Countdown must be nonnegative; episodes/steps must be positive")
+    if (args.backend == "headless" and not calibration) or args.mode == "probe":
+        from agent.rl.probe import validate_game_url
+
+        try:
+            validate_game_url(args.game_url)
+        except ValueError as error:
+            parser.error(str(error))
     if args.mode == "probe":
         from agent.rl.probe import probe
 

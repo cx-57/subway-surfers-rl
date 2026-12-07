@@ -199,6 +199,35 @@ class TutorialTests(unittest.TestCase):
         backend.controller.act.assert_called_once_with(3)
         self.assertEqual(backend.tutorial, [])
 
+    def test_prompt_seen_during_cooldown_stays_eligible(self):
+        from agent.rl.headless import HeadlessBackend
+
+        backend = HeadlessBackend.__new__(HeadlessBackend)
+        backend.controller = Mock()
+        backend.controller.timeout.return_value = 5000
+        mask = np.ones((4, 4), dtype=bool)
+        backend.tutorial = [(action, slice(0, 4), slice(x, x + 4), mask)
+                            for action, x in [(3, 0), (4, 4), (0, 8)]]
+        images = []
+        for x in (0, 4, 8):
+            image = np.zeros((4, 12, 3), np.uint8)
+            image[:, x:x + 4] = 255
+            images.append(image)
+        clock = 0
+
+        def capture_frames():
+            nonlocal clock
+            for index, timestamp in [(0, 1), (1, 1.2), (1, 1.6), (1, 1.8), (2, 2)]:
+                clock = timestamp
+                yield SimpleNamespace(image=images[index], timestamp=timestamp)
+
+        backend.source = Mock(clip=dict(x=0, y=0))
+        backend.source.capture.side_effect = capture_frames()
+        with patch("agent.rl.headless.monotonic", side_effect=lambda: clock):
+            backend._complete_tutorial(3)
+
+        self.assertEqual([call.args[0] for call in backend.controller.act.call_args_list], [3, 4])
+
 
 class FastRestartTests(unittest.TestCase):
     def backend(self):

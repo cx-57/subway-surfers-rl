@@ -44,10 +44,20 @@ def distribution(values):
     return dict(median=float(np.median(values)), p95=float(np.percentile(values, 95)))
 
 
-def validate(args):
-    url = urlsplit(args.game_url)
-    if url.scheme not in ("http", "https") or not url.netloc:
+def validate_game_url(value):
+    if not value.strip():
+        raise ValueError("--game-url is empty; omit it to use the default or pass a full HTTP(S) URL")
+    try:
+        url = urlsplit(value)
+        valid = url.scheme in ("http", "https") and bool(url.hostname)
+    except ValueError:
+        valid = False
+    if not valid:
         raise ValueError("--game-url must be an absolute HTTP(S) URL")
+
+
+def validate(args):
+    validate_game_url(args.game_url)
     if any(type(value) is not int or not 1 <= value <= 8192 for value in args.viewport):
         raise ValueError("Viewport dimensions must be integers in [1, 8192]")
     for name in ("probe_seconds", "load_seconds"):

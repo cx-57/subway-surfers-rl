@@ -5,6 +5,8 @@ import multiprocessing as mp
 from pathlib import Path
 import pickle
 from queue import Queue
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Event
 from time import monotonic, sleep
@@ -36,6 +38,19 @@ def timed_actor(args, config, index, settings, network, snapshot, messages, stop
 
 
 class ApeXTests(unittest.TestCase):
+    def test_cli_rejects_empty_game_url_before_creating_a_run(self):
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "run"
+            result = subprocess.run(
+                [sys.executable, str(root / "scripts/rl.py"), "train", "--algorithm", "apex",
+                 "--workers", "4", "--headed-workers", "0", "--game-url", "", "--output", str(output)],
+                cwd=root, capture_output=True, text=True, timeout=20,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("--game-url is empty", result.stderr)
+            self.assertFalse(output.exists())
+
     def test_timed_collection_finishes_before_step_cap_only_with_both_actors(self):
         from agent.rl.apex import train_apex
 
