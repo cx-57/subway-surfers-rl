@@ -1,4 +1,26 @@
-# Four-actor Ape-X startup and sustained run
+# Ape-X Chromium runs
+
+## Choose which browsers are visible
+
+With `--workers 2`, change only `--headed-workers`:
+
+| Value | Chromium windows |
+| --- | --- |
+| `0` | Both headless |
+| `1` | One visible and one headless (default) |
+| `2` | Both visible |
+
+Run a two-minute check with the existing tutorial-complete browser state:
+
+```bash
+.venv/bin/python scripts/rl.py train --algorithm apex --workers 2 \
+  --headed-workers 1 --duration-seconds 120 --timing-retries 20 \
+  --learning-starts 16 --browser-storage-state models/rl/subway_tutorial_complete.json \
+  --no-complete-tutorial
+```
+
+The run writes `training.json` and the replay buffer under `models/rl/train_*`.
+Set `--duration-seconds 1800 --steps 100000` for a 30-minute run.
 
 ## Chromium startup fix on December 7, 2026
 
@@ -65,8 +87,5 @@ machine-wide utilization counter when available. GPU samples are taken
 every five seconds and include other applications. Observation age,
 transition limits, and replay admission checks are unchanged.
 
-No fresh actual-game session was run for these changes. The public Poki
-URL supplied earlier is subject to terms restricting automated access.
-A test deployment or separate permission is still needed for the gameplay
-layout comparison and 30-minute run.
-[Poki Terms of Use](https://poki.com/en/c/terms-of-use)
+The four-actor startup checks used blank pages. A four-actor gameplay layout
+comparison and 30-minute run are still unverified.

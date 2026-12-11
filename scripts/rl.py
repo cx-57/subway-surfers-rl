@@ -230,7 +230,8 @@ def main():
                         help="Ape-X retries after timing failures at reset or during collection (default: zero)")
     parser.add_argument("--algorithm", choices=("dqn", "apex"), default="dqn")
     parser.add_argument("--headed-workers", type=int,
-                        help="Visible Ape-X actors (default: one)")
+                        help="Number of visible Ape-X browsers (default: 1); with --workers 2, "
+                             "use 0 for both headless, 1 for mixed, or 2 for both visible")
     parser.add_argument("--policy", action="append", help="Headless evaluation policy: noop, random, or dqn=PATH")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--checkpoint-every", type=int, default=1000)
