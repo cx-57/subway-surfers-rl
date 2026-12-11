@@ -60,6 +60,24 @@ class BrowserCaptureTests(unittest.TestCase):
         start.assert_called_once()
         server.__exit__.assert_called_once()
 
+    def test_actor_context_can_load_saved_browser_storage(self):
+        from pathlib import Path
+        from time import monotonic
+
+        from agent.rl.headless import BrowserSession
+
+        storage = Path("onboarded.json")
+        args = SimpleNamespace(viewport=[16, 12], browser_channel="chromium",
+                               browser_storage_state=storage)
+        session = BrowserSession(args, dict(left=0, top=0, width=16, height=12))
+        manager = MagicMock()
+        chromium = manager.__enter__.return_value.chromium
+        with patch("playwright.sync_api.sync_playwright", return_value=manager):
+            session.open(monotonic() + 2)
+            session.close()
+        chromium.launch.return_value.new_context.assert_called_once_with(
+            viewport=dict(width=16, height=12), device_scale_factor=1, storage_state=storage)
+
     def test_browser_launch_mode_keeps_headless_default(self):
         from agent.rl.probe import chromium_options
 
@@ -145,8 +163,36 @@ class BrowserCaptureTests(unittest.TestCase):
 
         session.page.get_by_role.assert_not_called()
         session.click(dict(x=0.5, y=0.5), monotonic() + 2)
-        self.assertEqual(canvas.click.call_args.kwargs["position"], dict(x=4, y=3))
-        session.page.mouse.click.assert_not_called()
+        session.page.mouse.click.assert_called_once_with(
+            session.clip["x"] + 4, session.clip["y"] + 3)
+        canvas.click.assert_not_called()
+
+    def test_reset_finds_replacement_canvas_after_navigation(self):
+        from time import monotonic
+
+        from playwright.sync_api import TimeoutError
+
+        session = self.session()
+        session.args.game_url = "https://example.test"
+        session.args.canvas_url = "/game"
+        session.args.fullscreen_button = "Fullscreen"
+        session.page.goto.return_value.ok = True
+        old_canvas, new_canvas = Mock(), Mock()
+        old_canvas.count.return_value = new_canvas.count.return_value = 1
+        new_canvas.bounding_box.return_value = session.clip
+        frame = Mock(url="https://example.test/game")
+        frame.locator.return_value = old_canvas
+        session.page.frames = [frame]
+
+        def replace_canvas(**_):
+            session.page.frames = [Mock(url=frame.url, **{"locator.return_value": new_canvas})]
+            raise TimeoutError("Initial canvas disappeared")
+
+        old_canvas.bounding_box.side_effect = replace_canvas
+        session.load(monotonic() + 2)
+
+        self.assertIs(session.canvas, new_canvas)
+        session.page.get_by_role.assert_not_called()
 
 
 class EvaluationPlanTests(unittest.TestCase):
@@ -228,8 +274,58 @@ class TutorialTests(unittest.TestCase):
 
         self.assertEqual([call.args[0] for call in backend.controller.act.call_args_list], [3, 4])
 
+    def test_persistent_prompt_retries_after_an_unacknowledged_input(self):
+        from agent.rl.headless import HeadlessBackend
+
+        backend = HeadlessBackend.__new__(HeadlessBackend)
+        backend.controller = Mock()
+        mask = np.ones((4, 4), dtype=bool)
+        backend.tutorial = [(1, slice(0, 4), slice(0, 4), mask),
+                            (0, slice(0, 4), slice(4, 8), mask)]
+        prompt = np.zeros((4, 8, 3), np.uint8)
+        prompt[:, :4] = 255
+        done = np.zeros_like(prompt)
+        done[:, 4:] = 255
+        clock = 0
+        sent = []
+        backend.controller.act.side_effect = lambda action: sent.append((action, clock))
+
+        def capture_frames():
+            nonlocal clock
+            for image, timestamp in [(prompt, 1), (prompt, 1.8), (prompt, 2.3),
+                                     (prompt, 2.4), (done, 3)]:
+                clock = timestamp
+                yield SimpleNamespace(image=image, timestamp=timestamp)
+
+        backend.source = Mock(clip=dict(x=0, y=0))
+        backend.source.capture.side_effect = capture_frames()
+        with patch("agent.rl.headless.monotonic", side_effect=lambda: clock):
+            backend._complete_tutorial(4)
+
+        self.assertEqual(sent, [(1, 1), (1, 2.3)])
+        self.assertEqual(backend.tutorial, [])
+
 
 class FastRestartTests(unittest.TestCase):
+    def test_already_stale_capture_skips_perception(self):
+        from agent.capture import Frame
+        from agent.rl.headless import HeadlessBackend
+
+        backend = HeadlessBackend.__new__(HeadlessBackend)
+        backend.controller = Mock()
+        backend.gameplay_ui = Mock(threshold=.96, **{"update.return_value": (True, 1.0)})
+        backend.terminal = Mock(threshold=.96, **{"update.return_value": (False, 0.0)})
+        backend.engine = Mock(max_age=.5)
+        backend.engine.process.return_value = SimpleNamespace(observation_age=.1, timings={})
+        image = np.zeros((4, 8, 3), np.uint8)
+        fresh = Frame(image, 1.7, 1.7)
+        backend.source = Mock(return_value=fresh)
+        with patch("agent.pipeline.monotonic", return_value=1.8):
+            frame, result = backend._process_fresh(Frame(image, 1.0, 1.0))
+        backend.engine.process.assert_called_once_with(fresh)
+        self.assertIs(frame, fresh)
+        self.assertEqual(result.timings["freshness_retries"], 1)
+
     def backend(self):
         from agent.rl.headless import HeadlessBackend
 
@@ -262,6 +358,25 @@ class FastRestartTests(unittest.TestCase):
         backend.revive_ui.update.return_value = False, 0.5
         self.assertFalse(backend._restart_in_page(monotonic() + 1))
         backend.controller.click.assert_not_called()
+
+    def test_confirmed_play_gets_time_to_click_after_a_slow_capture(self):
+        backend = self.backend()
+        backend.restart_ui.update.side_effect = [(True, 1.0)]
+        clock = 0.0
+
+        def capture():
+            nonlocal clock
+            clock = 1.3
+            return SimpleNamespace(image=None, timestamp=1.3)
+
+        def click(point, deadline):
+            self.assertGreater(deadline, clock)
+
+        backend.source.side_effect = capture
+        backend.controller.click.side_effect = click
+        with patch("agent.rl.headless.monotonic", side_effect=lambda: clock):
+            self.assertTrue(backend._restart_in_page(10))
+        backend.controller.click.assert_called_once()
 
     def test_high_score_waits_for_continue_before_pressing_space(self):
         from time import monotonic
@@ -302,6 +417,45 @@ class FastRestartTests(unittest.TestCase):
         self.assertIs(backend.reset(), backend._begin_episode.return_value)
         backend.controller.load.assert_called_once()
         self.assertEqual(backend.controller.click.call_args.args[0], backend.start_point)
+
+    def test_initial_gameplay_retries_after_recognized_revive(self):
+        from time import monotonic
+
+        from agent.rl.chrome import GameplayHUDLost, VisualBackend
+
+        backend = self.backend()
+        sample = object()
+        with patch.object(VisualBackend, "_begin_episode",
+                          side_effect=[GameplayHUDLost("stale during reset"), sample]) as start:
+            self.assertIs(backend._begin_episode(monotonic() + 1), sample)
+        self.assertEqual(start.call_count, 2)
+        self.assertEqual([call.args[0] for call in backend.controller.click.call_args_list],
+                         [{"x": 0.2, "y": 0.3}, {"x": 0.58, "y": 0.92}])
+
+    def test_gameplay_start_retries_if_play_menu_returns(self):
+        from time import monotonic
+
+        from agent.rl.chrome import VisualBackend
+
+        backend = self.backend()
+        backend.gameplay_ui = Mock()
+        def wait_for_ui(*_, alternative=None, **__):
+            self.assertIs(alternative, backend.restart_ui)
+
+        backend._wait_for_ui = Mock(side_effect=wait_for_ui)
+        backend.restart_ui.update.side_effect = [(True, 1.0)]
+        wait_for_gameplay = VisualBackend._begin_episode
+        sample = object()
+        deadline = monotonic() + 1
+
+        def begin(*args, **kwargs):
+            if not backend._wait_for_ui.called:
+                return wait_for_gameplay(backend, *args, **kwargs)
+            return sample
+
+        with patch.object(VisualBackend, "_begin_episode", side_effect=begin):
+            self.assertIs(backend._begin_episode(deadline), sample)
+        backend.controller.click.assert_called_once()
 
 
 class TerminalScreenTests(unittest.TestCase):

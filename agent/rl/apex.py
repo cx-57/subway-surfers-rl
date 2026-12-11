@@ -166,12 +166,19 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
     policy_ms = None
     rejected = 0
     step = 0
+    timing_retries = getattr(args, "timing_retries", 0)
 
     def reset(**kwargs):
-        resets["attempts"] += 1
-        result = env.reset(**kwargs)
-        resets["successes"] += 1
-        return result
+        for attempt in range(timing_retries + 1):
+            resets["attempts"] += 1
+            try:
+                result = env.reset(**kwargs)
+            except TransitionTimingError:
+                if attempt == timing_retries or stop.is_set():
+                    raise
+                continue
+            resets["successes"] += 1
+            return result
 
     try:
         args.headed = headed
@@ -210,7 +217,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
                 after, reward, dead, truncated, info = env.step(action)
             except TransitionTimingError:
                 rejected += 1
-                if rejected > getattr(args, "timing_retries", 0) or stop.is_set():
+                if rejected > timing_retries or stop.is_set():
                     raise
                 # An old observation cannot start a new transition. Begin a new episode.
                 stage = "timing_recovery_reset"
@@ -245,9 +252,9 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
             setup.update(failed_reset_ms=(monotonic() - reset_started) * 1000,
                          browser_session_startup_ms=source.startup_ms,
                          first_navigation_ms=source.navigation_ms)
-            failure_directory = getattr(args, "failure_directory", None)
-            if failure_directory is not None:
-                source.save_failure(failure_directory / f"actor_{index}.reset_failure.png")
+        failure_directory = getattr(args, "failure_directory", None)
+        if env is not None and failure_directory is not None:
+            env.backend.source.save_failure(failure_directory / f"actor_{index}.{stage}_failure.png")
         send("error", (stage, f"{type(error).__name__}: {error}",
                        dict(setup, failed_policy_selection_ms=policy_ms), rejected, resets))
     finally:
@@ -471,6 +478,7 @@ def train_apex(args, config, output):
                        run_error=run_error, run_phase=run_phase,
                        sustained_window=sustained.summary(started + elapsed) if sustained else None,
                        contexts_per_browser=getattr(args, "contexts_per_browser", 1),
+                       seeded_browser_storage=getattr(args, "browser_storage_state", None) is not None,
                        actors_per_process=actor_process_size, actor_processes=len(processes),
                        timing_retries=getattr(args, "timing_retries", 0),
                        configured_browser_count=browser_count(endpoints),

@@ -196,6 +196,8 @@ def main():
     parser.add_argument("--headed", action="store_true",
                         help="Show each Playwright agent in its own Chromium window")
     parser.add_argument("--browser-channel", choices=("chromium", "shell", "chrome"), default="chromium")
+    parser.add_argument("--browser-storage-state", type=Path,
+                        help="Playwright storage-state JSON to copy into each fresh actor context")
     parser.add_argument("--viewport", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"))
     parser.add_argument("--fullscreen-button", default="Fullscreen",
                         help="Accessible name of the game's fullscreen button (empty to skip)")
@@ -225,7 +227,7 @@ def main():
     parser.add_argument("--actors-per-process", type=int, default=1,
                         help="Headless Ape-X actors per Python process (default: one)")
     parser.add_argument("--timing-retries", type=int, default=0,
-                        help="Ape-X episode recovery budget per actor after rejected timing (default: zero)")
+                        help="Ape-X retries after timing failures at reset or during collection (default: zero)")
     parser.add_argument("--algorithm", choices=("dqn", "apex"), default="dqn")
     parser.add_argument("--headed-workers", type=int,
                         help="Visible Ape-X actors (default: one)")
@@ -243,6 +245,11 @@ def main():
     args.capture_method = args.capture_method or ("cdp-jpeg" if apex else "page")
     calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
     args.backend = args.backend or ("desktop" if calibration else "headless")
+    if args.browser_storage_state is not None:
+        if args.backend != "headless" or calibration or args.mode == "probe":
+            parser.error("--browser-storage-state requires a Playwright gameplay mode")
+        if not args.browser_storage_state.is_file():
+            parser.error("--browser-storage-state must be an existing JSON file")
     if args.duration_seconds is not None and (
             not apex or not math.isfinite(args.duration_seconds) or args.duration_seconds <= 0):
         parser.error("--duration-seconds must be positive and finite and requires Ape-X training")

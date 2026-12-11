@@ -6,7 +6,7 @@ from time import monotonic, sleep
 
 import cv2
 
-from .chrome import VisualBackend
+from .chrome import GameplayHUDLost, VisualBackend
 from .probe import KEYS, chromium_options, decode_frame, validate_game_url
 
 
@@ -70,8 +70,11 @@ class BrowserSession:
                         self.args, self.timeout(deadline)))
                 resources.callback(self.browser.close)
                 width, height = self.args.viewport
+                storage = getattr(self.args, "browser_storage_state", None)
+                context_options = {"storage_state": storage} if storage is not None else {}
                 context = self.browser.new_context(
                     viewport=dict(width=width, height=height), device_scale_factor=1,
+                    **context_options,
                 )
                 resources.callback(context.close)
                 self.page = context.new_page()
@@ -91,6 +94,8 @@ class BrowserSession:
         return max(1, int(remaining * 1000))
 
     def load(self, deadline):
+        from playwright.sync_api import Error, TimeoutError
+
         self.open(deadline)
         self.canvas = None
         started = monotonic()
@@ -100,31 +105,35 @@ class BrowserSession:
         if response is None or not response.ok:
             status = response.status if response else "no response"
             raise RuntimeError(f"Game navigation failed: {status}")
-        canvas = None
+        box = None
+        fullscreen_requested = False
         while monotonic() < deadline:
             matches = [frame for frame in self.page.frames if self.args.canvas_url in frame.url]
             if len(matches) == 1:
-                candidate = matches[0].locator("canvas")
-                if candidate.count() == 1:
-                    canvas = candidate
-                    break
+                frame = matches[0]
+                canvas = frame.locator("canvas")
+                try:
+                    current_box = (canvas.bounding_box(timeout=min(250, self.timeout(deadline)))
+                                   if canvas.count() == 1 else None)
+                except TimeoutError:
+                    current_box = None
+                except Error:
+                    if not frame.is_detached():
+                        raise
+                    current_box = None
+                if current_box is not None:
+                    box = current_box
+                    if self.matches_crop(box):
+                        self.canvas = canvas
+                        return
+                    if self.args.fullscreen_button and not fullscreen_requested:
+                        self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(
+                            timeout=self.timeout(deadline))
+                        fullscreen_requested = True
             self.wait(0.1)
-        if canvas is None:
+        if box is None:
             seen = [frame.url.split("?")[0] for frame in self.page.frames]
-            raise RuntimeError(f"No unique canvas found in the configured game iframe; frames: {seen}")
-        box = canvas.bounding_box(timeout=self.timeout(deadline))
-        if self.matches_crop(box):
-            self.canvas = canvas
-            return
-        if self.args.fullscreen_button:
-            self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(
-                timeout=self.timeout(deadline))
-        while monotonic() < deadline:
-            box = canvas.bounding_box(timeout=min(1000, self.timeout(deadline)))
-            if self.matches_crop(box):
-                self.canvas = canvas
-                return
-            self.wait(0.1)
+            raise RuntimeError(f"No unique visible canvas found in the configured game iframe; frames: {seen}")
         raise RuntimeError(f"Game canvas did not match the calibrated crop {self.clip}; last box: {box}")
 
     def matches_crop(self, box):
@@ -148,9 +157,10 @@ class BrowserSession:
         if self.canvas is None or not self.matches_crop(
                 self.canvas.bounding_box(timeout=self.timeout(deadline))):
             raise RuntimeError("Game canvas moved before the start click")
-        self.canvas.click(position=dict(x=point["x"] * self.clip["width"],
-                                        y=point["y"] * self.clip["height"]),
-                          timeout=self.timeout(deadline))
+        self.timeout(deadline)
+        # The calibrated UI and canvas geometry have already been verified.
+        self.page.mouse.click(self.clip["x"] + point["x"] * self.clip["width"],
+                              self.clip["y"] + point["y"] * self.clip["height"])
 
     def act(self, action):
         self.check()
@@ -299,7 +309,9 @@ class HeadlessBackend(VisualBackend):
             if action == 0:
                 self.tutorial.clear()
                 return
-            if action != handled_action and frame.timestamp - last_action > 0.55:
+            # A prompt can persist when the tutorial has not accepted the key.
+            cooldown = 1.25 if action == handled_action else 0.55
+            if frame.timestamp - last_action > cooldown:
                 # The cue precedes the obstacle; this delay was measured on the live game.
                 self.controller.wait(min(0.42, max(0, deadline - monotonic())))
                 if monotonic() >= deadline:
@@ -314,18 +326,20 @@ class HeadlessBackend(VisualBackend):
             f"max capture age={max_capture_age_ms:.0f} ms"
         )
 
-    def _restart_in_page(self, deadline):
+    def _restart_in_page(self, deadline, wait_for_terminal=False):
         """Dismiss the known revive dialog and start from the verified results menu."""
         self.restart_ui.reset()
         if self.restart_continue_ui is not None:
             self.restart_continue_ui.reset()
         dismissed = continued = score_screen = False
-        menu_deadline = min(deadline, monotonic() + 1.2)
+        menu_deadline = min(deadline, monotonic() + (2.0 if wait_for_terminal else 1.2))
         while monotonic() < menu_deadline:
             frame = self.source()
+            if monotonic() >= deadline:
+                return False
             play, play_score = self.restart_ui.update(frame.image, frame.timestamp)
             if play:
-                self.controller.click(self.config["restart_ui"]["click"], menu_deadline)
+                self.controller.click(self.config["restart_ui"]["click"], min(deadline, monotonic() + 2))
                 return True
             if self.restart_score_ui is not None and not score_screen:
                 _, score = self.restart_score_ui.update(frame.image, frame.timestamp)
@@ -340,12 +354,22 @@ class HeadlessBackend(VisualBackend):
             elif not dismissed and not continued:
                 _, revive_score = self.revive_ui.update(frame.image, frame.timestamp)
                 if revive_score >= self.revive_ui.threshold:
-                    self.controller.click(self.config["revive_dismiss"], menu_deadline)
+                    self.controller.click(self.config["revive_dismiss"], min(deadline, monotonic() + 2))
                     dismissed = True
-                elif play_score < self.restart_ui.threshold:
+                    menu_deadline = min(deadline, monotonic() + 1.2)
+                elif play_score < self.restart_ui.threshold and not wait_for_terminal:
                     return False
             self.controller.wait(0.05)
         return False
+
+    def _begin_episode(self, deadline):
+        restart_ui = self.restart_ui if self.config.get("revive_dismiss") else None
+        while True:
+            try:
+                return super()._begin_episode(deadline, restart_ui=restart_ui)
+            except GameplayHUDLost:
+                if restart_ui is None or not self._restart_in_page(deadline, wait_for_terminal=True):
+                    raise
 
     def reset(self):
         if self.closed:

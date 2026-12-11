@@ -102,7 +102,8 @@ class ApeXTests(unittest.TestCase):
         env.observation_space.shape = vector.shape
         env.backend.warmup_ms = 1
         env.backend.source.startup_ms = env.backend.source.navigation_ms = 1
-        env.reset.return_value = (vector, {"observation_timestamp": monotonic()})
+        observation = (vector, {"observation_timestamp": monotonic()})
+        env.reset.side_effect = [TransitionTimingError("initial frame stale"), observation, observation]
         env.step.side_effect = [
             TransitionTimingError("stale"),
             (vector + 1, 1., False, False, dict(
@@ -115,12 +116,12 @@ class ApeXTests(unittest.TestCase):
                 patch("agent.rl.env.SubwayEnv", return_value=env):
             run_actor(args, {}, 0, (False, 0., 1), pickle.dumps(torch.nn.Linear(8, 5)),
                       Mock(), messages, Event(), Event())
-        self.assertEqual(env.reset.call_count, 2)
+        self.assertEqual(env.reset.call_count, 3)
         self.assertEqual(messages.qsize(), 1)
         _, kind, payload = messages.get_nowait()
         self.assertEqual(kind, "transition")
         self.assertEqual(payload[-1]["rejected_step_attempts"], 1)
-        self.assertEqual(payload[-1]["resets"], {"attempts": 2, "successes": 2})
+        self.assertEqual(payload[-1]["resets"], {"attempts": 3, "successes": 2})
         self.assertEqual(env.step.call_count, 2)
 
     def test_actor_process_groups_keep_visible_actors_separate(self):

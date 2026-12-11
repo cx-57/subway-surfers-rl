@@ -210,9 +210,11 @@ class ChromeContractTests(unittest.TestCase):
         self.assertAlmostEqual(sample.observation_wait_seconds, 0.2)
 
     def test_unconfirmed_hud_loss_aborts_without_inventing_death(self):
+        from agent.rl.chrome import GameplayHUDLost
+
         backend = self.hud_loss_backend([(10.2, False, False)])
         with patch("agent.rl.chrome.monotonic", side_effect=[10.2, 11.3]):
-            with self.assertRaisesRegex(RuntimeError, "HUD"):
+            with self.assertRaisesRegex(GameplayHUDLost, "HUD"):
                 backend._sample()
 
     def test_brief_hud_loss_can_recover_to_fresh_gameplay(self):
@@ -241,7 +243,8 @@ class ChromeContractTests(unittest.TestCase):
 
         backend.engine = SlowEngine()
         frame = backend.source()
-        with self.assertRaisesRegex(RuntimeError, "HUD"):
+        with patch("agent.pipeline.monotonic", return_value=10.3), self.assertRaisesRegex(
+                RuntimeError, "HUD"):
             ChromeBackend._process_fresh(backend, frame)
         self.assertEqual(processed, [10.2])
 
@@ -311,7 +314,7 @@ class ChromeContractTests(unittest.TestCase):
         backend._wait_for_ui = Mock(return_value=frame)
         backend.opening_ui = None
         backend.player_localizer = None
-        with patch("agent.rl.chrome.Engine") as engine:
+        with patch("agent.pipeline.monotonic", return_value=1.7), patch("agent.rl.chrome.Engine") as engine:
             engine.return_value.max_age = 0.5
             engine.return_value.process.return_value = state(1.6)
             sample = backend.reset()
@@ -333,7 +336,8 @@ class ChromeContractTests(unittest.TestCase):
         backend.engine = Mock(max_age=0.5)
         backend.engine.process.side_effect = [stale, fresh]
         backend.controller = Mock()
-        frame, result = ChromeBackend._process_fresh(backend, backend.source())
+        with patch("agent.pipeline.monotonic", return_value=1.3):
+            frame, result = ChromeBackend._process_fresh(backend, backend.source())
         self.assertEqual(frame.timestamp, 1.2)
         self.assertIs(result, fresh)
 

@@ -7,7 +7,7 @@ from threading import Lock
 from time import monotonic, perf_counter
 import cv2
 import numpy as np
-from agent.pipeline import Engine
+from agent.pipeline import Engine, frame_age
 from agent.detection import Detector, warm_models, DEFAULT_OBSTACLE_CHECKPOINT, DEFAULT_PLAYER_CHECKPOINT
 from agent.capture import ScreenSource, GameOverDetector
 from agent.state import GameState
@@ -15,6 +15,10 @@ from .env import Sample, TransitionTimingError
 from agent.controls import ChromeController
 
 DESKTOP_LOCK = Lock()
+
+
+class GameplayHUDLost(TransitionTimingError):
+    """Gameplay ended or became unrecognizable before a valid observation."""
 
 
 def load_config(path):
@@ -127,8 +131,11 @@ class VisualBackend:
             raise ValueError("Cannot read calibrated UI template: " + spec["template_path"])
         return GameOverDetector(template, spec["roi"], spec.get("threshold", 0.94))
 
-    def _begin_episode(self, deadline):
-        frame = self._wait_for_ui(self.gameplay_ui, "gameplay HUD", deadline, require_motion=True)
+    def _begin_episode(self, deadline, *, restart_ui=None):
+        frame = self._wait_for_ui(self.gameplay_ui, "gameplay HUD", deadline,
+                                  require_motion=True, alternative=restart_ui)
+        if frame is None:
+            raise GameplayHUDLost("Returned to the Play menu before the first gameplay observation")
         self.terminal.reset()
         _, score = self.terminal.update(frame.image, frame.timestamp)
         if score >= self.terminal.threshold:
@@ -197,16 +204,20 @@ class VisualBackend:
                 _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
                 _, death_score = self.terminal.update(frame.image, frame.timestamp)
                 if hud_score < self.gameplay_ui.threshold or death_score >= self.terminal.threshold:
-                    raise RuntimeError("Gameplay HUD lost during freshness retry; transition was not recorded")
-            state = self.engine.process(frame)
-            if 0 <= state.observation_age <= self.engine.max_age:
-                state.timings["freshness_retries"] = attempt
-                return frame, state
+                    raise GameplayHUDLost(
+                        "Gameplay HUD lost during freshness retry; transition was not recorded")
+            age = frame_age(frame)
+            if age <= self.engine.max_age:
+                state = self.engine.process(frame)
+                age = state.observation_age
+                if 0 <= age <= self.engine.max_age:
+                    state.timings["freshness_retries"] = attempt
+                    return frame, state
             if attempt < 2:
                 self.controller.check()
                 frame = self.source()
         raise TransitionTimingError(
-            f"RL capture remained stale after three frames ({state.observation_age:.2f}s); "
+            f"RL capture remained stale after three frames ({age:.2f}s); "
             "transition was not recorded"
         )
 
@@ -228,7 +239,8 @@ class VisualBackend:
             deadline = monotonic() + self.config.get("terminal_grace_seconds", 8.0)
             while not terminal:
                 if monotonic() >= deadline:
-                    raise RuntimeError("Gameplay HUD disappeared without confirmed game over; control stopped")
+                    raise GameplayHUDLost(
+                        "Gameplay HUD disappeared without confirmed game over; transition was not recorded")
                 self.controller.wait(0.1)
                 frame = self.source()
                 terminal, score, playing, _ = self._match_lifecycle(frame)
