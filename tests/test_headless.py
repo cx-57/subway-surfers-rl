@@ -114,7 +114,7 @@ class BrowserCaptureTests(unittest.TestCase):
         self.assertEqual(session.cdp.send.call_args.args[1]["clip"],
                          dict(x=2, y=1, width=8, height=6, scale=1))
 
-    def test_headed_cdp_corrects_uniform_retina_scale_and_reuses_it(self):
+    def test_headed_cdp_resizes_retina_capture_without_scaling_the_page(self):
         import base64
 
         session = self.session()
@@ -124,11 +124,11 @@ class BrowserCaptureTests(unittest.TestCase):
             _, png = cv2.imencode(".png", np.full((height, width, 3), 42, np.uint8))
             return {"data": base64.b64encode(png).decode()}
 
-        session.cdp.send.side_effect = [encoded(12, 16), encoded(6, 8), encoded(6, 8)]
+        session.cdp.send.side_effect = [encoded(12, 16), encoded(6, 8)]
         self.assertEqual(session().image.shape, (6, 8, 3))
         self.assertEqual(session().image.shape, (6, 8, 3))
         self.assertEqual([call.args[1]["clip"]["scale"] for call in session.cdp.send.call_args_list],
-                         [1, 0.5, 0.5])
+                         [1, 1])
 
     def test_inputs_go_only_to_the_owning_page(self):
         first, second = self.session(), self.session()
@@ -358,6 +358,16 @@ class FastRestartTests(unittest.TestCase):
         backend.revive_ui.update.return_value = False, 0.5
         self.assertFalse(backend._restart_in_page(monotonic() + 1))
         backend.controller.click.assert_not_called()
+
+    def test_restart_click_timeout_leaves_recovery_to_the_caller(self):
+        from time import monotonic
+        from playwright.sync_api import TimeoutError
+
+        backend = self.backend()
+        backend.controller.click.side_effect = TimeoutError("canvas unavailable")
+
+        self.assertFalse(backend._restart_in_page(monotonic() + 1))
+        backend.controller.click.assert_called_once()
 
     def test_confirmed_play_gets_time_to_click_after_a_slow_capture(self):
         backend = self.backend()

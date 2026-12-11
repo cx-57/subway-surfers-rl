@@ -46,7 +46,6 @@ class BrowserSession:
         self.page = None
         self.canvas = None
         self.number = 0
-        self.cdp_scale = 1.0
         self.capture_ms = self.decode_ms = None
         self.startup_ms = None
         self.navigation_ms = None
@@ -124,6 +123,9 @@ class BrowserSession:
                 if current_box is not None:
                     box = current_box
                     if self.matches_crop(box):
+                        if (getattr(self.args, "headed", False)
+                                and getattr(self.args, "mode", None) == "train"):
+                            self.page.evaluate("document.title = 'Subway Surfers | AI Training'")
                         self.canvas = canvas
                         return
                     if self.args.fullscreen_button and not fullscreen_requested:
@@ -178,44 +180,33 @@ class BrowserSession:
         self.number += 1
         expected = (clip["height"], clip["width"])
         use_cdp = self.args.capture_method in {"cdp", "cdp-jpeg"}
-        scale = self.cdp_scale
-        protocol_seconds = base64_seconds = decode_seconds = 0.0
-        for attempt in range(2):
-            request_started = monotonic()
-            if use_cdp:
-                options = dict(format="png", clip=dict(clip, scale=scale), captureBeyondViewport=False)
-                if self.args.capture_method == "cdp-jpeg":
-                    options.update(format="jpeg", quality=95)
-                result = self.cdp.send("Page.captureScreenshot", options)
-                transferred = monotonic()
-                data = base64.b64decode(result["data"])
-            else:
-                data = self.page.screenshot(clip=clip, scale="css", timeout=5000)
-                transferred = monotonic()
-            captured = monotonic()
-            protocol_seconds += transferred - request_started
-            base64_seconds += captured - transferred
-            frame = decode_frame(data, started, captured, self.number)
-            decode_time = monotonic() - captured
-            decode_seconds += decode_time
-            height, width = frame.image.shape[:2]
-            if (height, width) == expected:
-                self.cdp_scale = scale
-                self.capture_ms = frame.capture_ms
-                self.decode_ms = decode_time * 1000
-                self.last_capture_timings = dict(
-                    capture_protocol_ms=protocol_seconds * 1000,
-                    capture_base64_ms=base64_seconds * 1000,
-                    image_decode_ms=decode_seconds * 1000,
-                    capture_attempts=attempt + 1, encoded_image_bytes=len(data),
-                )
-                return frame
-            # Headed CDP can use the native display density despite a CSS DPR of one.
-            if not (use_cdp and getattr(self.args, "headed", False)
+        if use_cdp:
+            options = dict(format="png", clip=dict(clip, scale=1), captureBeyondViewport=False)
+            if self.args.capture_method == "cdp-jpeg":
+                options.update(format="jpeg", quality=95)
+            result = self.cdp.send("Page.captureScreenshot", options)
+            transferred = monotonic()
+            data = base64.b64decode(result["data"])
+        else:
+            data = self.page.screenshot(clip=clip, scale="css", timeout=5000)
+            transferred = monotonic()
+        captured = monotonic()
+        frame = decode_frame(data, started, captured, self.number)
+        height, width = frame.image.shape[:2]
+        if (height, width) != expected:
+            if not (use_cdp and getattr(self.args, "headed", False) and width > expected[1]
                     and height * expected[1] == width * expected[0]):
-                break
-            scale *= expected[1] / width
-        raise RuntimeError(f"Browser returned {width}x{height}, expected {expected[1]}x{expected[0]}")
+                raise RuntimeError(f"Browser returned {width}x{height}, expected {expected[1]}x{expected[0]}")
+            # Applying the Retina correction in CDP briefly shrinks the visible game.
+            frame.image = cv2.resize(frame.image, expected[::-1], interpolation=cv2.INTER_AREA)
+        self.capture_ms = frame.capture_ms
+        self.decode_ms = (monotonic() - captured) * 1000
+        self.last_capture_timings = dict(
+            capture_protocol_ms=(transferred - started) * 1000,
+            capture_base64_ms=(captured - transferred) * 1000,
+            image_decode_ms=self.decode_ms, capture_attempts=1, encoded_image_bytes=len(data),
+        )
+        return frame
 
     def close(self):
         try:
@@ -339,8 +330,7 @@ class HeadlessBackend(VisualBackend):
                 return False
             play, play_score = self.restart_ui.update(frame.image, frame.timestamp)
             if play:
-                self.controller.click(self.config["restart_ui"]["click"], min(deadline, monotonic() + 2))
-                return True
+                return self._click_restart(self.config["restart_ui"]["click"], deadline)
             if self.restart_score_ui is not None and not score_screen:
                 _, score = self.restart_score_ui.update(frame.image, frame.timestamp)
                 if score >= self.restart_score_ui.threshold:
@@ -354,13 +344,24 @@ class HeadlessBackend(VisualBackend):
             elif not dismissed and not continued:
                 _, revive_score = self.revive_ui.update(frame.image, frame.timestamp)
                 if revive_score >= self.revive_ui.threshold:
-                    self.controller.click(self.config["revive_dismiss"], min(deadline, monotonic() + 2))
+                    if not self._click_restart(self.config["revive_dismiss"], deadline):
+                        return False
                     dismissed = True
                     menu_deadline = min(deadline, monotonic() + 1.2)
                 elif play_score < self.restart_ui.threshold and not wait_for_terminal:
                     return False
             self.controller.wait(0.05)
         return False
+
+    def _click_restart(self, point, deadline):
+        from playwright.sync_api import TimeoutError
+
+        try:
+            self.controller.click(point, min(deadline, monotonic() + 2))
+        except TimeoutError:
+            print("RESET: timed out waiting for the canvas during in-page restart.", flush=True)
+            return False
+        return True
 
     def _begin_episode(self, deadline):
         restart_ui = self.restart_ui if self.config.get("revive_dismiss") else None
