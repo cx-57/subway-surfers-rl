@@ -4,6 +4,9 @@ Train a DQN on live Subway Surfers gameplay using the Ape-X learner and
 Playwright browser actors. See the [RL guide](docs/rl.md) for setup,
 training, and evaluation commands.
 
+Playwright training and evaluation save muted videos of episodes longer than
+20 seconds in `results/`. Pass `--no-video` to disable recording.
+
 ## DQN results at 10,000 transitions
 
 The final checkpoint averaged **5.02 seconds** of survival in live gameplay.
@@ -27,3 +30,6 @@ ten checkpoints, the final replay buffer, and a gameplay reel.
 
 The [checkpoint table](results/steps.csv) covers the continuation from 11,000
 through 30,000 steps. The best mean survival was **7.61 seconds at 18,000 steps**.
+
+See the [latest findings](results/README.md#checkpoints-from-31000-to-40000)
+for survival through 40,000 steps and the three-browser speed tests.

@@ -217,6 +217,7 @@ def main():
     parser.add_argument("--replay", type=Path, help="Replay buffer to restore with --model")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--no-save", action="store_true", help="Train in memory with terminal output only")
+    parser.add_argument("--no-video", action="store_true", help="Skip saving gameplay videos over 20 seconds")
     parser.add_argument("--steps", type=int, default=10_000)
     parser.add_argument("--duration-seconds", type=float,
                         help="Ape-X measurement window after every actor has contributed; steps is a safety cap")
@@ -327,6 +328,7 @@ def main():
     from agent.rl.learning import evaluate, load_model, train
 
     config = load_config(args.config)
+    args.video_dir = None
     if args.backend == "headless":
         if args.capture_method == "canvas":
             parser.error("Headless gameplay supports page, cdp and cdp-jpeg capture")
@@ -334,6 +336,9 @@ def main():
         args.canvas_url = args.canvas_url or ".gdn.poki.com/"
         if args.complete_tutorial is None:
             args.complete_tutorial = args.mode != "benchmark" and bool(config.get("tutorial"))
+        if (args.mode in {"train", "evaluate"} and not args.no_save
+                and not args.no_video and args.duration_seconds is None):
+            args.video_dir = Path("results")
     output = args.output or Path("models/rl") / f"{args.mode}_{time_ns()}"
     if args.no_save:
         output = None

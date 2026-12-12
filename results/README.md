@@ -45,6 +45,15 @@ averaged 4.25 seconds.
 - [Checkpoint table](steps.csv) and [160 episode records](steps.jsonl)
 - [All 20 checkpoints, final replay, and training logs](train.zip)
 
+## Checkpoints from 31,000 to 40,000
+
+The block averaged 5.63 seconds across 80 live episodes. The 38,000-step
+checkpoint had the highest mean at 8.09 seconds. The 40,000-step checkpoint
+averaged 4.68 seconds.
+
+- [Checkpoint table](run.csv) and [80 episode records](run.jsonl)
+- [Ten checkpoints, final replay, and training logs](run.zip)
+
 ## Survival averages by 10,000 steps
 
 Each block includes 80 live episodes across ten checkpoints. The running
@@ -55,3 +64,15 @@ mean includes all checkpoints through the listed step.
 | 10,000 | 2.84 s | 2.84 s |
 | 20,000 | 4.86 s | 3.85 s |
 | 30,000 | 4.98 s | 4.23 s |
+| 40,000 | 5.63 s | 4.58 s |
+
+## Three Chromium browsers
+
+In two three-minute comparisons, three muted headless browsers collected
+6.08 and 4.12 valid transitions per second. Two browsers collected 3.09 and
+3.26, for gains of 96.9% and 26.5%. The first comparison was separated by a
+pause. The second ran back-to-back in reverse order.
+
+Three more 45-second trials measured 4.64, 5.64, and 5.13 transitions per
+second, averaging 5.14. All three actors contributed in every trial, with
+zero timing rejections. [Benchmark data](speed.csv)

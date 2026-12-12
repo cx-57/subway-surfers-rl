@@ -109,6 +109,8 @@ def worker(args, output, worker_id, jobs, stop):
                             capture_ms=distribution(captures), decode_ms=distribution(decodes),
                             obstacle_inference_ms=distribution(inference),
                         )
+                        if "video" in info:
+                            row["video"] = info["video"]
                         log.write(json.dumps(row, allow_nan=False) + "\n")
                         valid_steps = 0
                         break

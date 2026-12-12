@@ -50,6 +50,12 @@ class BrowserSession:
         self.startup_ms = None
         self.navigation_ms = None
         self.last_capture_timings = {}
+        directory = getattr(args, "video_dir", None)
+        self.video = None
+        if directory is not None:
+            from .video import EpisodeVideo
+
+            self.video = EpisodeVideo(directory, (region["width"], region["height"]))
 
     def open(self, deadline):
         from playwright.sync_api import sync_playwright
@@ -206,6 +212,8 @@ class BrowserSession:
             capture_base64_ms=(captured - transferred) * 1000,
             image_decode_ms=self.decode_ms, capture_attempts=1, encoded_image_bytes=len(data),
         )
+        if self.video is not None and clip == self.clip:
+            self.video.latest = frame.timestamp, data
         return frame
 
     def close(self):
@@ -244,6 +252,7 @@ class HeadlessBackend(VisualBackend):
         if alternatives:
             self.terminal = TerminalScreens(self.terminal, alternatives)
         self.source = self.controller = BrowserSession(args, config["region"])
+        self.episode_video = self.source.video
         self.start_point = (config.get("opening_ui") or {}).get("click")
         if self.start_point is None:
             self.start_point = next((cmd for cmd in config["reset_commands"]

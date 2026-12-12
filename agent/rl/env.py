@@ -45,6 +45,7 @@ class SubwayEnv(gym.Env):
         if not math.isfinite(death_penalty) or death_penalty < 0:
             raise ValueError("Death penalty must be finite and nonnegative")
         self.backend = backend
+        self.video = getattr(backend, "episode_video", None)
         self.action_seconds = action_seconds
         self.max_episode_seconds = max_episode_seconds
         self.death_penalty = death_penalty
@@ -66,6 +67,8 @@ class SubwayEnv(gym.Env):
         super().reset(seed=seed)
         self.finished = True
         self.encoder.reset()
+        if self.video is not None:
+            self.video.reset()
         if self.before_reset is not None:
             self.before_reset()
         sample = self.backend.reset()
@@ -78,6 +81,8 @@ class SubwayEnv(gym.Env):
         self.survival_seconds = 0.0
         self.steps = 0
         observation = self.encoder.encode(sample.state)
+        if self.video is not None:
+            self.video.add()
         self.finished = False
         return observation, self._info(sample)
 
@@ -156,8 +161,20 @@ class SubwayEnv(gym.Env):
                           terminal_grace_ms=waited * 1000 if terminated else None,
                           action_dispatch_ms=(finished_at - issued_at) * 1000)
             info["profile"] = stages
+        if self.video is not None:
+            if self.finished:
+                video = self.video.finish(self.start_timestamp, self.survival_seconds)
+                if video:
+                    info["video"] = video
+            else:
+                self.video.add()
         return observation, float(reward), terminated, truncated, info
 
     def close(self):
+        if self.video is not None:
+            if not self.finished:
+                self.video.finish(self.start_timestamp, self.survival_seconds)
+            else:
+                self.video.reset()
         self.finished = True
         self.backend.close()
