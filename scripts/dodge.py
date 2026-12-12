@@ -11,11 +11,9 @@ sys.path.insert(0, str(ROOT))
 import torch
 from agent.detection import DEFAULT_OBSTACLE_CHECKPOINT
 from agent.rl.chrome import load_config
-from agent.rl.dodge import correct_train_lanes, dodge_action
 from agent.rl.env import SubwayEnv, TransitionTimingError
 from agent.rl.headless import HeadlessBackend
 from agent.rl.learning import load_model
-from agent.rl.observation import ObservationEncoder
 from agent.state import ACTIONS
 
 
@@ -29,22 +27,15 @@ def collect(args):
         browser_storage_state=args.storage, video_dir=ROOT / "results",
     )
     model = load_model(args.model)
-    clone = load_model(args.clone) if args.clone else None
     env = SubwayEnv(HeadlessBackend(config, DEFAULT_OBSTACLE_CHECKPOINT, browser),
                     max_episode_seconds=args.seconds)
     encode = env.encoder.encode
-    clone_encoder = ObservationEncoder() if clone else None
     state = None
-    clone_obs = None
 
     def remember(sample, action=0):
-        nonlocal state, clone_obs
+        nonlocal state
         state = sample
-        observation = encode(sample, action)
-        if clone_encoder is not None:
-            correct_train_lanes(state)
-            clone_obs = clone_encoder.encode(state, action)
-        return observation
+        return encode(sample, action)
 
     env.encoder.encode = remember
     args.output.mkdir(parents=True)
@@ -52,11 +43,10 @@ def collect(args):
         for episode in range(args.episodes):
             frames = []
             try:
-                if clone_encoder is not None:
-                    clone_encoder.reset()
                 obs, info = env.reset(seed=args.seed + episode)
                 while True:
-                    action = dodge_action(model, clone, state, obs, clone_obs)
+                    choice, _ = model.predict(obs, deterministic=True)
+                    action = int(choice)
                     player = state.player
                     row = dict(
                         step=info["episode_steps"], seconds=info["survival_seconds"],
@@ -93,7 +83,6 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--storage", type=Path, default=Path("models/rl/subway_tutorial_complete.json"))
     parser.add_argument("--episodes", type=int, default=25)
-    parser.add_argument("--clone", type=Path, help="Train-avoidance clone used near a blocking train")
     parser.add_argument("--seconds", type=float, default=25)
     parser.add_argument("--seed", type=int, default=10000)
     collect(parser.parse_args())
