@@ -1,0 +1,4 @@
+policy,completed_episodes,reviewed_trains,passed,not_passed,pass_rate,median_survival_seconds,jump_roll_rate
+18k,16,8,3,5,0.375,3.74,0.794
+50k,16,13,4,9,0.308,2.63,0.922
+clone,18,10,5,5,0.500,1.29,0.655

@@ -1,0 +1,14 @@
+{
+  "training": [
+    80,
+    93,
+    119
+  ],
+  "validation": [
+    21,
+    25,
+    24
+  ],
+  "validation_macro_recall": 0.7096825440724691,
+  "held_out": "session_1796408849222125000"
+}

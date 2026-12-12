@@ -76,3 +76,47 @@ pause. The second ran back-to-back in reverse order.
 Three more 45-second trials measured 4.64, 5.64, and 5.13 transitions per
 second, averaging 5.14. All three actors contributed in every trial, with
 zero timing rejections. [Benchmark data](speed.csv)
+
+## Blocking-train dodges
+
+The player lane matched all 30 visually reviewed encounters. Train lanes
+matched 16 of 30. The camera correction matched all 30 development labels
+and improved the separate check from 6 of 12 to 11 of 12. The correction
+applies to compact blocking trains in the experimental policy.
+[Lane audit](lanes.csv) · [Separate lane check](lane-test.csv)
+
+Among the ten same-lane threats, the clear adjacent direction agreed with
+the review six times before correction and five times after. This proxy
+marks a lane as occupied when a detected obstacle reaches within 8% of the
+image height of the target train's bottom, or closer to the runner.
+An unoccupied result reflects detector coverage.
+
+The [clone](clone.zip) uses a human-trained left, right, or no-op decision
+when it sees a blocking train in the player's lane. The 50k DQN still
+handles other situations. It trained on 292 examples from five recordings
+and averaged 71% recall across the three actions on a sixth recording
+with 70 examples. [Training counts](clone.json)
+
+| Policy | Trains cleared | Median survival | Jump or roll |
+| --- | ---: | ---: | ---: |
+| 18k DQN | 3/8 | 3.74 s | 79% |
+| 50k DQN | 4/13 | 2.63 s | 92% |
+| 50k DQN with clone | 5/10 | 1.29 s | 65% |
+
+The live test used 18 attempts per policy. Timing checks rejected two
+episodes each for 18k and 50k. The train score uses the first clearly
+trackable ground-level train in the runner's path per eligible episode.
+A train counted as cleared when play continued beyond its front. Episodes
+without a clear encounter were left out of the train score. Layouts varied,
+and the visual review was unblinded. The clone had the highest observed
+clearance rate and the lowest median survival. The sample is too small to
+establish a reliable clearance advantage. The reward stayed unchanged,
+including the cost of jumping and rolling. A blanket cost would also
+charge jumps and rolls that clear other obstacles.
+
+- [Reviewed encounters](encounters.csv) and [live comparison](dodge.csv)
+- Collect with `scripts/dodge.py MODEL OUTPUT`. Use `--clone results/clone.zip`
+  with the 50k checkpoint to run the experimental policy. Train the clone
+  with `scripts/clone.py MODEL data/raw/demonstrations results/clone`.
+- Rebuild the comparison with
+  `scripts/dodge_report.py runs/dodge results/encounters.csv results/dodge.csv`.
