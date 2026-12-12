@@ -1,0 +1,132 @@
+[
+  {
+    "file": "clip-01.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 323,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 21.511285499989754,
+    "playback_duration_seconds": 21.533333333333335,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-02.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 327,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 21.775862957991194,
+    "playback_duration_seconds": 21.8,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-03.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 407,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 27.106367375003174,
+    "playback_duration_seconds": 27.133333333333333,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-04.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 311,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 20.680451249994803,
+    "playback_duration_seconds": 20.733333333333334,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-05.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 388,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 25.856709250001586,
+    "playback_duration_seconds": 25.866666666666667,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-06.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 304,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 20.224310542005696,
+    "playback_duration_seconds": 20.266666666666666,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-07.mp4",
+    "source": "Ape-X training, 41k\u201350k",
+    "fps": 15,
+    "frames_written": 325,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 21.60250462499971,
+    "playback_duration_seconds": 21.666666666666668,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-08.mp4",
+    "source": "DQN evaluation, dqn_48000.zip",
+    "fps": 15,
+    "frames_written": 353,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 23.5166403750045,
+    "playback_duration_seconds": 23.533333333333335,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-09.mp4",
+    "source": "DQN evaluation, dqn_50000.zip",
+    "fps": 15,
+    "frames_written": 315,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 20.957828250000603,
+    "playback_duration_seconds": 21.0,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-10.mp4",
+    "source": "Retired clone experiment",
+    "fps": 15,
+    "frames_written": 319,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 21.219527749999543,
+    "playback_duration_seconds": 21.266666666666666,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  }
+]

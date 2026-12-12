@@ -31,5 +31,6 @@ ten checkpoints, the final replay buffer, and a gameplay reel.
 The [checkpoint table](results/steps.csv) covers the continuation from 11,000
 through 30,000 steps. The best mean survival was **7.61 seconds at 18,000 steps**.
 
-See the [latest findings](results/README.md#checkpoints-from-31000-to-40000)
-for survival through 40,000 steps and the three-browser speed tests.
+See the [latest findings](results/README.md#checkpoints-from-41000-to-50000)
+for survival through 50,000 steps and the saved gameplay. The
+[project status](results/status.md) covers policy behavior and Chromium scaling.

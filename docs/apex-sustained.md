@@ -87,5 +87,8 @@ machine-wide utilization counter when available. GPU samples are taken
 every five seconds and include other applications. Observation age,
 transition limits, and replay admission checks are unchanged.
 
-The four-actor startup checks used blank pages. A four-actor gameplay layout
-comparison and 30-minute run are still unverified.
+The [December 12 live results](../results/status.md#four-headless-agents)
+cover four gameplay layouts. Four separate browsers and four Python actor
+processes recorded the highest rate in the short tests. That layout ran
+for 8 min 40 s of shared gameplay in the 30-minute attempt before an actor
+exhausted its timing retry budget.

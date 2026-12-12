@@ -1,5 +1,7 @@
 # Subway Surfers DQN at 10,000 transitions
 
+[Current project status and open concerns](status.md)
+
 The final DQN averaged **5.02 seconds** of survival over 20 live gameplay
 episodes, compared with **2.31 seconds** for no-op and **1.51 seconds** for
 random, each over 20 episodes. The improvement met the learning milestone
@@ -54,6 +56,21 @@ averaged 4.68 seconds.
 - [Checkpoint table](run.csv) and [80 episode records](run.jsonl)
 - [Ten checkpoints, final replay, and training logs](run.zip)
 
+## Checkpoints from 41,000 to 50,000
+
+Three headless actors added 10,000 valid transitions in **36 min 44 s**
+at **4.54 transitions/s**, measured across both segments and the restart.
+The run recorded eight timing rejections and 735 successful resets in 736
+attempts. The 80 evaluation episodes averaged **4.88 s**. The highest mean
+was **6.92 s at 42k**, while the highest median was **6.24 s at 48k**.
+The 50k checkpoint averaged **4.08 s** with a **3.57 s** median.
+
+- [Checkpoint table](50k.csv) and [80 episode records](50k.jsonl)
+- [Ten checkpoints, final replay, and training logs](50k.zip)
+- [27.11 s training run](clip-03.mp4), [23.52 s at 48k](clip-08.mp4),
+  and [20.96 s at 50k](clip-09.mp4). All ten newly published clips are
+  listed with their sources and durations in the [video manifest](videos.json).
+
 ## Survival averages by 10,000 steps
 
 Each block includes 80 live episodes across ten checkpoints. The running
@@ -65,6 +82,7 @@ mean includes all checkpoints through the listed step.
 | 20,000 | 4.86 s | 3.85 s |
 | 30,000 | 4.98 s | 4.23 s |
 | 40,000 | 5.63 s | 4.58 s |
+| 50,000 | 4.88 s | 4.64 s |
 
 ## Three Chromium browsers
 
