@@ -44,3 +44,14 @@ averaged 4.25 seconds.
 
 - [Checkpoint table](steps.csv) and [160 episode records](steps.jsonl)
 - [All 20 checkpoints, final replay, and training logs](train.zip)
+
+## Survival averages by 10,000 steps
+
+Each block includes 80 live episodes across ten checkpoints. The running
+mean includes all checkpoints through the listed step.
+
+| Steps | Block mean survival | Running mean survival |
+| ---: | ---: | ---: |
+| 10,000 | 2.84 s | 2.84 s |
+| 20,000 | 4.86 s | 3.85 s |
+| 30,000 | 4.98 s | 4.23 s |
