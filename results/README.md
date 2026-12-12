@@ -34,3 +34,13 @@ metrics. Four invalid attempts were rerun.
   after a resume.
 - [Gameplay reel](gameplay.mp4) and [clip provenance](clips.json)
   show live gameplay from the 1,000-, 7,000-, and 10,000-transition checkpoints.
+
+## Checkpoints from 11,000 to 30,000
+
+Each checkpoint played eight live episodes. The 18,000-step checkpoint
+had the highest mean survival at 7.61 seconds. Among the 21,000–30,000
+checkpoints, the best was 25,000 at 7.25 seconds. The final checkpoint
+averaged 4.25 seconds.
+
+- [Checkpoint table](steps.csv) and [160 episode records](steps.jsonl)
+- [All 20 checkpoints, final replay, and training logs](train.zip)

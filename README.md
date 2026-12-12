@@ -24,3 +24,6 @@ finished with two headless actors.
 [Read the full findings and download the data](results/README.md).
 The results include the training logs, all 132 completed evaluation episodes,
 ten checkpoints, the final replay buffer, and a gameplay reel.
+
+The [checkpoint table](results/steps.csv) covers the continuation from 11,000
+through 30,000 steps. The best mean survival was **7.61 seconds at 18,000 steps**.
