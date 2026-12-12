@@ -1,0 +1,26 @@
+# Subway Surfers RL
+
+Train a DQN on live Subway Surfers gameplay using the Ape-X learner and
+Playwright browser actors. See the [RL guide](docs/rl.md) for setup,
+training, and evaluation commands.
+
+## DQN results at 10,000 transitions
+
+The final checkpoint averaged **5.02 seconds** of survival in live gameplay.
+Each policy below played 20 evaluation episodes.
+
+| Policy | Mean survival |
+| --- | ---: |
+| Final DQN | 5.02 s |
+| No-op | 2.31 s |
+| Random | 1.51 s |
+
+The ten-minute mixed-browser test collected **2.76 valid transitions per
+second** across one visible and one headless actor. All 223 reset attempts
+succeeded. During the longer training run, the visible actor stalled at a
+reset, so training resumed from the saved replay at 5,312 transitions and
+finished with two headless actors.
+
+[Read the full findings and download the data](results/dqn-10000/README.md).
+The results include the training logs, all 132 completed evaluation episodes,
+ten checkpoints, the final replay buffer, and a gameplay reel.
