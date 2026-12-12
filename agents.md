@@ -16,3 +16,5 @@ Report:
 Do not substitute synthetic environments for actual gameplay. Do not relax timing safeguards to artificially pass tests. If unsuccessful, identify the exact bottleneck.
 
 Keep everything simple. Preserve existing functionality. Main branch only, one commit, files under 500 lines.
+
+Put run artifacts directly in `results/` with short filenames. Use straightforward code and existing tools. Remove dependencies and complexity that serve no clear purpose.

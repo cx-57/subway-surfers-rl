@@ -21,6 +21,6 @@ succeeded. During the longer training run, the visible actor stalled at a
 reset, so training resumed from the saved replay at 5,312 transitions and
 finished with two headless actors.
 
-[Read the full findings and download the data](results/dqn-10000/README.md).
+[Read the full findings and download the data](results/README.md).
 The results include the training logs, all 132 completed evaluation episodes,
 ten checkpoints, the final replay buffer, and a gameplay reel.
