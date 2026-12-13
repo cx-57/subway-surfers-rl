@@ -185,7 +185,7 @@ class ChromeContractTests(unittest.TestCase):
         backend.last_gameplay_timestamp = 10.0
         backend.last_motion = 10.0
         backend.last_image = None
-        backend._process_fresh = lambda frame: (frame, state(frame.timestamp))
+        backend.engine = Mock(max_age=.5, **{"process.side_effect": lambda frame: state(frame.timestamp)})
         return backend
 
     def test_moving_crash_frames_wait_for_death_without_replay_or_survival_credit(self):
@@ -202,7 +202,7 @@ class ChromeContractTests(unittest.TestCase):
 
     def test_first_death_match_blocks_perception_even_when_hud_is_visible(self):
         backend = self.hud_loss_backend([(10.2, True, True), (10.4, True, True)])
-        backend._process_fresh = Mock(side_effect=AssertionError("mixed HUD/end screen reached perception"))
+        backend.engine.process.side_effect = AssertionError("mixed HUD/end screen reached perception")
         with patch("agent.rl.chrome.monotonic", return_value=10.45):
             sample, moving = backend._sample()
         self.assertTrue(sample.terminal)
@@ -220,33 +220,29 @@ class ChromeContractTests(unittest.TestCase):
     def test_brief_hud_loss_can_recover_to_fresh_gameplay(self):
         backend = self.hud_loss_backend([
             (10.2, False, False), (10.3, True, False), (10.5, True, False)])
-        with patch("agent.rl.chrome.monotonic", return_value=10.6):
+        with patch("agent.rl.chrome.monotonic", return_value=10.6), patch("agent.pipeline.monotonic", return_value=10.6):
             sample, _ = backend._sample()
         self.assertFalse(sample.terminal)
         self.assertEqual(sample.state.timestamp, 10.5)
         self.assertEqual(sample.observation_wait_seconds, 0)
         self.assertEqual(backend.last_gameplay_timestamp, 10.5)
 
-    def test_freshness_retry_rejects_crash_before_processing_replacement_pixels(self):
-        from agent.rl.chrome import ChromeBackend
-        backend = self.hud_loss_backend([(10.2, True, False), (10.4, False, False)])
-        processed = []
-
-        class SlowEngine:
-            max_age = .5
-
-            def process(self, frame):
-                processed.append(frame.timestamp)
-                sample = state(frame.timestamp)
-                sample.observation_age = .6 if frame.timestamp == 10.2 else .01
-                return sample
-
-        backend.engine = SlowEngine()
-        frame = backend.source()
-        with patch("agent.pipeline.monotonic", return_value=10.3), self.assertRaisesRegex(
-                RuntimeError, "HUD"):
-            ChromeBackend._process_fresh(backend, frame)
-        self.assertEqual(processed, [10.2])
+    def test_freshness_retry_can_confirm_death_without_processing_crash_pixels(self):
+        backend = self.hud_loss_backend([
+            (10.2, True, False), (10.4, False, False),
+            (10.5, False, True), (10.65, False, True)])
+        stale = state(10.2)
+        stale.observation_age = .6
+        backend.engine = Mock(max_age=.5, **{"process.return_value": stale})
+        with patch("agent.pipeline.monotonic", return_value=10.3), patch(
+                "agent.rl.chrome.monotonic", return_value=10.7):
+            sample, moving = backend._sample()
+        self.assertTrue(sample.terminal)
+        self.assertFalse(moving)
+        self.assertEqual(sample.terminal_at, 10.0)
+        self.assertEqual(sample.state.timestamp, 10.65)
+        self.assertAlmostEqual(sample.observation_wait_seconds, .25)
+        self.assertEqual(backend.engine.process.call_count, 1)
 
     def test_terminal_grace_configuration_must_be_positive_and_finite(self):
         from agent.rl.chrome import load_config
@@ -339,7 +335,7 @@ class ChromeContractTests(unittest.TestCase):
         with patch("agent.pipeline.monotonic", return_value=1.3):
             frame, result = ChromeBackend._process_fresh(backend, backend.source())
         self.assertEqual(frame.timestamp, 1.2)
-        self.assertIs(result, fresh)
+        self.assertIs(result.state, fresh)
 
     def test_animated_ads_do_not_satisfy_gameplay_ui_gate(self):
         from agent.capture import Frame

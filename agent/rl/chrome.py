@@ -129,13 +129,15 @@ class VisualBackend:
         template = cv2.imread(spec["template_path"])
         if template is None:
             raise ValueError("Cannot read calibrated UI template: " + spec["template_path"])
-        return GameOverDetector(template, spec["roi"], spec.get("threshold", 0.94))
+        return GameOverDetector(template, spec["roi"], spec.get("threshold", 0.94),
+                                normalize=spec.get("normalize", False))
 
     def _begin_episode(self, deadline, *, restart_ui=None):
         frame = self._wait_for_ui(self.gameplay_ui, "gameplay HUD", deadline,
-                                  require_motion=True, alternative=restart_ui)
+                                  require_motion=True, alternative=restart_ui,
+                                  stop_on_terminal=restart_ui is not None)
         if frame is None:
-            raise GameplayHUDLost("Returned to the Play menu before the first gameplay observation")
+            raise GameplayHUDLost("Episode ended before its first valid gameplay observation")
         self.terminal.reset()
         _, score = self.terminal.update(frame.image, frame.timestamp)
         if score >= self.terminal.threshold:
@@ -145,16 +147,16 @@ class VisualBackend:
         self.engine = Engine(detector=self.detector,
                              settings=dict(automatic_geometry=False))
         self.engine.player.localizer = self.player_localizer
-        frame, state = self._process_fresh(frame)
+        frame, sample = self._process_fresh(frame)
         self.last_image = self._small_image(frame.image)
         self.last_motion = frame.timestamp
         self.controller.check()
         terminal, score = self.terminal.update(frame.image, frame.timestamp)
         if score >= self.terminal.threshold:
             raise RuntimeError("Gameplay HUD marker also matches the game-over UI; recalibrate-ui")
-        self.last_state_timestamp = state.timestamp
-        self.last_gameplay_timestamp = state.timestamp
-        return Sample(state, terminal, score)
+        self.last_state_timestamp = sample.state.timestamp
+        self.last_gameplay_timestamp = sample.state.timestamp
+        return Sample(sample.state, terminal, score)
 
     @staticmethod
     def _small_image(image):
@@ -167,11 +169,14 @@ class VisualBackend:
         delta = np.abs(current.astype(np.float32) - previous.astype(np.float32)).mean() / 255
         return bool(delta > self.config.get("motion_threshold", 0.005))
 
-    def _wait_for_ui(self, detector, label, deadline, require_motion=False, alternative=None):
+    def _wait_for_ui(self, detector, label, deadline, require_motion=False, alternative=None,
+                     stop_on_terminal=False):
         print(f"RESET: waiting for {label}; ads/loading are excluded from the episode.", flush=True)
         detector.reset()
         if alternative is not None:
             alternative.reset()
+        if stop_on_terminal:
+            self.terminal.reset()
         previous = None
         while monotonic() < deadline:
             self.controller.check()
@@ -180,6 +185,10 @@ class VisualBackend:
             if alternative is not None:
                 already_at_menu, _ = alternative.update(frame.image, frame.timestamp)
                 if already_at_menu:
+                    return None
+            if stop_on_terminal and not matched:
+                terminal, _ = self.terminal.update(frame.image, frame.timestamp)
+                if terminal:
                     return None
             small = self._small_image(frame.image)
             moving = self._moving(small, previous)
@@ -197,22 +206,56 @@ class VisualBackend:
                 f"Source observation is stale before action ({age * 1000:.0f} ms); control stopped")
         return self.controller.act(action)
 
-    def _process_fresh(self, frame):
+    def _match_lifecycle(self, frame):
+        started = perf_counter()
+        terminal, score = self.terminal.update(frame.image, frame.timestamp)
+        playing, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
+        self.observation_ui_ms = getattr(self, "observation_ui_ms", 0) + (perf_counter() - started) * 1000
+        return terminal, score, playing, hud_score
+
+    def _resolve_lifecycle(self, frame, during_play):
+        terminal, score, _, hud_score = self._match_lifecycle(frame)
+        if hud_score >= self.gameplay_ui.threshold and score < self.terminal.threshold:
+            return frame, score, None
+        if not during_play:
+            raise GameplayHUDLost("Gameplay HUD lost while starting the episode")
+        # A crash animation can start between the first capture and a freshness retry.
+        # Wait for confirmed death or persistent HUD recovery on either capture.
+        wait_started = frame.timestamp
+        deadline = monotonic() + self.config.get("terminal_grace_seconds", 8.0)
+        while not terminal:
+            if monotonic() >= deadline:
+                raise GameplayHUDLost(
+                    "Gameplay HUD disappeared without confirmed game over; transition was not recorded")
+            self.controller.wait(0.1)
+            frame = self.source()
+            terminal, score, playing, _ = self._match_lifecycle(frame)
+            if playing and score < self.terminal.threshold:
+                return frame, score, None
+        state = GameState(frame.timestamp, frame.image.shape[:2],
+                          observation_age=max(0.0, monotonic() - frame.timestamp),
+                          timestamp_quality=frame.timestamp_quality)
+        return frame, score, Sample(state, True, score, terminal_at=self.last_gameplay_timestamp,
+                                    observation_wait_seconds=max(0.0, frame.timestamp - wait_started))
+
+    def _process_fresh(self, frame, *, during_play=False):
         # Recover from an isolated capture or inference spike before returning a sample.
+        score = 0.0
         for attempt in range(3):
-            if attempt:
-                _, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
-                _, death_score = self.terminal.update(frame.image, frame.timestamp)
-                if hud_score < self.gameplay_ui.threshold or death_score >= self.terminal.threshold:
-                    raise GameplayHUDLost(
-                        "Gameplay HUD lost during freshness retry; transition was not recorded")
+            if during_play or attempt:
+                frame, score, terminal = self._resolve_lifecycle(frame, during_play)
+                if terminal is not None:
+                    terminal.state.timings["freshness_retries"] = attempt
+                    if attempt:
+                        terminal.state.timings["terminal_during_freshness_retry"] = 1
+                    return frame, terminal
             age = frame_age(frame)
             if age <= self.engine.max_age:
                 state = self.engine.process(frame)
                 age = state.observation_age
                 if 0 <= age <= self.engine.max_age:
                     state.timings["freshness_retries"] = attempt
-                    return frame, state
+                    return frame, Sample(state, terminal_score=score)
             if attempt < 2:
                 self.controller.check()
                 frame = self.source()
@@ -221,48 +264,19 @@ class VisualBackend:
             "transition was not recorded"
         )
 
-    def _match_lifecycle(self, frame):
-        started = perf_counter()
-        terminal, score = self.terminal.update(frame.image, frame.timestamp)
-        playing, hud_score = self.gameplay_ui.update(frame.image, frame.timestamp)
-        self.observation_ui_ms = getattr(self, "observation_ui_ms", 0) + (perf_counter() - started) * 1000
-        return terminal, score, playing, hud_score
-
     def _sample(self):
         self.controller.check()
-        frame = self.source()
-        terminal, score, _, hud_score = self._match_lifecycle(frame)
-        wait_started = frame.timestamp
-        if hud_score < self.gameplay_ui.threshold or score >= self.terminal.threshold:
-            # Moving crash animations must not become ordinary replay transitions.
-            # HUD loss alone is not death: wait for positive UI evidence or abort.
-            deadline = monotonic() + self.config.get("terminal_grace_seconds", 8.0)
-            while not terminal:
-                if monotonic() >= deadline:
-                    raise GameplayHUDLost(
-                        "Gameplay HUD disappeared without confirmed game over; transition was not recorded")
-                self.controller.wait(0.1)
-                frame = self.source()
-                terminal, score, playing, _ = self._match_lifecycle(frame)
-                if playing and score < self.terminal.threshold:
-                    break
-            if terminal:
-                # No perception of revive/ad/menu pixels, and no stale player box.
-                state = GameState(frame.timestamp, frame.image.shape[:2],
-                                  observation_age=max(0.0, monotonic() - frame.timestamp),
-                                  timestamp_quality=frame.timestamp_quality)
-                return Sample(state, True, score,
-                              terminal_at=self.last_gameplay_timestamp,
-                              observation_wait_seconds=max(0.0, frame.timestamp - wait_started)), False
-        frame, state = self._process_fresh(frame)
-        self.last_gameplay_timestamp = state.timestamp
+        frame, sample = self._process_fresh(self.source(), during_play=True)
+        if sample.terminal:
+            return sample, False
+        self.last_gameplay_timestamp = sample.state.timestamp
         small = self._small_image(frame.image)
         moving = self._moving(small, self.last_image)
         if moving:
             self.last_motion = frame.timestamp
         self.last_image = small
         self.controller.check()
-        return Sample(state, terminal, score), moving
+        return sample, moving
 
     def observe(self, after):
         self.observation_ui_ms = 0.0

@@ -5,7 +5,8 @@ Playwright browser actors. See the [RL guide](docs/rl.md) for setup,
 training, and evaluation commands.
 
 Playwright training and evaluation save muted videos of episodes longer than
-20 seconds in `results/`. Pass `--no-video` to disable recording.
+20 seconds in `results/`. Timed throughput measurements skip recording.
+Pass `--no-video` to disable it for other runs.
 
 ## DQN results at 10,000 transitions
 
@@ -33,4 +34,6 @@ through 30,000 steps. The best mean survival was **7.61 seconds at 18,000 steps*
 
 See the [latest findings](results/README.md#checkpoints-from-41000-to-50000)
 for survival through 50,000 steps and the saved gameplay. The
-[project status](results/status.md) covers policy behavior and Chromium scaling.
+[168-episode retest](results/README.md#live-dqn-retest) compares five
+checkpoints with random and no-op and includes a visual train audit.
+The [project status](results/status.md) covers Chromium scaling.

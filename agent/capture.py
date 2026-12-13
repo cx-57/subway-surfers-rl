@@ -348,12 +348,14 @@ class VideoRecorder:
 
 # UI matching is independent of gameplay detection; missing boxes never mean death.
 class GameOverDetector:
-    def __init__(self, template, roi, threshold=0.94, confirmations=2, minimum_seconds=0.1):
+    def __init__(self, template, roi, threshold=0.94, confirmations=2, minimum_seconds=0.1,
+                 normalize=False):
         self.template = cv2.cvtColor(template, cv2.COLOR_BGR2GRAY)
         self.roi = tuple(roi)
         self.threshold = float(threshold)
         self.confirmations = int(confirmations)
         self.minimum_seconds = float(minimum_seconds)
+        self.normalize = normalize
         if (self.template.size == 0 or self.template.std() < 5
                 or len(self.roi) != 4 or not 0 <= self.roi[0] < self.roi[2] <= 1
                 or not 0 <= self.roi[1] < self.roi[3] <= 1
@@ -375,8 +377,11 @@ class GameOverDetector:
             raise ValueError("Game-over ROI is empty")
         gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
         gray = cv2.resize(gray, (self.template.shape[1], self.template.shape[0]))
-        error = np.abs(gray.astype(np.float32) - self.template.astype(np.float32)).mean()
-        score = float(1.0 - error / 255.0)
+        if self.normalize:
+            score = max(0.0, cv2.matchTemplate(gray, self.template, cv2.TM_CCOEFF_NORMED).item())
+        else:
+            error = np.abs(gray.astype(np.float32) - self.template.astype(np.float32)).mean()
+            score = float(1.0 - error / 255.0)
         if score >= self.threshold:
             if self.first_match is None:
                 self.first_match = timestamp

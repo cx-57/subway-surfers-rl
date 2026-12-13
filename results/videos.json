@@ -128,5 +128,31 @@
     "source_duration_seconds": 21.219527749999543,
     "playback_duration_seconds": 21.266666666666666,
     "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-11.mp4",
+    "source": "December 12 DQN retest, 10k",
+    "fps": 15,
+    "frames_written": 382,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 25.428423958000167,
+    "playback_duration_seconds": 25.466666666666665,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
+  },
+  {
+    "file": "clip-12.mp4",
+    "source": "December 12 DQN retest, 18k",
+    "fps": 15,
+    "frames_written": 398,
+    "input_shape": [
+      822,
+      1428
+    ],
+    "source_duration_seconds": 26.51634683300017,
+    "playback_duration_seconds": 26.533333333333335,
+    "note": "Annotated preview, no audio. Width capped at 960 pixels; aspect preserved with even-dimension padding. Actual source timestamps drive constant-FPS resampling; gaps hold the preceding frame. Original screenshots are unchanged."
   }
 ]

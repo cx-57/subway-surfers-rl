@@ -324,7 +324,7 @@ class FastRestartTests(unittest.TestCase):
             frame, result = backend._process_fresh(Frame(image, 1.0, 1.0))
         backend.engine.process.assert_called_once_with(fresh)
         self.assertIs(frame, fresh)
-        self.assertEqual(result.timings["freshness_retries"], 1)
+        self.assertEqual(result.state.timings["freshness_retries"], 1)
 
     def backend(self):
         from agent.rl.headless import HeadlessBackend

@@ -11,11 +11,9 @@
   the restored DQN-only evaluation path.
 - The DQN beat no-op and random at 10k. Subsequent blocks improved through
   40k before the 41k–50k block slipped from 5.63 s to 4.88 s mean survival.
-  Eight episodes per checkpoint give a noisy ranking. A separate retest
-  returned 36 of 120 planned episodes and put 50k at a 7.54 s median over
-  seven runs, compared with 3.57 s over eight runs in its checkpoint test.
-  The recordings and best single runs cannot establish a learning trend.
-  [Training results](README.md) · [Partial retest](retest.jsonl)
+  A new 168-episode retest gave 50k the highest median at 5.41 s and 10k the
+  highest mean at 5.71 s. Median survival varied across the five checkpoints.
+  [Training results](README.md) · [Complete retest](compare.csv)
 
 ## Obstacle recognition and action quality
 
@@ -31,9 +29,11 @@
   train in six of its eight sub-second runs. The evidence shows a specific
   failure in the override and leaves the DQN's learned avoidance uncertain.
   [Encounter labels](encounters.csv) · [Policy comparison](dodge.csv)
-- A reliable trend needs larger live evaluation samples for each DQN
-  checkpoint, a count of distinct blocking-train encounters, and a view
-  of median survival and action choices alongside the clear rate.
+- The new audit verified 36 distinct ground-level train encounters in 56
+  presampled episodes. 50k cleared 2/4, 18k cleared 4/7, and the two baselines
+  cleared 0/13 combined. 50k still jumped or rolled on 90% of decisions.
+  The samples support some successful DQN dodges and leave the learning
+  trend uncertain. [Train audit and action choices](trains.csv)
 
 ## Chromium and throughput
 
@@ -102,7 +102,34 @@ spike or verify 30-minute stability.
 
 ## Gameplay
 
-The ten added clips are muted recordings from training, checkpoint
+The saved clips are muted recordings from training, checkpoint
 evaluation, and the retired clone experiment. Training clips include
 exploratory actions. Each clip's source is recorded in the manifest.
 [Video manifest](videos.json) · [10k progression reel](gameplay.mp4)
+
+## Timing and reset diagnosis
+
+Three separate headless browsers are the training setup. The four-browser
+figures above and below came from separate scaling tests.
+
+1. **Crash during a freshness retry.** The first capture could show gameplay
+   while the retry showed a crash. The retry now uses the same game-over
+   confirmation as the first capture. Five such deaths were confirmed
+   during the later four-browser attempt.
+2. **High-score screen before the first observation.** One actor died while
+   reset was waiting for the gameplay HUD. Its saved screenshot showed
+   “New High Score” and a bright “Press Space to continue” prompt. Reset
+   now recognizes confirmed game over during startup and matches the
+   continue text across brightness changes before pressing Space.
+3. **Late observations under load.** The later four-browser run reached
+   9 min 02 s at 5.26 valid transitions/s. It ended when actor 3 produced
+   a 2.276 s transition, past the 2.0 s limit, and exhausted its retry
+   budget. The three-browser check also logged a 536 ms pre-action
+   observation, past the 500 ms limit. These rejected transitions stay out
+   of replay. Capture, inference, or host scheduling can contribute to
+   the delay. The logs identify the failed timing checks, while the
+   underlying cause of each latency spike remains uncertain.
+
+The fixes apply to capture and reset. The DQN still selects actions from
+its learned policy and standard exploration during training.
+[Reset screenshot and scaling measurements](scale.zip)

@@ -135,3 +135,39 @@ small to establish a reliable clearance advantage.
 - Collect directly from a DQN checkpoint with `scripts/dodge.py MODEL OUTPUT`.
 - Rebuild the comparison with
   `scripts/dodge_report.py runs/dodge results/encounters.csv results/dodge.csv`.
+
+## Live DQN retest
+
+Five DQN checkpoints and two baselines each completed 24 live episodes. Both
+headless browsers ran every policy once per block in randomized order. The
+game chose the layouts. DQN actions came directly from each checkpoint.
+One timing rejection was discarded and the same policy was replayed.
+
+| Policy | Mean survival | Median survival | Jump or roll | Trains cleared |
+| --- | ---: | ---: | ---: | ---: |
+| 10k | 5.71 s | 4.85 s | 95% | 2/2 |
+| 18k | 4.43 s | 3.28 s | 91% | 4/7 |
+| 38k | 5.54 s | 4.22 s | 76% | 3/5 |
+| 48k | 4.68 s | 3.33 s | 93% | 4/5 |
+| 50k | 5.46 s | 5.41 s | 90% | 2/4 |
+| No-op | 2.55 s | 1.56 s | 0% | 0/8 |
+| Random | 1.15 s | 0.94 s | 44% | 0/5 |
+
+Eight episodes per policy were selected for visual review independent of
+survival. Review sheets hid policy names. The audit counted at most one
+clearly trackable ground-level train in the runner's lane per episode. A clear
+required visible gameplay beyond the train's front. The 56 reviewed episodes
+yielded 36 eligible encounters. Lane estimates and actions are recorded next
+to the visual outcomes. Routes and detector coverage affect which episodes
+produce an eligible encounter.
+
+50k had the highest median, while 10k had the highest mean. The five medians
+varied across checkpoints, and the clearance counts are too small to rank
+their train avoidance. The first lateral action recorded before the closest
+visible frame was a right swipe in all 15 clears. These encounters show
+successful dodges and leave left-versus-right adaptation unproven. The
+25.43-second and 26.52-second clips came from 10k and 18k, respectively.
+
+- [Comparison table](compare.csv) and [all 168 episodes](compare.jsonl)
+- [Train labels and action choices](trains.csv) and [review frames](review.zip)
+- [10k clip](clip-11.mp4) and [18k clip](clip-12.mp4)

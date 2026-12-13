@@ -105,6 +105,7 @@
   },
   "restart_continue_ui": {
     "template": "rl.headless.continue.png",
+    "normalize": true,
     "roi": [
       0.38235294117647056,
       0.9002433090024331,

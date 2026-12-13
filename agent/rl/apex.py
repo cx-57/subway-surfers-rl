@@ -215,10 +215,11 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
             stage = "step"
             try:
                 after, reward, dead, truncated, info = env.step(action)
-            except TransitionTimingError:
+            except TransitionTimingError as error:
                 rejected += 1
                 if rejected > timing_retries or stop.is_set():
                     raise
+                print(f"Actor {index} timing recovery {rejected}/{timing_retries}: {error}", flush=True)
                 # An old observation cannot start a new transition. Begin a new episode.
                 stage = "timing_recovery_reset"
                 reset_started = monotonic()
