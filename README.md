@@ -36,4 +36,5 @@ See the [latest findings](results/README.md#checkpoints-from-41000-to-50000)
 for survival through 50,000 steps and the saved gameplay. The
 [168-episode retest](results/README.md#live-dqn-retest) compares five
 checkpoints with random and no-op and includes a visual train audit.
-The [project status](results/status.md) covers Chromium scaling.
+The [three-browser test](results/status.md#three-browser-result) sustained
+5.11 valid transitions per second for 30 minutes.

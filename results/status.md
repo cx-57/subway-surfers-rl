@@ -144,3 +144,31 @@ In the train review, all 13 clears with an immediate right swipe already
 had a left-lane detection reaching the bottom of the frame. The other two
 clears swiped later. This sample offers little evidence about what the
 DQN does when only the left lane is open.
+
+## Three-browser result
+
+Three separate headless Chromiums and three Python actor processes completed
+30 minutes of overlapping live gameplay. Every actor put valid transitions
+into the central replay in every minute and after the deadline. The shared
+window contributed **9,197 valid transitions at 5.11/s**. The full run
+took **30 min 43 s** from coordinator start and retained 9,274 transitions,
+including startup and shutdown, with 2,315 optimizer updates. This was a
+fresh Ape-X test. The 50k checkpoint is a separate run.
+
+| Actor | Valid transitions | Transitions/s | Observation age p95 | Action-to-observation p95 | Rejected | Resets |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 3,346 | 1.86 | 146 ms | 986 ms | 2 | 272/273 |
+| 1 | 3,048 | 1.69 | 148 ms | 1,089 ms | 1 | 307/308 |
+| 2 | 2,803 | 1.56 | 141 ms | 1,119 ms | 3 | 326/326 |
+
+All six timing rejections recovered and none entered replay. The worst
+accepted observation age was 494 ms. The first five minutes averaged
+4.35 transitions/s and the last five averaged 6.43. Minute rates ranged
+from 3.75 to 7.27 transitions/s.
+
+Process-tree CPU was 167% median and 480% peak, where 100% is one core.
+GPU utilization was 54% median and 65% peak system-wide. Process-tree RSS
+was 2,020 MiB median and 2,717 MiB peak. Median available host RAM was
+1,302 MiB. Swap started at 2,396 MiB and peaked at 6,074 MiB. The archive
+contains the exact command, minute-by-minute reports, and final replay.
+[Three-browser reports and replay](three.zip)
