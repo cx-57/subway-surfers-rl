@@ -2,7 +2,6 @@
 
 No test sends desktop input or claims learned gameplay performance.
 """
-
 import json
 from contextlib import redirect_stdout
 import io
@@ -75,6 +74,12 @@ class LifecycleTests(unittest.TestCase):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_jump_and_roll_have_only_the_configured_reward_cost(self):
+        env = SubwayEnv(FakeBackend(), jump_roll_penalty=.005)
+        env.reset()
+        for action, reward in [(1, .15), (3, .145), (4, .145), (2, -.85)]:
+            self.assertAlmostEqual(env.step(action)[1], reward)
+
     def test_delayed_game_over_excludes_offer_time_and_corrects_prior_survival_credit(self):
         backend = FakeBackend()
         env = SubwayEnv(backend)

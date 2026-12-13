@@ -36,7 +36,7 @@ class SubwayEnv(gym.Env):
 
     def __init__(self, backend: Backend, action_seconds=0.12, max_episode_seconds=120.0,
                  death_penalty=1.0, max_observation_age=0.5, max_transition_seconds=2.0,
-                 profile=False):
+                 profile=False, *, jump_roll_penalty=0.0):
         super().__init__()
         for value in (action_seconds, max_episode_seconds, max_observation_age,
                       max_transition_seconds):
@@ -44,11 +44,14 @@ class SubwayEnv(gym.Env):
                 raise ValueError("Environment timing limits must be positive and finite")
         if not math.isfinite(death_penalty) or death_penalty < 0:
             raise ValueError("Death penalty must be finite and nonnegative")
+        if not math.isfinite(jump_roll_penalty) or jump_roll_penalty < 0:
+            raise ValueError("Jump/roll penalty must be finite and nonnegative")
         self.backend = backend
         self.video = getattr(backend, "episode_video", None)
         self.action_seconds = action_seconds
         self.max_episode_seconds = max_episode_seconds
         self.death_penalty = death_penalty
+        self.jump_roll_penalty = jump_roll_penalty
         self.max_age = max_observation_age
         self.max_transition_seconds = max_transition_seconds
         self.action_space = spaces.Discrete(len(ACTIONS))
@@ -131,6 +134,8 @@ class SubwayEnv(gym.Env):
                 survival = sample.terminal_at - self.start_timestamp
             # Correct earlier provisional survival credit if death UI arrived late.
             reward = survival - self.survival_seconds - (self.death_penalty if sample.terminal else 0.0)
+            if ACTIONS[action] in ("JUMP", "ROLL"):
+                reward -= self.jump_roll_penalty
             terminated = bool(sample.terminal)
             truncated = bool(not terminated and timestamp - self.start_timestamp >= self.max_episode_seconds)
             encode_started = monotonic() if self.profile else None

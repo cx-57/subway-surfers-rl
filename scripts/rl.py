@@ -239,10 +239,16 @@ def main():
     parser.add_argument("--learning-starts", type=int, default=500)
     parser.add_argument("--buffer-size", type=int, default=20_000)
     parser.add_argument("--action-seconds", type=float, default=0.12)
+    parser.add_argument("--jump-roll-penalty", type=float, default=0.0,
+                        help="Subtract this much reward per jump or roll during training")
     parser.add_argument("--episode-seconds", type=float, default=120.0)
     parser.add_argument("--countdown", type=int, default=5)
     parser.add_argument("--monitor", type=int, default=1)
     args = parser.parse_args()
+    if not math.isfinite(args.jump_roll_penalty) or args.jump_roll_penalty < 0:
+        parser.error("--jump-roll-penalty must be finite and nonnegative")
+    if args.jump_roll_penalty and args.mode != "train":
+        parser.error("--jump-roll-penalty requires train mode")
     apex = args.algorithm == "apex"
     args.capture_method = args.capture_method or ("cdp-jpeg" if apex else "page")
     calibration = args.mode in ("setup", "calibrate-ui", "calibrate-opening")
@@ -328,6 +334,8 @@ def main():
     from agent.rl.learning import evaluate, load_model, train
 
     config = load_config(args.config)
+    if args.jump_roll_penalty:
+        config["jump_roll_penalty"] = args.jump_roll_penalty
     args.video_dir = None
     if args.backend == "headless":
         if args.capture_method == "canvas":
@@ -362,7 +370,8 @@ def main():
     else:
         backend = ChromeBackend(config, args.checkpoint)
     env = Monitor(SubwayEnv(backend, action_seconds=args.action_seconds,
-                            max_episode_seconds=args.episode_seconds),
+                            max_episode_seconds=args.episode_seconds,
+                            jump_roll_penalty=args.jump_roll_penalty),
                   str(output / "episodes") if output is not None else None)
     try:
         # Model load happens before binding controls to the foreground Chrome window.

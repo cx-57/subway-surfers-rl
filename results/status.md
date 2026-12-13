@@ -172,3 +172,20 @@ was 2,020 MiB median and 2,717 MiB peak. Median available host RAM was
 1,302 MiB. Swap started at 2,396 MiB and peaked at 6,074 MiB. The archive
 contains the exact command, minute-by-minute reports, and final replay.
 [Three-browser reports and replay](three.zip)
+
+## Tiny jump and roll penalty
+
+Two DQNs started from the same checkpoint and each trained on 600 new
+transitions with fresh replay. One run subtracted 0.005 reward for each
+jump or roll. Both checkpoints then played 12 live evaluation episodes
+with the same unpenalized reward.
+
+| Training penalty | Mean survival | Median survival | Jump or roll | Vertical first response to a detected same-lane train |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 4.22 s | 3.82 s | 90.1% | 9/11 |
+| 0.005 | 4.01 s | 1.87 s | 88.8% | 7/9 |
+
+The penalized policy rolled less and jumped more. The sample offers little
+evidence of better obstacle responses, and median survival was lower in
+this comparison. The penalty remains opt-in with `--jump-roll-penalty 0.005`.
+[Pilot table](penalty.csv) · [Checkpoints and episode data](penalty.zip)

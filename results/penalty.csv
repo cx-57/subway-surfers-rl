@@ -1,0 +1,3 @@
+penalty,training_transitions,episodes,mean_survival_seconds,median_survival_seconds,best_survival_seconds,jump,roll,all_actions,first_train_encounters,vertical_first
+0,600,12,4.22,3.82,11.68,21,162,203,11,9
+0.005,600,12,4.01,1.87,10.75,48,119,188,9,7

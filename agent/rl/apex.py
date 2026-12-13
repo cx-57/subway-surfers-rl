@@ -183,7 +183,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
         args.headed = headed
         env = SubwayEnv(HeadlessBackend(config, args.checkpoint, args),
                         action_seconds=args.action_seconds, max_episode_seconds=args.episode_seconds,
-                        profile=True)
+                        profile=True, jump_roll_penalty=config.get("jump_roll_penalty", 0.0))
         setup = dict(model_startup_ms=(monotonic() - started) * 1000,
                      model_warmup_ms=env.backend.warmup_ms)
         # Materialize lazy PyTorch kernels before the game begins advancing.
