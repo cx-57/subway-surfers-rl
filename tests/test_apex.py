@@ -103,26 +103,32 @@ class ApeXTests(unittest.TestCase):
         env.backend.warmup_ms = 1
         env.backend.source.startup_ms = env.backend.source.navigation_ms = 1
         observation = (vector, {"observation_timestamp": monotonic()})
-        env.reset.side_effect = [TransitionTimingError("initial frame stale"), observation, observation]
         env.step.side_effect = [
             TransitionTimingError("stale"),
             (vector + 1, 1., False, False, dict(
                 observation_age=.01, profile={}, survival_seconds=.12, action_issued_at=monotonic())),
+            TransitionTimingError("another isolated rejection"),
+            (vector + 2, 1., False, False, dict(
+                observation_age=.01, profile={}, survival_seconds=.12, action_issued_at=monotonic())),
+            TransitionTimingError("stale again"),
+            TransitionTimingError("still stale after reset"),
         ]
+        env.reset.side_effect = [TransitionTimingError("initial frame stale"), observation,
+                                 observation, observation, observation]
         messages = Queue()
         args = SimpleNamespace(seed=0, checkpoint=None, timing_retries=1,
                                action_seconds=.12, episode_seconds=5)
         with patch("agent.rl.apex.init_actor_process"), patch("agent.rl.headless.HeadlessBackend"), \
                 patch("agent.rl.env.SubwayEnv", return_value=env):
-            run_actor(args, {}, 0, (False, 0., 1), pickle.dumps(torch.nn.Linear(8, 5)),
+            run_actor(args, {}, 0, (False, 0., 3), pickle.dumps(torch.nn.Linear(8, 5)),
                       Mock(), messages, Event(), Event())
-        self.assertEqual(env.reset.call_count, 3)
-        self.assertEqual(messages.qsize(), 1)
-        _, kind, payload = messages.get_nowait()
-        self.assertEqual(kind, "transition")
-        self.assertEqual(payload[-1]["rejected_step_attempts"], 1)
-        self.assertEqual(payload[-1]["resets"], {"attempts": 3, "successes": 2})
-        self.assertEqual(env.step.call_count, 2)
+        self.assertEqual(env.reset.call_count, 5)
+        events = [messages.get_nowait() for _ in range(messages.qsize())]
+        self.assertEqual([kind for _, kind, _ in events], ["transition", "transition", "error"])
+        self.assertEqual([p[-1]["rejected_step_attempts"] for _, _, p in events[:2]], [1, 2])
+        self.assertEqual(events[2][2][3], 4)
+        self.assertIn("still stale after reset", events[2][2][1])
+        self.assertEqual(env.step.call_count, 6)
 
     def test_actor_process_groups_keep_visible_actors_separate(self):
         from agent.rl.apex import actor_process_groups

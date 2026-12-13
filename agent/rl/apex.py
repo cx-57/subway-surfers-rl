@@ -164,8 +164,7 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
     setup = {}
     resets = dict(attempts=0, successes=0)
     policy_ms = None
-    rejected = 0
-    step = 0
+    step = rejected = consecutive_rejections = 0
     timing_retries = getattr(args, "timing_retries", 0)
 
     def reset(**kwargs):
@@ -217,16 +216,17 @@ def run_actor(args, config, index, settings, network, snapshot, messages, stop, 
                 after, reward, dead, truncated, info = env.step(action)
             except TransitionTimingError as error:
                 rejected += 1
-                if rejected > timing_retries or stop.is_set():
+                consecutive_rejections += 1
+                if consecutive_rejections > timing_retries or stop.is_set():
                     raise
-                print(f"Actor {index} timing recovery {rejected}/{timing_retries}: {error}", flush=True)
-                # An old observation cannot start a new transition. Begin a new episode.
+                print(f"Actor {index} timing recovery {consecutive_rejections}/{timing_retries}: {error}", flush=True)
                 stage = "timing_recovery_reset"
                 reset_started = monotonic()
                 obs, _ = reset()
                 setup["recovery_reset_ms"] = (monotonic() - reset_started) * 1000
                 credited_survival = 0.0
                 continue
+            consecutive_rejections = 0
             finished = monotonic()
             detail = dict(timings={**info["profile"], **setup, "policy_selection_ms": policy_ms},
                           started=started, ready=ready, first_frame=first_frame, queued=finished,

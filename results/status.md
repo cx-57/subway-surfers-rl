@@ -133,3 +133,14 @@ figures above and below came from separate scaling tests.
 The fixes apply to capture and reset. The DQN still selects actions from
 its learned policy and standard exploration during training.
 [Reset screenshot and scaling measurements](scale.zip)
+
+The first three-browser follow-up collected 6,594 valid transitions and
+stopped after 22 min 45 s of shared play. Actor 2 reached four timing
+rejections over the course of the run. Ape-X now limits consecutive
+rejections and still counts the run total. A valid transition clears the
+streak. The 500 ms freshness and 2.0 s transition limits still apply.
+
+In the train review, all 13 clears with an immediate right swipe already
+had a left-lane detection reaching the bottom of the frame. The other two
+clears swiped later. This sample offers little evidence about what the
+DQN does when only the left lane is open.

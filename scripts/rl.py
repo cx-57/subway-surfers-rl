@@ -228,7 +228,7 @@ def main():
     parser.add_argument("--actors-per-process", type=int, default=1,
                         help="Headless Ape-X actors per Python process (default: one)")
     parser.add_argument("--timing-retries", type=int, default=0,
-                        help="Ape-X retries after timing failures at reset or during collection (default: zero)")
+                        help="Ape-X retries for consecutive timing failures (default: zero)")
     parser.add_argument("--algorithm", choices=("dqn", "apex"), default="dqn")
     parser.add_argument("--headed-workers", type=int,
                         help="Number of visible Ape-X browsers (default: 1); with --workers 2, "

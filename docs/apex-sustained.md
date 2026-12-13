@@ -77,6 +77,10 @@ or an unrecovered actor error before that point makes the run incomplete.
 The measurement uses actor timestamps, so a slow replay queue cannot extend
 the reported gameplay window by delivering old transitions late.
 
+`--timing-retries` limits consecutive rejected decisions for each actor.
+A valid transition clears that streak. The report still counts all timing
+rejections, and a rejected transition never enters replay.
+
 The sustained report gives per-actor and aggregate admitted transitions per
 second. Compare counts and maximum observation age per minute to see
 whether performance declined. Actor summaries include latency percentiles,
