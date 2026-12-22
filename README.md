@@ -1,5 +1,11 @@
 # Subway Surfers RL
 
+## New paper-based pipeline (December 22)
+
+The new development path is [pixel behavioural cloning](pixel_bc/README.md), based on the IEEE CoG 2020 end-to-end behavioural cloning architecture. It learns five actions directly from screenshots and human inputs, independently of YOLO, lane heuristics and the legacy DQN. See the guide for recording, training, live evaluation and verification limitations.
+
+The following sections document the preserved legacy RL experiments.
+
 Train a DQN on live Subway Surfers gameplay using the Ape-X learner and
 Playwright browser actors. See the [RL guide](docs/rl.md) for setup,
 training, and evaluation commands.

@@ -1,0 +1,5 @@
+# Existing project checkpoints are not required for this pipeline.
+numpy
+opencv-python
+torch
+playwright
