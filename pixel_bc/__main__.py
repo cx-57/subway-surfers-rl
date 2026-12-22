@@ -104,6 +104,10 @@ async def run(a):
                 now = monotonic()
                 if now-f.stamp > .25:
                     counts["stale_capture"] += 1
+                    if a.mode=="probe":
+                        if not (a.output/"probe.jpg").exists():
+                            cv2.imwrite(str(a.output/"probe.jpg"),f.image)
+                        log.write(json.dumps({"seq":seq,"capture_ms":capture[-1],"ui":"stale_capture"})+"\n")
                     continue
                 state, scores=ui.classify(f.image)
                 counts[state]+=1
@@ -111,7 +115,7 @@ async def run(a):
                 previous_ui=state
                 row={"seq":seq,"capture_ms":capture[-1],"ui":state,"scores":scores}
                 if a.mode=="probe":
-                    if seq==1 or seq%25==0:
+                    if not (a.output/"probe.jpg").exists() or seq%25==0:
                         cv2.imwrite(str(a.output/"probe.jpg"),f.image)
                     log.write(json.dumps(row)+"\n")
                     continue
@@ -153,9 +157,11 @@ async def run(a):
                 next_tick=now+1/a.hz
                 if a.mode=="record":
                     frames.append(preprocess(f.image))
-                    stamps.append((f.stamp+f.captured)/2)
+                    stamps.append(f.stamp)
                     episode_ids.append(episode)
                     counts["recorded"]+=1
+                    row.update(recorded=True, timestamp=stamps[-1], episode=episode)
+                    log.write(json.dumps(row)+"\n")
                     if len(frames)%500==0:
                         print(f"Recorded {len(frames)} frames, {len(events)} arrow events",flush=True)
                     continue
@@ -206,10 +212,28 @@ async def run(a):
             worker.shutdown(wait=True)
             demo=None
             if a.mode=="record" and frames:
-                demo=save_session(a.output,frames,stamps,episode_ids,events,a.lead)
+                try:
+                    demo=save_session(a.output,frames,stamps,episode_ids,events,a.lead)
+                except Exception as exc:
+                    status="failed"
+                    error=error or f"Could not save demonstration: {exc}"
+                if demo and not any(demo["class_counts"][1:]):
+                    status="failed"
+                    error=error or "No aligned action labels; inspect focus, capture latency and key logging"
             if a.mode=="record" and not frames:
                 status="failed"
                 error=error or "No recognized gameplay frames were recorded"
+            if a.mode=="probe":
+                fresh = sum(counts[k] for k in (*ui.markers, "unknown"))
+                if not fresh:
+                    status="failed"
+                    error=error or "No fresh canvas frames were processed"
+                elif not sum(counts[k] for k in ui.markers):
+                    status="failed"
+                    error=error or "Fresh frames arrived, but no calibrated game UI was recognized"
+            if a.mode=="play" and not infer:
+                status="failed"
+                error=error or "No gameplay policy inferences; inspect HUD and capture latency"
             result={"status":status,"error":error,"mode":a.mode,"counts":dict(counts),
                     "completed_episode_observed_seconds":survival,
                     "partial_observed_seconds":observed,

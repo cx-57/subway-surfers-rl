@@ -34,6 +34,9 @@ def train(args):
     counts = np.bincount(train_data.y, minlength=5)
     if any(counts < args.minimum_per_class):
         raise ValueError(f"Insufficient expert actions per class: {dict(zip(ACTIONS, counts.tolist()))}. Record more demonstrations.")
+    val_counts = np.bincount(val_data.y, minlength=5)
+    if any(val_counts == 0):
+        raise ValueError(f"Holdout lacks action classes: {dict(zip(ACTIONS, val_counts.tolist()))}. Record more diverse independent sessions.")
     args.output.mkdir(parents=True, exist_ok=False)
     device = device_for(args.device)
     net = Policy().to(device)

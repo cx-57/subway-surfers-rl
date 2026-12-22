@@ -31,6 +31,7 @@ def align_frames(stamps, episodes, events, lead=.10, max_gap=.15):
         if (i < 0 or actual < 0 or actual == len(stamps)-1 or
                 target - stamps[i] > max_gap or time - stamps[actual] > max_gap or
                 episodes[i] != episodes[actual] or
+                np.any(np.diff(stamps[i:actual+1]) > max_gap) or
                 episodes[actual] != episodes[actual+1] or stamps[actual+1]-stamps[actual] > max_gap):
             counts["unmapped"] += 1
             # If a tap lands near an uncertain sample, do not mark that sample noop.
@@ -79,7 +80,7 @@ def read_sessions(paths, lead=None):
                 events = [(float(t), key) for t, key in data["events"]]
                 labels, _ = align_frames(data["stamps"], data["episodes"], events, lead=lead)
             keep = labels >= 0
-            if keep.any():
+            if keep.any() and np.any(labels[keep] > 0):
                 sessions.append((str(path), frames[keep], labels[keep]))
     return sessions
 

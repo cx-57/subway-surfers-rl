@@ -39,7 +39,9 @@ From the project root (existing virtual environment):
    manually in the dedicated visible window; complete the first-run tutorial
    manually if shown. Record several independent sessions, ideally ten minutes
    each; the training command demands all five classes and separate recordings.
-   Do not record a poor policy as an expert.
+   Do not record a poor policy as an expert. Inspect each session.json
+   and summary.json; a recording with no aligned action labels fails and is
+   skipped by the trainer. Both train and held-out data must cover every action.
 
 ```bash
 .venv/bin/python -m pixel_bc record --seconds 600 --output data/bc/01
@@ -67,8 +69,10 @@ From the project root (existing virtual environment):
 
 If the existing known menus match, omit `--headed --manual-start` for automatic
 startup/restart. An unrecognized screen receives no gameplay arrows. Browser
-capture runs independently of model inference with a single latest-frame slot;
-frames more than 250 ms old are rejected. Keyboard taps are page-local; no
+capture uses Chromium's compositor screencast, acknowledged independently of
+model inference, with a single latest-frame slot. Age is measured against the
+browser's frame timestamp, not arrival time; frames more than 250 ms old are
+rejected. Recordings use the same clock and reject gaps during action alignment. Keyboard taps are page-local; no
 system-wide input. Use only an authorized game URL. Headed mode is mandatory for
 recording, not necessarily for evaluation. The old implementation remains
 available as a separate historical baseline.
@@ -79,20 +83,36 @@ existing verified calibration; canvas geometry must match exactly.
 
 ## Verification and limits
 
+Run the live capture probe on the target Mac before investing time in recording.
+A probe that receives no fresh frames exits nonzero, even if the game loaded.
+
 ```bash
 .venv/bin/python -m unittest discover -s tests -p test_pixel_bc.py -v
+PYTHONPATH=. .venv/bin/python tests/smoke_pixel_bc_browser.py
+.venv/bin/python -m pixel_bc probe --seconds 20 --output results/bc-mac-probe
 .venv/bin/python -m pixel_bc.benchmark results/clip-01.mp4 --device cpu
 ```
 
-- Six tests passed, covering model shape/backpropagation, image conversion,
-  reaction-time alignment, ambiguous actions, episode boundaries and group split.
+- Nine unit/integration tests passed, including synthetic fixture data save,
+  training, checkpoint reload and inference, gap rejection and latest-frame
+  overwrite behavior. These are not gameplay benchmark results.
+- The local Chrome headless-shell transport integration test used a synthetic
+  color animation at 1428×822 inside a nested iframe, with network requests
+  blocked. 30 frames had 43.22 ms median age and 83.84 ms p95; all four
+  page-local arrow taps were logged through the trusted key binding (14.67 ms
+  median dispatch). This establishes transport on a local fixture only.
 - 60 actual prerecorded frames from `results/clip-01.mp4` (annotated, resampled
   archive, not fresh gameplay) processed in 7.24 ms median CPU / 16.15 ms p95 in
   this workspace with untrained weights. 1,684,645 parameters. This measures
   computation only, not live capture latency or gameplay skill.
-- Chromium launch here fails at the OS level: socket() Operation not permitted.
-  The official downloaded binary also fails, so no fresh gameplay, no expert
-  recording, and no autonomous survival result were obtained here.
+- The official Chrome headless shell successfully loaded the actual Poki game
+  and calibrated its 1428×822 canvas. The previous synchronous screenshot
+  implementation delivered 38 real menu frames in 15 seconds; median request
+  latency was 370.59 ms, p95 510.16 ms, all too old for the safety gate.
+  The revised compositor transport has not passed a live game probe: a subsequent
+  external browser test was blocked by the execution environment. Run the
+  target-machine probe above and check fresh-frame counts and frame age. No
+  expert recording or autonomous survival result was obtained here.
 - No learned checkpoint is shipped; there is no verified collection of human
   pixel/action pairs accessible in the repository. A user must collect them.
   The paper's results on some modern games were weak; successful transfer to

@@ -1,4 +1,4 @@
-"""Browser transport. One in-flight capture, one overwrite-only observation slot."""
+"""Browser transport. Chromium compositor stream, one overwrite-only observation slot."""
 import asyncio
 import base64
 from contextlib import suppress
@@ -37,11 +37,11 @@ class Latest:
         async def wait():
             while self.frame is None or self.frame.seq <= after:
                 if self.error:
-                    raise RuntimeError("Frame capture stopped") from self.error
+                    raise RuntimeError(f"Frame capture stopped: {self.error}") from self.error
                 self.event.clear()
                 await self.event.wait()
             if self.error:
-                raise RuntimeError("Frame capture stopped") from self.error
+                raise RuntimeError(f"Frame capture stopped: {self.error}") from self.error
             self.consumed = self.frame.seq
             return self.frame
         return await asyncio.wait_for(wait(), timeout)
@@ -51,13 +51,14 @@ class Browser:
     def __init__(self, args, config):
         self.args, self.config = args, config
         self.latest = Latest()
-        self.task = self.playwright = self.browser = self.context = self.page = None
+        self.playwright = self.browser = self.context = self.page = None
+        self.pending = set()
         region = config["region"]
         self.clip = {"x": region["left"], "y": region["top"],
                      "width": region["width"], "height": region["height"], "scale": 1}
 
     async def open(self, on_key=None):
-        from playwright.async_api import async_playwright
+        from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
         self.playwright = await async_playwright().start()
         options = dict(headless=not self.args.headed, args=["--disable-dev-shm-usage"])
         if self.args.executable:
@@ -74,63 +75,103 @@ class Browser:
         self.context = await self.browser.new_context(**context_args)
         self.page = await self.context.new_page()
         if on_key is not None:
-            def receive(source, key, wall_ms):
-                frame = source["frame"]
-                if self.args.canvas_url not in frame.url:
-                    return
-                # Browser event clock and Python capture clock are synchronized via wall time.
-                event_time = monotonic() + (float(wall_ms)/1000 - time())
-                if abs(monotonic() - event_time) < 1.0:
-                    on_key(event_time, key)
-            await self.page.expose_binding("__bc_record_arrow", receive)
-            await self.page.add_init_script("""
-                window.addEventListener('keydown', event => {
-                    if (event.isTrusted && !event.repeat &&
-                        ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
-                        window.__bc_record_arrow(event.key, performance.timeOrigin + performance.now());
-                    }
-                }, true);
-            """)
+            await self.install_key_listener(on_key)
         response = await self.page.goto(self.args.game_url, wait_until="domcontentloaded", timeout=60000)
         if response is None or not response.ok:
             raise RuntimeError(f"Game navigation failed: {response.status if response else 'no response'}")
-        deadline = monotonic() + 60
+        deadline = monotonic() + 90
         fullscreen = False
         while monotonic() < deadline:
             frames = [f for f in self.page.frames if self.args.canvas_url in f.url]
             if len(frames) == 1:
                 canvas = frames[0].locator("canvas")
-                if await canvas.count() == 1:
-                    box = await canvas.bounding_box(timeout=1000)
-                    if box and all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
-                        self.canvas = canvas
-                        break
-                    if box and self.args.fullscreen_button and not fullscreen:
-                        await self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(timeout=5000)
-                        fullscreen = True
+                try:
+                    if await canvas.count() == 1:
+                        box = await canvas.bounding_box(timeout=5000)
+                        if box and all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
+                            self.canvas = canvas
+                            break
+                        if box and self.args.fullscreen_button and not fullscreen:
+                            await self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(timeout=10000)
+                            fullscreen = True
+                except PlaywrightTimeout:
+                    # The WebGL renderer and nested iframe can be busy during startup.
+                    # Retry within the initialization deadline, never accept an uncalibrated box.
+                    pass
             await asyncio.sleep(.2)
         else:
             raise RuntimeError("Game canvas not found at calibrated dimensions; inspect screenshot, do not send input")
-        self.cdp = await self.context.new_cdp_session(self.page)
-        self.task = asyncio.create_task(self.capture_loop())
+        await self.start_stream()
 
-    async def capture_loop(self):
-        seq = 0
+    async def start_stream(self):
+        width, height = self.args.viewport
+        self.cdp = await self.context.new_cdp_session(self.page)
+        self.seq = 0
+        self.cdp.on("Page.screencastFrame", self.on_screencast)
+        await self.cdp.send("Page.startScreencast", {
+            "format": "jpeg", "quality": 85, "maxWidth": width,
+            "maxHeight": height, "everyNthFrame": 1})
+
+    async def install_key_listener(self, on_key):
+        def receive(source, key, wall_ms):
+            frame = source["frame"]
+            if self.args.canvas_url not in frame.url:
+                return
+            # Browser event clock and Python capture clock are synchronized via wall time.
+            event_time = monotonic() + (float(wall_ms)/1000 - time())
+            if abs(monotonic() - event_time) < 1.0:
+                on_key(event_time, key)
+        await self.page.expose_binding("__bc_record_arrow", receive)
+        await self.page.add_init_script("""
+            window.addEventListener('keydown', event => {
+                if (event.isTrusted && !event.repeat &&
+                    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+                    window.__bc_record_arrow(event.key, performance.timeOrigin + performance.now());
+                }
+            }, true);
+        """)
+
+    def on_screencast(self, payload):
+        task = asyncio.create_task(self.accept_screencast(payload))
+        self.pending.add(task)
+        task.add_done_callback(self.pending.discard)
+
+    async def accept_screencast(self, payload):
+        received, wall = monotonic(), time()
         try:
-            while True:
-                stamp = monotonic()
-                data = await asyncio.wait_for(self.cdp.send("Page.captureScreenshot", {
-                    "format": "jpeg", "quality": 85, "captureBeyondViewport": False, "clip": self.clip}), 3)
-                captured = monotonic()
-                raw = base64.b64decode(data["data"])
-                digest = blake2b(raw, digest_size=12).digest()
-                image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if image is None or image.shape[:2] != (self.clip["height"], self.clip["width"]):
-                    raise RuntimeError("Received invalid or mis-sized canvas image")
-                seq += 1
-                self.latest.publish(Frame(seq, stamp, captured, image, digest))
-                # Yield for input and avoid saturating Chromium on static UI.
-                await asyncio.sleep(max(.005, .04 - (monotonic() - stamp)))
+            # Acknowledge each frame immediately; do not wait for inference.
+            await asyncio.wait_for(self.cdp.send("Page.screencastFrameAck", {"sessionId": payload["sessionId"]}), 2)
+            metadata = payload["metadata"]
+            stamp = received + float(metadata["timestamp"]) - wall
+            # The timestamp is the browser's actual compositor time, not our receive time.
+            if not np.isfinite(stamp) or stamp > received + .05:
+                raise RuntimeError("Invalid compositor timestamp")
+            if self.latest.frame is not None and stamp <= self.latest.frame.stamp:
+                return
+            width, height = self.args.viewport
+            if (abs(metadata["deviceWidth"]-width) > .5 or
+                    abs(metadata["deviceHeight"]-height) > .5 or
+                    abs(metadata.get("pageScaleFactor", 1)-1) > .01 or
+                    abs(metadata.get("offsetTop", 0)) > .5 or
+                    abs(metadata.get("scrollOffsetX", 0)) > .5 or
+                    abs(metadata.get("scrollOffsetY", 0)) > .5):
+                raise RuntimeError(f"Screencast geometry changed: {metadata}")
+            raw = base64.b64decode(payload["data"])
+            image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if image is None:
+                raise RuntimeError("Invalid screencast image")
+            h, w = image.shape[:2]
+            if abs(w/width-h/height) > .005:
+                raise RuntimeError(f"Screencast aspect ratio changed: {w}x{h} vs {width}x{height}")
+            x1, y1 = round(self.clip["x"]*w/width), round(self.clip["y"]*h/height)
+            x2 = round((self.clip["x"]+self.clip["width"])*w/width)
+            y2 = round((self.clip["y"]+self.clip["height"])*h/height)
+            image = np.ascontiguousarray(image[y1:y2,x1:x2])
+            if not image.size or x2>w or y2>h:
+                raise RuntimeError("Invalid screencast crop")
+            self.seq += 1
+            digest = blake2b(memoryview(image), digest_size=12).digest()
+            self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -141,17 +182,20 @@ class Browser:
         await self.page.keyboard.press(key)
 
     async def click(self, point):
-        box = await self.canvas.bounding_box(timeout=1000)
+        box = await self.canvas.bounding_box(timeout=5000)
         if box is None or not all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
             raise RuntimeError("Canvas moved; input blocked")
         await self.page.mouse.click(box["x"] + point["x"] * box["width"],
                                     box["y"] + point["y"] * box["height"])
 
     async def close(self):
-        if self.task:
-            self.task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.task
+        if getattr(self, "cdp", None):
+            with suppress(Exception):
+                await asyncio.wait_for(self.cdp.send("Page.stopScreencast"), 2)
+            for task in tuple(self.pending):
+                task.cancel()
+            if self.pending:
+                await asyncio.gather(*tuple(self.pending), return_exceptions=True)
         try:
             if self.browser:
                 await self.browser.close()
