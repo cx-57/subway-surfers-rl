@@ -2,6 +2,8 @@
 import argparse
 from pathlib import Path
 import json
+import bisect
+import math
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
@@ -11,7 +13,8 @@ from .dataset import read_sessions, split_sessions, mirror
 
 class Frames(Dataset):
     def __init__(self, sessions, augment=False):
-        self.frames = np.concatenate([s[1] for s in sessions])
+        self.groups = [s[1] for s in sessions]
+        self.ends = np.cumsum([len(group) for group in self.groups]).tolist()
         self.y = np.concatenate([s[2] for s in sessions])
         self.augment = augment
 
@@ -19,7 +22,9 @@ class Frames(Dataset):
         return len(self.y)
 
     def __getitem__(self, index):
-        x, y = self.frames[index], int(self.y[index])
+        group = bisect.bisect_right(self.ends, index)
+        offset = self.ends[group-1] if group else 0
+        x, y = self.groups[group][index-offset], int(self.y[index])
         if self.augment and torch.rand(()).item() < .5:
             x, y = mirror(x, y)
         return torch.from_numpy(x), y
@@ -46,7 +51,7 @@ def train(args):
     objective = torch.nn.CrossEntropyLoss(weight=weights)
     train_loader = DataLoader(train_data, batch_size=args.batch, shuffle=True)
     val_loader = DataLoader(val_data, batch_size=args.batch)
-    best, patience = float("inf"), 0
+    best, patience, best_epoch = float("inf"), 0, None
     history = []
     for epoch in range(args.epochs):
         net.train()
@@ -70,14 +75,19 @@ def train(args):
         recalls = [float(cm[i,i]/cm[i].sum()) if cm[i].sum() else None for i in range(5)]
         row = {"epoch": epoch+1, "train_loss": total_loss/len(train_data),
                "val_loss": val_loss/len(val_data), "accuracy": cm.diag().sum().item()/len(val_data),
-               "per_class_recall": dict(zip(ACTIONS, recalls)), "confusion": cm.tolist()}
+               "per_class_recall": dict(zip(ACTIONS, recalls)), "confusion": cm.tolist(),
+               "macro_recall": float(np.mean(recalls)),
+               "action_macro_recall": float(np.mean(recalls[1:]))}
         history.append(row)
         print(json.dumps(row), flush=True)
+        if not math.isfinite(row["val_loss"]) or not math.isfinite(row["train_loss"]):
+            raise RuntimeError("Training produced nonfinite loss; no invalid checkpoint was selected")
         if row["val_loss"] < best:
-            best, patience = row["val_loss"], 0
+            best, patience, best_epoch = row["val_loss"], 0, epoch+1
             torch.save({"version": VERSION, "actions": ACTIONS,
                         "model": {k:v.detach().cpu() for k,v in net.state_dict().items()}},
-                       args.output/"policy.pt")
+                       args.output/"policy.tmp")
+            (args.output/"policy.tmp").replace(args.output/"policy.pt")
         else:
             patience += 1
             if patience >= 5:
@@ -85,7 +95,9 @@ def train(args):
     (args.output/"report.json").write_text(json.dumps({
         "train_sessions": [s[0] for s in train_groups], "validation_sessions": [s[0] for s in val_groups],
         "train_counts": counts.tolist(), "validation_counts": np.bincount(val_data.y,minlength=5).tolist(),
-        "action_order": ACTIONS, "history": history, "device": str(device), "balanced": args.balance,
+        "action_order": ACTIONS, "history": history, "best_epoch": best_epoch,
+        "validation_noop_baseline": float(val_counts[0]/val_counts.sum()),
+        "device": str(device), "balanced": args.balance,
         "note": "Validation classification, not autonomous gameplay performance."},indent=2)+"\n")
 
 

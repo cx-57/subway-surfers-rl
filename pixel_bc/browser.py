@@ -60,20 +60,27 @@ class Browser:
     async def open(self, on_key=None):
         from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
         self.playwright = await async_playwright().start()
-        options = dict(headless=not self.args.headed, args=["--disable-dev-shm-usage"])
+        options = dict(headless=not self.args.headed, args=["--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync"])
         if self.args.executable:
             options["executable_path"] = self.args.executable
         else:
             options["channel"] = "chromium"
         if self.args.proxy:
             options["proxy"] = {"server": self.args.proxy}
-        self.browser = await self.playwright.chromium.launch(**options)
         width, height = self.args.viewport
         context_args = dict(viewport={"width": width, "height": height}, device_scale_factor=1)
-        if self.args.storage_state:
-            context_args["storage_state"] = self.args.storage_state
-        self.context = await self.browser.new_context(**context_args)
-        self.page = await self.context.new_page()
+        profile = getattr(self.args, "profile", None)
+        if profile:
+            # Dedicated project profile: never attach to the user's personal Chrome.
+            self.context = await self.playwright.chromium.launch_persistent_context(
+                str(profile), **options, **context_args)
+        else:
+            self.browser = await self.playwright.chromium.launch(**options)
+            if self.args.storage_state:
+                context_args["storage_state"] = self.args.storage_state
+            self.context = await self.browser.new_context(**context_args)
+        await self.configure_context()
+        self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
         if on_key is not None:
             await self.install_key_listener(on_key)
         response = await self.page.goto(self.args.game_url, wait_until="domcontentloaded", timeout=60000)
@@ -102,6 +109,9 @@ class Browser:
         else:
             raise RuntimeError("Game canvas not found at calibrated dimensions; inspect screenshot, do not send input")
         await self.start_stream()
+
+    async def configure_context(self):
+        """Hook used by the network-denied integration fixture before navigation."""
 
     async def start_stream(self):
         width, height = self.args.viewport
@@ -197,8 +207,12 @@ class Browser:
             if self.pending:
                 await asyncio.gather(*tuple(self.pending), return_exceptions=True)
         try:
-            if self.browser:
-                await self.browser.close()
+            if self.context:
+                await self.context.close()
         finally:
-            if self.playwright:
-                await self.playwright.stop()
+            try:
+                if self.browser:
+                    await self.browser.close()
+            finally:
+                if self.playwright:
+                    await self.playwright.stop()

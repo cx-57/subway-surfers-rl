@@ -46,3 +46,4 @@ config/rl.local*.png
 # Local behavioural cloning demonstrations, checkpoints and run logs.
 data/bc/
 results/bc-*/
+.venv-bc/

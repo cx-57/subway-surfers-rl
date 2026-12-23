@@ -6,9 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 from pixel_bc.model import Policy, preprocess, ACTIONS, load_policy, probabilities, device_for
-from pixel_bc.dataset import align_frames, split_sessions, mirror, save_session
+from pixel_bc.dataset import align_frames, split_sessions, mirror, save_session, read_sessions
 from pixel_bc.browser import Frame, Latest
 from pixel_bc.train import train
+from pixel_bc.lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
 
 
 class TestBC(unittest.TestCase):
@@ -45,6 +46,8 @@ class TestBC(unittest.TestCase):
         labels,stats=align_frames(t,np.zeros(10),[(.31,"ArrowLeft"),(.31,"ArrowUp")])
         self.assertEqual(labels[4],-1)
         self.assertEqual(stats["conflicts"],1)
+        self.assertEqual(stats["mapped"],0)
+        self.assertEqual(stats["dropped"],2)
 
     def test_group_split_and_flip(self):
         train,val=split_sessions([("first",None,None),("second",None,None),("third",None,None)])
@@ -70,6 +73,55 @@ class TestBC(unittest.TestCase):
             with self.assertRaises(asyncio.TimeoutError):
                 await latest.get(3,timeout=.01)
         asyncio.run(check())
+
+    def test_frame_sampler_no_clock_drift(self):
+        sampler=FrameSampler(15)
+        selected=[i for i in range(60) if sampler.accept(i/60,bytes([i]))]
+        self.assertEqual(selected,list(range(0,60,4)))
+        self.assertTrue(sampler.accept(10.,b"x"))
+        self.assertFalse(sampler.accept(10.01,b"y"))
+        sampler.reset()
+        self.assertTrue(sampler.accept(10.02,b"y"))
+
+    def test_episode_lifecycle_ignores_gaps_and_duplicate_terminal(self):
+        clock=EpisodeClock()
+        clock.update("gameplay_ui",1.)
+        clock.update("gameplay_ui",1.1)
+        clock.update("unknown",1.2)
+        clock.update("gameplay_ui",2.)
+        clock.update("gameplay_ui",2.1)
+        clock.update("gameplay_ui",3.)
+        self.assertTrue(clock.update("terminal_0",3.1))
+        self.assertFalse(clock.update("restart_ui",3.2))
+        self.assertAlmostEqual(clock.completed[0],.2)
+        clock.update("gameplay_ui",4.)
+        clock.update("gameplay_ui",4.1)
+        clock.update("start_ui",4.2)
+        self.assertEqual(len(clock.completed),1)
+        self.assertAlmostEqual(clock.interrupted[0],.1)
+
+    def test_menu_command_requires_continue_prompt(self):
+        self.assertIsNone(menu_command("terminal_0",{}))
+        self.assertIsNone(menu_command("unknown",{}))
+        self.assertEqual(menu_command("restart_continue_ui",{}),{"type":"key","key":"Space"})
+
+    def test_verify_dispatched_key_only_once_at_matching_time(self):
+        windows=[(10.,10.01,"ArrowLeft"),(10.1,10.11,"ArrowLeft"),(11.,11.02,"ArrowRight")]
+        events=[(1.,"ArrowLeft"),(10.01,"ArrowLeft"),(11.01,"ArrowUp")]
+        self.assertEqual(verified_dispatches(windows,events),1)
+
+    def test_invalid_training_data_rejected(self):
+        with TemporaryDirectory() as temp:
+            root=Path(temp)
+            from pixel_bc.model import VERSION
+            np.savez(root/"demo.npz",version=VERSION,frames=np.zeros((3,3,84,84),np.uint8),
+                     labels=np.array([0,1,9]))
+            with self.assertRaisesRegex(ValueError,"Invalid frame or label"):
+                read_sessions([root])
+
+    def test_nonfinite_timestamp_rejected(self):
+        with self.assertRaises(ValueError):
+            align_frames([0,.1,float("nan")],[0,0,0],[])
 
     def test_save_train_reload_infer(self):
         # Synthetic test fixture only. This proves data/checkpoint compatibility,

@@ -28,33 +28,55 @@ paper to address sparse action examples.
 
 ## Run on the Mac
 
-From the project root (existing virtual environment):
+From the project root, use a separate environment (Python 3.10–3.12
+recommended). The setup script installs dependencies and Chromium, runs the
+unit and complete browser integration tests, then opens the real game for a
+live timing preflight. It stops immediately at a failed step.
 
 ```bash
-.venv/bin/python -m pip install -r pixel_bc/requirements.txt
-.venv/bin/python -m playwright install chromium
+bash pixel_bc/setup.sh
 ```
 
+The final probe is read-only by the agent; you can manually click/start the
+game in the dedicated window. Inspect the printed `summary.json`. It requires
+at least 8 distinct fresh frames/sec, 90% fresh observations, and recognizable
+game UI. A successful probe is a transport test, not a learned-policy result.
+The dedicated profile lives outside the repository at
+`~/.subway-surfers-rl/pixel-bc-profile`; the initial tutorial only needs to be
+completed once if the game persists its state. Use `--ephemeral` for a clean
+session or `--profile /path/to/dedicated-profile` for a different one. Never
+point it at a normal personal browser profile.
+
+For first-run tutorial practice, use the same profile and a longer headed probe:
+
+```bash
+.venv-bc/bin/python -m pixel_bc probe --headed --seconds 180 --output results/bc-tutorial
+```
+
+Play through the tutorial yourself before recording genuine demonstrations.
+Do not use the tutorial as the expert dataset.
+
 1. Record high-quality normal human gameplay (arrow keys). Start/restart a round
-   manually in the dedicated visible window; complete the first-run tutorial
-   manually if shown. Record several independent sessions, ideally ten minutes
+   manually in the dedicated visible window. Record several independent sessions,
+   ideally ten minutes
    each; the training command demands all five classes and separate recordings.
    Do not record a poor policy as an expert. Inspect each session.json
    and summary.json; a recording with no aligned action labels fails and is
    skipped by the trainer. Both train and held-out data must cover every action.
 
 ```bash
-.venv/bin/python -m pixel_bc record --seconds 600 --output data/bc/01
-.venv/bin/python -m pixel_bc record --seconds 600 --output data/bc/02
-.venv/bin/python -m pixel_bc record --seconds 600 --output data/bc/03
+.venv-bc/bin/python -m pixel_bc record --seconds 600 --output data/bc/01
+.venv-bc/bin/python -m pixel_bc record --seconds 600 --output data/bc/02
+.venv-bc/bin/python -m pixel_bc record --seconds 600 --output data/bc/03
 ```
 
 2. Train offline (the paper uses a small CNN; the game is not running during
    training). A checkpoint is selected by held-out cross-entropy. Check the
-   confusion matrix and per-class recall, not just overall accuracy.
+   confusion matrix, action-macro recall, no-op baseline and chosen epoch,
+   not just overall accuracy. A high no-op accuracy can be a useless policy.
 
 ```bash
-.venv/bin/python -m pixel_bc.train --data data/bc --output results/bc-train
+.venv-bc/bin/python -m pixel_bc.train --data data/bc --output results/bc-train
 # If no-op domination is observed, repeat with --balance and a NEW output path.
 ```
 
@@ -63,7 +85,7 @@ From the project root (existing virtual environment):
    templates are the prior calibrated 1428×822 game canvas, not a recreated game.
 
 ```bash
-.venv/bin/python -m pixel_bc play --model results/bc-train/policy.pt \
+.venv-bc/bin/python -m pixel_bc play --model results/bc-train/policy.pt \
   --episodes 20 --seconds 300 --headed --manual-start --output results/bc-eval
 ```
 
@@ -73,49 +95,63 @@ capture uses Chromium's compositor screencast, acknowledged independently of
 model inference, with a single latest-frame slot. Age is measured against the
 browser's frame timestamp, not arrival time; frames more than 250 ms old are
 rejected. Recordings use the same clock and reject gaps during action alignment. Keyboard taps are page-local; no
-system-wide input. Use only an authorized game URL. Headed mode is mandatory for
+system-wide input. Gameplay evaluation uses the actual trusted key callback in the game
+iframe to verify that policy inputs arrived during their dispatch windows.
+A 250 ms observation-age gate is retained and late input dispatches are measured.
+Use only an authorized game URL. Headed mode is mandatory for
 recording, not necessarily for evaluation. The old implementation remains
 available as a separate historical baseline.
 
 `--executable /path/to/Chrome` selects a real local Chromium binary if the
 Playwright install is unavailable. `--config` and `--viewport` can point to an
 existing verified calibration; canvas geometry must match exactly.
+Inference defaults to CPU so the small CNN does not contend with WebGL for
+the GPU on Apple Silicon. Training still chooses the available accelerator
+automatically; either command accepts an explicit `--device cpu` or `--device mps`.
 
 ## Verification and limits
 
-Run the live capture probe on the target Mac before investing time in recording.
-A probe that receives no fresh frames exits nonzero, even if the game loaded.
+Re-run the integration tests independently:
 
 ```bash
-.venv/bin/python -m unittest discover -s tests -p test_pixel_bc.py -v
-PYTHONPATH=. .venv/bin/python tests/smoke_pixel_bc_browser.py
-.venv/bin/python -m pixel_bc probe --seconds 20 --output results/bc-mac-probe
-.venv/bin/python -m pixel_bc.benchmark results/clip-01.mp4 --device cpu
+.venv-bc/bin/python -m unittest discover -s tests -p test_pixel_bc.py -v
+PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_browser.py
+PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_pipeline.py
+.venv-bc/bin/python -m pixel_bc probe --headed --seconds 20 --output results/bc-mac-probe
 ```
 
-- Nine unit/integration tests passed, including synthetic fixture data save,
-  training, checkpoint reload and inference, gap rejection and latest-frame
-  overwrite behavior. These are not gameplay benchmark results.
-- The local Chrome headless-shell transport integration test used a synthetic
-  color animation at 1428×822 inside a nested iframe, with network requests
-  blocked. 30 frames had 43.22 ms median age and 83.84 ms p95; all four
-  page-local arrow taps were logged through the trusted key binding (14.67 ms
-  median dispatch). This establishes transport on a local fixture only.
-- 60 actual prerecorded frames from `results/clip-01.mp4` (annotated, resampled
-  archive, not fresh gameplay) processed in 7.24 ms median CPU / 16.15 ms p95 in
-  this workspace with untrained weights. 1,684,645 parameters. This measures
-  computation only, not live capture latency or gameplay skill.
-- The official Chrome headless shell successfully loaded the actual Poki game
-  and calibrated its 1428×822 canvas. The previous synchronous screenshot
-  implementation delivered 38 real menu frames in 15 seconds; median request
-  latency was 370.59 ms, p95 510.16 ms, all too old for the safety gate.
-  The revised compositor transport has not passed a live game probe: a subsequent
-  external browser test was blocked by the execution environment. Run the
-  target-machine probe above and check fresh-frame counts and frame age. No
-  expert recording or autonomous survival result was obtained here.
-- No learned checkpoint is shipped; there is no verified collection of human
-  pixel/action pairs accessible in the repository. A user must collect them.
-  The paper's results on some modern games were weak; successful transfer to
-  Subway Surfers is a hypothesis, not a guarantee.
-- When scoring survival, inspect `summary.json` and endpoint screenshots; the
-  time reported is observed HUD-positive gameplay, not time spent on menus.
+The complete fixture test exercises the production Browser.open, compositor
+stream, recorder, dataset save, training, checkpoint reload, sampled policy
+inference, acknowledgement of received keys, persistent profile across two
+recordings, and automatic restart via terminal/continue/play markers. A low
+FPS fixture is also required to fail preflight. The fixture is an abstract
+color animation, not a recreation of Subway Surfers. It blocks every external
+network request, uses fabricated test inputs, and destroys its test checkpoints.
+
+During the workspace audit:
+
+- All 15 unit tests passed, including no timing drift, gap and conflict
+  rejection, episode end/reset handling, malformed data checks, unique
+  key-delivery correlation, and train/save/reload.
+- A production-pipeline Chromium fixture run recorded two complete sessions
+  at the 15 Hz target, trained/reloaded a model and completed two evaluation
+  cycles with ten verified action deliveries and automatic restarts. Median
+  fixture inference was 3.71 ms. A 2.4 FPS test stream correctly failed preflight.
+- The prior local 1428×822 Chromium iframe stream test delivered 30 frames at
+  43.22 ms median and 83.84 ms p95 age; all four arrow taps were observed.
+- The real archived gameplay clip was sampled every ten frames. All 32 sampled
+  frames matched the existing gameplay HUD. This tests calibration, not skill.
+- The official Chrome headless shell previously loaded the actual Poki game at
+  1428×822. Synchronous screenshot capture delivered 38 menu frames in 15
+  seconds, 370.59 ms median and 510.16 ms p95. No fresh frame passed the
+  timing gate. The streaming replacement passed local tests, but the external
+  browser test was blocked by the execution environment. No successful live
+  game streaming or autonomous gameplay benchmark has been measured here.
+- No learned expert checkpoint is shipped. The repo contains no verified
+  paired human gameplay and action dataset. Human demonstrations and a live
+  evaluation are required; copying a published architecture does not guarantee
+  skill on an unseen game.
+- Completed episode durations count only contiguous fresh HUD-positive intervals.
+  Unknown screens and capture gaps are excluded; returning to start without
+  detecting a terminal is explicitly listed as interrupted. The requested
+  completed-episode target and whether it was met appear in each play summary.

@@ -1,5 +1,5 @@
-# Existing project checkpoints are not required for this pipeline.
-numpy
-opencv-python
-torch
-playwright
+# Isolated from the legacy RL/YOLO dependencies. Python 3.10–3.12 recommended.
+numpy>=1.26,<3
+opencv-python>=4.8,<6
+torch>=2.2,<3
+playwright>=1.51,<2

@@ -16,14 +16,20 @@ def align_frames(stamps, episodes, events, lead=.10, max_gap=.15):
     Kanervisto et al. Section IV-C. Drop conflicts instead of inventing a label.
     A frame belongs to an observed gameplay interval; don't bridge a reset/gap.
     """
+    events=list(events)
     stamps = np.asarray(stamps, dtype=np.float64)
     episodes = np.asarray(episodes, dtype=np.int64)
-    if len(stamps) != len(episodes) or np.any(np.diff(stamps) <= 0):
+    if not 0 <= lead <= .5 or not 0 < max_gap <= 1.:
+        raise ValueError("Invalid alignment timing")
+    if stamps.ndim != 1 or episodes.ndim != 1 or not np.isfinite(stamps).all() or len(stamps) != len(episodes) or np.any(np.diff(stamps) <= 0):
         raise ValueError("Frame timestamps must be strictly increasing")
     labels = np.zeros(len(stamps), dtype=np.int64)
     counts = {"mapped": 0, "unmapped": 0, "conflicts": 0}
     for time, key in sorted(events):
         if key not in KEYS[1:]:
+            continue
+        if not np.isfinite(time):
+            counts["unmapped"] += 1
             continue
         target = time - lead
         i = bisect.bisect_right(stamps, target) - 1
@@ -45,6 +51,9 @@ def align_frames(stamps, episodes, events, lead=.10, max_gap=.15):
         else:
             labels[i] = action
             counts["mapped"] += 1
+    counts["mapped"] = int((labels>0).sum())
+    counts["received"] = sum(key in KEYS[1:] for _,key in events)
+    counts["dropped"] = counts["received"] - counts["mapped"]
     return labels, counts
 
 
@@ -58,9 +67,12 @@ def save_session(path, frames, stamps, episodes, events, lead):
     if not keep.any():
         raise ValueError("No usable gameplay frames")
     # Keep raw events and timestamp metadata for reproducible re-alignment.
-    np.savez_compressed(path / "demo.npz", frames=images, stamps=np.asarray(stamps),
-                        episodes=np.asarray(episodes), events=np.asarray(events, dtype=str).reshape(-1,2),
-                        labels=labels, version=VERSION, lead=lead)
+    temporary = path / "demo.tmp"
+    with temporary.open("wb") as f:
+        np.savez_compressed(f, frames=images, stamps=np.asarray(stamps),
+                            episodes=np.asarray(episodes), events=np.asarray(events, dtype=str).reshape(-1,2),
+                            labels=labels, version=VERSION, lead=lead)
+    temporary.replace(path / "demo.npz")
     report = {**stats, "frames": len(labels), "usable": int(keep.sum()),
               "class_counts": np.bincount(labels[keep], minlength=5).tolist(), "lead_seconds": lead}
     (path / "session.json").write_text(json.dumps(report, indent=2)+"\n")
@@ -70,6 +82,10 @@ def save_session(path, frames, stamps, episodes, events, lead):
 def read_sessions(paths, lead=None):
     sessions = []
     for path in paths:
+        summary = Path(path)/"summary.json"
+        if summary.exists() and json.loads(summary.read_text()).get("status")=="failed":
+            print(f"Skipping failed session: {path}", flush=True)
+            continue
         with np.load(Path(path) / "demo.npz", allow_pickle=False) as data:
             if data["version"].item() != VERSION:
                 raise ValueError(f"Bad dataset format: {path}")
@@ -79,6 +95,10 @@ def read_sessions(paths, lead=None):
             else:
                 events = [(float(t), key) for t, key in data["events"]]
                 labels, _ = align_frames(data["stamps"], data["episodes"], events, lead=lead)
+            if (frames.dtype != np.uint8 or frames.shape != (len(labels),3,SIZE,SIZE)
+                    or labels.ndim!=1 or not np.issubdtype(labels.dtype,np.integer)
+                    or np.any((labels < -1) | (labels >= len(KEYS)))):
+                raise ValueError(f"Invalid frame or label array in {path}")
             keep = labels >= 0
             if keep.any() and np.any(labels[keep] > 0):
                 sessions.append((str(path), frames[keep], labels[keep]))
