@@ -15,7 +15,7 @@ from .browser import Browser
 from .dataset import save_session
 from .model import ACTIONS, KEYS, device_for, load_policy, preprocess, probabilities
 from .ui import UI
-from .lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
+from .lifecycle import EpisodeClock, FrameSampler, GameplayProbe, menu_command, verified_dispatches
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,6 +43,7 @@ def args_for():
     profile.add_argument("--profile", type=Path, help="Dedicated persistent game profile")
     profile.add_argument("--ephemeral", action="store_true", help="Use a fresh browser session")
     p.add_argument("--min-fps", type=float, default=8., help="Minimum distinct fresh FPS for probe")
+    p.add_argument("--require-gameplay", action="store_true", help="Probe actual gameplay and trusted human input, not only an animated menu")
     p.add_argument("--device", default="auto")
     p.add_argument("--greedy", action="store_true")
     p.add_argument("--seed", type=int, default=42)
@@ -52,6 +53,8 @@ def args_for():
     if a.mode == "record":
         a.headed = True
         a.manual_start = True
+    if a.require_gameplay and (a.mode != "probe" or not a.headed):
+        p.error("--require-gameplay requires a headed probe")
     if a.manual_start and not a.headed:
         p.error("--manual-start requires --headed")
     if a.mode == "play" and not a.model:
@@ -81,6 +84,7 @@ async def run(a, browser_factory=Browser):
     counts = Counter()
     capture, infer, age_samples, dispatch = [], [], [], []
     clock = EpisodeClock()
+    gameplay_probe = GameplayProbe() if getattr(a,"require_gameplay",False) else None
     sent_keys = Counter()
     sent_windows = []
     seq, episode = 0, 0
@@ -101,7 +105,7 @@ async def run(a, browser_factory=Browser):
                 model = load_policy(a.model, device)
                 # Warm before navigation so cold inference cannot cause the first crash.
                 await loop.run_in_executor(worker, probabilities, model, np.zeros((822,1428,3), np.uint8), device)
-            await browser.open(on_key if a.mode in ("record", "play") else None)
+            await browser.open(on_key if a.mode in ("record", "play") or gameplay_probe else None)
             print("Canvas ready. "+("Play with arrow keys; manually start and restart rounds." if a.mode=="record"
                                     else "Capturing calibrated canvas."), flush=True)
             started = monotonic()
@@ -131,6 +135,8 @@ async def run(a, browser_factory=Browser):
                     if active:
                         episode += 1
                         active = False
+                    if gameplay_probe:
+                        gameplay_probe.observe("stale_capture", f.digest, now)
                     if a.mode=="probe":
                         if not (a.output/"probe.jpg").exists():
                             cv2.imwrite(str(a.output/"probe.jpg"),f.image)
@@ -141,6 +147,8 @@ async def run(a, browser_factory=Browser):
                 ended = clock.update(state, f.stamp)
                 row={"seq":seq,"capture_ms":capture[-1],"ui":state,"scores":scores}
                 if a.mode=="probe":
+                    if gameplay_probe:
+                        gameplay_probe.observe(state, f.digest, now)
                     if f.digest != last_probe_digest:
                         counts["distinct_fresh"] += 1
                         last_probe_digest = f.digest
@@ -238,7 +246,8 @@ async def run(a, browser_factory=Browser):
                 except Exception:
                     pass
         finally:
-            elapsed=monotonic()-started if started is not None else 0.
+            stopped=monotonic()
+            elapsed=stopped-started if started is not None else 0.
             if browser:
                 try:
                     await browser.close()
@@ -261,7 +270,14 @@ async def run(a, browser_factory=Browser):
                 error=error or "No recognized gameplay frames were recorded"
             fps = counts["distinct_fresh"]/max(elapsed, .001)
             fresh_fraction = (len(capture)-counts["stale_capture"])/max(1,len(capture))
-            if a.mode=="probe" and ui:
+            active_probe_result = None
+            if gameplay_probe:
+                active_probe_result=gameplay_probe.finish(stopped,events,
+                    sum(clock.completed)+sum(clock.interrupted)+clock.observed,a.min_fps)
+                if not active_probe_result["passed"]:
+                    status="failed"
+                    error=error or "Gameplay preflight: "+"; ".join(active_probe_result["errors"])
+            elif a.mode=="probe" and ui:
                 fresh = sum(counts[k] for k in (*ui.markers, "unknown"))
                 if not fresh:
                     status="failed"
@@ -294,6 +310,7 @@ async def run(a, browser_factory=Browser):
                     "episode_target_met":len(clock.completed)>=a.episodes if a.mode=="play" else None,
                     "elapsed_seconds":elapsed,"distinct_fresh_fps":fps if a.mode=="probe" else None,
                     "fresh_frame_fraction":fresh_fraction,
+                    "gameplay_probe":active_probe_result,
                     "keys_dispatched":dict(sent_keys),"keys_received":dict(received_keys),
                     "verified_keys":verified_keys,
                     "capture_ms":stats(capture),"inference_ms":stats(infer),

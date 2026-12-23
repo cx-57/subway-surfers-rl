@@ -36,13 +36,19 @@ bash pixel_bc/run.sh
 ```
 
 The launcher installs an isolated environment, runs regression tests and the
-Chromium fixture, opens the live game for a 90-second timing preflight (finish
-the tutorial yourself in that window if needed), inspects existing demonstrations,
+Chromium fixture, opens the live game for a 90-second **active gameplay** preflight
+(finish the tutorial yourself if needed, start a round and play using at least
+two different arrow keys), inspects existing demonstrations,
 and records additional five-minute sessions **only until** there are at least
 three valid independent sessions with sufficient action coverage. At most six
 new recordings are attempted. During each recording, play normally using the
 four arrow keys; manually start and restart. The expert input requirement is
-fundamental to behavioral cloning, not an installation step.
+fundamental to behavioral cloning, not an installation step. The workflow's
+preflight requires at least five observed gameplay seconds, at least 12
+distinct fresh gameplay frames/sec during active spans (including capture
+stalls in the denominator), 90% fresh recognized gameplay frames, and trusted
+events for two distinct arrow directions. Animated menus alone cannot pass.
+The setup-only probe below remains a transport diagnostic.
 
 It then trains the published CNN using the existing optional class-balanced
 loss, reloads the best validation-loss checkpoint, and autonomously evaluates
@@ -168,13 +174,16 @@ network request, uses fabricated test inputs, and destroys its test checkpoints.
 
 During the workspace audit:
 
-- All 15 unit tests passed, including no timing drift, gap and conflict
+- All 24 unit and workflow tests passed, including no timing drift, gap and conflict
   rejection, episode end/reset handling, malformed data checks, unique
   key-delivery correlation, and train/save/reload.
 - A production-pipeline Chromium fixture run recorded two complete sessions
   at the 15 Hz target, trained/reloaded a model and completed two evaluation
-  cycles with ten verified action deliveries and automatic restarts. Median
-  fixture inference was 3.71 ms. A 2.4 FPS test stream correctly failed preflight.
+  cycles with twelve verified action deliveries and automatic restarts. Median
+  fixture inference was 6.55 ms. A 2.4 FPS test stream correctly failed preflight.
+  The active-gameplay fixture passed at 56.98 fresh FPS with both synthetic
+  trusted key directions received; an animated menu-only fixture correctly
+  failed the stricter gameplay preflight.
 - The prior local 1428×822 Chromium iframe stream test delivered 30 frames at
   43.22 ms median and 83.84 ms p95 age; all four arrow taps were observed.
 - The real archived gameplay clip was sampled every ten frames. All 32 sampled

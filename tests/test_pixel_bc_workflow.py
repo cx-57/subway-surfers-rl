@@ -36,7 +36,8 @@ class TestWorkflow(unittest.TestCase):
                     (path/"summary.json").write_text('{"status":"failed","error":"fixture failure"}')
                 raise subprocess.CalledProcessError(1,cmd)
             if kind=="probe":
-                (path/"summary.json").write_text('{"status":"finished","distinct_fresh_fps":15,"fresh_frame_fraction":1}')
+                assert "--require-gameplay" in cmd
+                (path/"summary.json").write_text('{"status":"finished","gameplay_probe":{"passed":true,"distinct_fresh_fps":15,"fresh_recognized_fraction":1}}')
             if kind=="train":
                 (path/"policy.pt").write_bytes(b"fixture only")
                 (path/"report.json").write_text('{"best_epoch":2}')

@@ -9,7 +9,7 @@ from pixel_bc.model import Policy, preprocess, ACTIONS, load_policy, probabiliti
 from pixel_bc.dataset import align_frames, split_sessions, mirror, save_session, read_sessions
 from pixel_bc.browser import Frame, Latest
 from pixel_bc.train import train
-from pixel_bc.lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
+from pixel_bc.lifecycle import EpisodeClock, FrameSampler, GameplayProbe, menu_command, verified_dispatches
 
 
 class TestBC(unittest.TestCase):
@@ -104,6 +104,29 @@ class TestBC(unittest.TestCase):
         self.assertIsNone(menu_command("terminal_0",{}))
         self.assertIsNone(menu_command("unknown",{}))
         self.assertEqual(menu_command("restart_continue_ui",{}),{"type":"key","key":"Space"})
+
+    def test_gameplay_probe_rejects_menu_only_and_missing_keys(self):
+        menu=GameplayProbe()
+        for i in range(120):
+            menu.observe("start_ui",str(i).encode(),i/20)
+        self.assertFalse(menu.finish(6.,[],0.,12.)["passed"])
+        active=GameplayProbe()
+        for i in range(120):
+            active.observe("gameplay_ui",str(i).encode(),i/20)
+        self.assertFalse(active.finish(6.,[(1.,"ArrowLeft")],5.9,12.)["passed"])
+
+    def test_gameplay_probe_counts_missing_time_not_menu_frames(self):
+        healthy=GameplayProbe()
+        for i in range(120):
+            healthy.observe("gameplay_ui",str(i).encode(),i/20)
+        result=healthy.finish(6.,[(1.,"ArrowLeft"),(2.,"ArrowUp")],5.9,12.)
+        self.assertTrue(result["passed"],result)
+        self.assertAlmostEqual(result["distinct_fresh_fps"],20.)
+        stalled=GameplayProbe()
+        for i in range(120):
+            stalled.observe("gameplay_ui",str(i).encode(),i/20)
+        result=stalled.finish(12.,[(1.,"ArrowLeft"),(2.,"ArrowUp")],5.9,12.)
+        self.assertFalse(result["passed"],result)
 
     def test_verify_dispatched_key_only_once_at_matching_time(self):
         windows=[(10.,10.01,"ArrowLeft"),(10.1,10.11,"ArrowLeft"),(11.,11.02,"ArrowRight")]

@@ -110,14 +110,14 @@ def workflow(a, runner=command_runner):
     record_path = None
     try:
         stage("probe")
-        print("\nLive preflight: the first run opens the game. Complete any tutorial manually. "
-              "No recording is retained from this step.", flush=True)
-        browser_command("probe", a.output/"probe", a.probe_seconds, "--headed")
+        print("\nLive preflight: complete any tutorial, then start a real round and play normally. "
+              "Use at least two distinct arrow directions. No demonstration is retained from this step.", flush=True)
+        browser_command("probe", a.output/"probe", a.probe_seconds, "--headed",
+                        "--require-gameplay", "--min-fps", "12")
         probe = read_json(a.output/"probe"/"summary.json")
-        if probe.get("status") != "finished":
-            raise RuntimeError("Live capture preflight did not pass")
-        report["probe"] = {"distinct_fresh_fps": probe.get("distinct_fresh_fps"),
-                           "fresh_frame_fraction": probe.get("fresh_frame_fraction")}
+        if probe.get("status") != "finished" or not (probe.get("gameplay_probe") or {}).get("passed"):
+            raise RuntimeError("Active gameplay capture/input preflight did not pass")
+        report["probe"] = probe["gameplay_probe"]
         stage("record")
         coverage = data_coverage(a.data, a.seed, a.minimum_per_class, a.min_sessions)
         created = 0

@@ -94,3 +94,57 @@ def verified_dispatches(windows, events, tolerance=.05):
                 pending.pop(i)
                 break
     return matched
+
+
+@dataclass
+class GameplayProbe:
+    """Measure only active game spans, including stalls/unknown frames in them."""
+    started: float | None = None
+    spans: list = field(default_factory=list)
+    fresh: int = 0
+    total: int = 0
+    distinct: int = 0
+    last_digest: bytes | None = None
+
+    def _end(self, now):
+        if self.started is not None:
+            self.spans.append((self.started, now))
+            self.started = None
+            self.last_digest = None
+
+    def observe(self, state, digest, now):
+        if state == "gameplay_ui":
+            if self.started is None:
+                self.started = now
+            self.total += 1
+            self.fresh += 1
+            if digest != self.last_digest:
+                self.distinct += 1
+                self.last_digest = digest
+        elif state in ("unknown", "stale_capture"):
+            # Retain the entire active interval in the denominator, so missing
+            # HUD frames and stalled capture cannot artificially increase FPS.
+            if self.started is not None:
+                self.total += 1
+        else:
+            self._end(now)
+
+    def finish(self, now, events, observed_seconds, min_fps):
+        self._end(now)
+        duration = sum(max(0., end-start) for start,end in self.spans)
+        keys = sorted({key for stamp,key in events
+                       if any(start <= stamp <= end for start,end in self.spans)})
+        fps = self.distinct/max(duration,.001)
+        fraction = self.fresh/max(self.total,1)
+        errors = []
+        if observed_seconds < 5:
+            errors.append("need at least 5 observed gameplay seconds (start/restart a real round)")
+        if fps < min_fps:
+            errors.append(f"gameplay capture too slow: {fps:.1f} FPS (require {min_fps:.1f})")
+        if fraction < .9:
+            errors.append(f"only {fraction:.0%} of active-span frames were fresh recognized gameplay")
+        if len(keys) < 2:
+            errors.append("need at least two distinct trusted arrow keys received inside the game iframe")
+        return {"active_span_seconds":duration,"observed_gameplay_seconds":observed_seconds,
+                "distinct_fresh_fps":fps,"fresh_recognized_fraction":fraction,
+                "distinct_received_keys":keys,"passed":not errors,"errors":errors}

@@ -104,6 +104,14 @@ class FixtureBrowser(Browser):
                     await asyncio.sleep(.35)
                     await self.press(key)
             self.taps = asyncio.create_task(taps())
+        elif self.args.mode == "probe" and getattr(self.args,"simulate_probe_input",False):
+            await self.click({"x":.5,"y":.5})
+            async def probe_taps():
+                await asyncio.sleep(.6)
+                await self.press("ArrowLeft")
+                await asyncio.sleep(.6)
+                await self.press("ArrowUp")
+            self.taps = asyncio.create_task(probe_taps())
 
     async def close(self):
         if hasattr(self, "taps"):
@@ -140,6 +148,19 @@ async def smoke(executable):
             raise AssertionError("Slow capture incorrectly passed")
         slow_result=json.loads((root/"slow"/"summary.json").read_text())
         assert slow_result["status"]=="failed" and "Capture too slow" in slow_result["error"],slow_result
+        # Menu animation alone cannot satisfy the live workflow's stricter gate.
+        menu_args=SimpleNamespace(**{**args,"mode":"probe","output":root/"menu_only",
+                                     "seconds":2.,"require_gameplay":True,"min_fps":12.})
+        try:
+            await run(menu_args,browser_factory=FixtureBrowser)
+        except SystemExit as exc:
+            assert exc.code==1
+        else:
+            raise AssertionError("Menu-only capture incorrectly passed gameplay preflight")
+        assert not json.loads((root/"menu_only"/"summary.json").read_text())["gameplay_probe"]["passed"]
+        gameplay=await call("probe",root/"active_probe",6.5,require_gameplay=True,
+                            simulate_probe_input=True,min_fps=12.)
+        assert gameplay["gameplay_probe"]["passed"],gameplay
         data=root/"data"
         for name in ("a","b"):
             r=await call("record",data/name,4.5,manual_start=True,profile=root/"profile",
@@ -157,6 +178,7 @@ async def smoke(executable):
         assert len(result["completed_episode_observed_seconds"])==2,result
         assert result["verified_keys"]>0,result
         print("PIPELINE PASS:", json.dumps({"probe_fps":probe["distinct_fresh_fps"],
+              "active_probe_fps":gameplay["gameplay_probe"]["distinct_fresh_fps"],
               "recorded":2,"completed":len(result["completed_episode_observed_seconds"]),
               "verified_keys":result["verified_keys"],"inference_ms":result["inference_ms"],
               "note":"synthetic fixture only; not gameplay skill"}))
