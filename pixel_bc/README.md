@@ -26,6 +26,44 @@ near-identical adjacent frames leaking into validation. No handwritten obstacle
 or lane policy is used. Optional `--balance` is an explicit departure from the
 paper to address sparse action examples.
 
+## One-command complete workflow
+
+From the project root:
+
+```bash
+git pull --ff-only
+bash pixel_bc/run.sh
+```
+
+The launcher installs an isolated environment, runs regression tests and the
+Chromium fixture, opens the live game for a 90-second timing preflight (finish
+the tutorial yourself in that window if needed), inspects existing demonstrations,
+and records additional five-minute sessions **only until** there are at least
+three valid independent sessions with sufficient action coverage. At most six
+new recordings are attempted. During each recording, play normally using the
+four arrow keys; manually start and restart. The expert input requirement is
+fundamental to behavioral cloning, not an installation step.
+
+It then trains the published CNN using the existing optional class-balanced
+loss, reloads the best validation-loss checkpoint, and autonomously evaluates
+up to ten episodes within 300 seconds. All existing expert demonstrations and
+checkpoints are preserved. Find the status, failure stage, coverage, model path,
+verified input counts and observed survival in
+`results/bc-workflow-*/workflow.json`.
+
+The default explicit acceptance criterion is ten completed episodes with a
+median of at least ten observed gameplay seconds and verified delivered model
+actions. This is an engineering target, not a paper benchmark or guarantee.
+A long unfinished episode is reported as a lower bound, not a completed run.
+Exit codes: 0 target met, 1 infrastructure/data/training failure, 2 evaluation
+target not met or incomplete. Configure the budgets with
+`bash pixel_bc/run.sh --help`. For example, use
+`bash pixel_bc/run.sh --max-new-sessions 0` to reuse adequate existing recordings
+and fail rather than collect new ones. For a longer evaluation, set
+`--eval-seconds 600 --episodes 10`.
+
+The setup-only and individual commands below remain available for diagnosis.
+
 ## Run on the Mac
 
 From the project root, use a separate environment (Python 3.10–3.12

@@ -18,8 +18,9 @@ PY=.venv-bc/bin/python
 "$PY" -m pip install -r pixel_bc/requirements.txt
 "$PY" -m pip check
 "$PY" -m playwright install chromium
-"$PY" -m unittest discover -s tests -p test_pixel_bc.py -v
+"$PY" -m unittest discover -s tests -p "test_pixel_bc*.py" -v
 PYTHONPATH=. "$PY" tests/smoke_pixel_bc_pipeline.py
+if [[ "${BC_SKIP_LIVE_PROBE:-0}" == 1 ]]; then exit 0; fi
 output="results/bc-preflight-$(date +%Y%m%d-%H%M%S)"
 echo "Opening the real game for live capture verification: $output"
 "$PY" -m pixel_bc probe --headed --seconds "${BC_PROBE_SECONDS:-20}" --output "$output"
