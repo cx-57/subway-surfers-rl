@@ -49,7 +49,7 @@ def make_config(root):
     return path
 
 
-def fixture(mode, slow=False):
+def fixture(mode, slow=False, stall_record=False):
     marker_json = json.dumps(MARKERS)
     start = "gameplay_ui" if mode == "record" else "start_ui"
     # Generic moving-color fixture with state markers, no game or game assets.
@@ -68,7 +68,7 @@ def fixture(mode, slow=False):
       ctx.fillStyle='hsl('+(i++%360)+',100%,50%)';ctx.fillRect(0,80,c.width,c.height-80);
       const [x,y]=markers[state];
       for(let a=0;a<6;a++){{ctx.fillStyle=a%2?'#e0e0e0':'#202020';ctx.fillRect(x+a*8,y,8,32)}}
-      {"setTimeout(tick, 500)" if slow else "requestAnimationFrame(tick)"};
+      {"setTimeout(tick, 500)" if slow else "age>1800 ? setTimeout(tick, 500) : requestAnimationFrame(tick)" if stall_record else "requestAnimationFrame(tick)"};
     }} tick();</script>"""
 
 
@@ -80,7 +80,7 @@ class FixtureBrowser(Browser):
             if r.request.url == ROOT_URL:
                 await r.fulfill(status=200, content_type="text/html", body=f'<body style="margin:0"><iframe style="border:0;display:block" width="{WIDTH}" height="{HEIGHT}" src="{ROOT_URL}fixture"></iframe></body>')
             elif r.request.url == ROOT_URL+"fixture":
-                await r.fulfill(status=200, content_type="text/html", body=fixture(self.args.mode,getattr(self.args,"slow",False)))
+                await r.fulfill(status=200, content_type="text/html", body=fixture(self.args.mode,getattr(self.args,"slow",False),getattr(self.args,"stall_record",False)))
             else:
                 await r.abort()
         await self.context.route("**/*", route)
@@ -124,7 +124,7 @@ async def smoke(executable):
         root=Path(directory)
         config=make_config(root)
         args=dict(config=config, headed=False, manual_start=False, executable=executable,
-                  proxy=None, viewport=(WIDTH,320), storage_state=None, profile=None,
+                  proxy=None, viewport=(WIDTH,HEIGHT+(64 if HEIGHT==822 else 32)), storage_state=None, profile=None,
                   canvas_url="/fixture", game_url=ROOT_URL, fullscreen_button="",
                   seed=42, device="cpu", hz=15., lead=.1, episodes=2, greedy=False,
                   min_fps=8., model=None)
@@ -161,6 +161,21 @@ async def smoke(executable):
         gameplay=await call("probe",root/"active_probe",6.5,require_gameplay=True,
                             simulate_probe_input=True,min_fps=12.)
         assert gameplay["gameplay_probe"]["passed"],gameplay
+        # Preflight does not guarantee later recording quality. A session that
+        # begins healthy and then stalls must be excluded even with some labels.
+        stall_args=SimpleNamespace(**{**args,"mode":"record","output":root/"stalled_record",
+                 "seconds":5.5,"manual_start":True,"stall_record":True})
+        try:
+            await run(stall_args,browser_factory=FixtureBrowser)
+        except SystemExit as exc:
+            assert exc.code==1
+        else:
+            raise AssertionError("Mid-record capture stall incorrectly accepted")
+        stalled=json.loads((root/"stalled_record"/"summary.json").read_text())
+        assert stalled["demonstration"]["mapped"]>0,stalled
+        assert not stalled["recording_quality"]["passed"],stalled
+        from pixel_bc.dataset import read_sessions
+        assert not read_sessions([root/"stalled_record"])
         data=root/"data"
         for name in ("a","b"):
             r=await call("record",data/name,4.5,manual_start=True,profile=root/"profile",
@@ -186,4 +201,8 @@ async def smoke(executable):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--executable")
-    asyncio.run(smoke(p.parse_args().executable))
+    p.add_argument("--full-resolution",action="store_true")
+    args=p.parse_args()
+    if args.full_resolution:
+        WIDTH, HEIGHT=1428,822
+    asyncio.run(smoke(args.executable))

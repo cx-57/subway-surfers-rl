@@ -84,7 +84,7 @@ async def run(a, browser_factory=Browser):
     counts = Counter()
     capture, infer, age_samples, dispatch = [], [], [], []
     clock = EpisodeClock()
-    gameplay_probe = GameplayProbe() if getattr(a,"require_gameplay",False) else None
+    gameplay_probe = GameplayProbe() if a.mode=="record" or getattr(a,"require_gameplay",False) else None
     sent_keys = Counter()
     sent_windows = []
     seq, episode = 0, 0
@@ -117,6 +117,8 @@ async def run(a, browser_factory=Browser):
                     if monotonic()>=deadline:
                         break
                     counts["capture_timeout"] += 1
+                    if gameplay_probe:
+                        gameplay_probe.observe("stale_capture",None,monotonic())
                     clock.gap()
                     sampler.reset()
                     if active:
@@ -146,9 +148,9 @@ async def run(a, browser_factory=Browser):
                 counts[state]+=1
                 ended = clock.update(state, f.stamp)
                 row={"seq":seq,"capture_ms":capture[-1],"ui":state,"scores":scores}
+                if gameplay_probe:
+                    gameplay_probe.observe(state,f.digest,now)
                 if a.mode=="probe":
-                    if gameplay_probe:
-                        gameplay_probe.observe(state, f.digest, now)
                     if f.digest != last_probe_digest:
                         counts["distinct_fresh"] += 1
                         last_probe_digest = f.digest
@@ -270,8 +272,13 @@ async def run(a, browser_factory=Browser):
                 error=error or "No recognized gameplay frames were recorded"
             fps = counts["distinct_fresh"]/max(elapsed, .001)
             fresh_fraction = (len(capture)-counts["stale_capture"])/max(1,len(capture))
-            active_probe_result = None
-            if gameplay_probe:
+            active_probe_result = recording_quality = None
+            if a.mode=="record" and gameplay_probe:
+                recording_quality=gameplay_probe.recording_quality(stopped,events,demo,a.hz)
+                if not recording_quality["passed"]:
+                    status="failed"
+                    error=error or "Recording quality: "+"; ".join(recording_quality["errors"])
+            elif gameplay_probe:
                 active_probe_result=gameplay_probe.finish(stopped,events,
                     sum(clock.completed)+sum(clock.interrupted)+clock.observed,a.min_fps)
                 if not active_probe_result["passed"]:
@@ -311,6 +318,7 @@ async def run(a, browser_factory=Browser):
                     "elapsed_seconds":elapsed,"distinct_fresh_fps":fps if a.mode=="probe" else None,
                     "fresh_frame_fraction":fresh_fraction,
                     "gameplay_probe":active_probe_result,
+                    "recording_quality":recording_quality,
                     "keys_dispatched":dict(sent_keys),"keys_received":dict(received_keys),
                     "verified_keys":verified_keys,
                     "capture_ms":stats(capture),"inference_ms":stats(infer),

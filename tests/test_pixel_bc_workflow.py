@@ -82,6 +82,25 @@ class TestWorkflow(unittest.TestCase):
             self.assertEqual(report["stage_error"],"fixture failure")
             self.assertEqual(commands,["probe","record"])
 
+    def test_quality_rejection_retries_within_budget(self):
+        with TemporaryDirectory() as directory:
+            a=self.args(Path(directory),"--max-new-sessions","4")
+            commands=[]
+            base=self.fake_runner(commands)
+            def runner(cmd):
+                base(cmd)
+                if commands==["probe","record"]:
+                    path=Path(cmd[cmd.index("--output")+1])
+                    (path/"summary.json").write_text(json.dumps({
+                        "status":"failed","error":"Recording quality: low FPS"}))
+                    raise subprocess.CalledProcessError(1,cmd)
+            self.assertEqual(workflow(a,runner),0)
+            self.assertEqual(commands,["probe","record","record","record","record","train","play"])
+            report=json.loads((a.output/"workflow.json").read_text())
+            self.assertEqual(len(report["rejected_recordings"]),1)
+            self.assertEqual(len(report["recordings_added"]),3)
+            self.assertEqual(report["coverage"]["sessions"],3)
+
     def test_insufficient_sessions_never_trains(self):
         with TemporaryDirectory() as directory:
             a=self.args(Path(directory),"--max-new-sessions","1")

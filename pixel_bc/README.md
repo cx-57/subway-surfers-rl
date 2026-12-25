@@ -48,7 +48,13 @@ preflight requires at least five observed gameplay seconds, at least 12
 distinct fresh gameplay frames/sec during active spans (including capture
 stalls in the denominator), 90% fresh recognized gameplay frames, and trusted
 events for two distinct arrow directions. Animated menus alone cannot pass.
-The setup-only probe below remains a transport diagnostic.
+The setup-only probe below remains a transport diagnostic. Every later recording
+is independently checked: at least two-thirds of the configured sampling rate
+(10 usable FPS at the default 15 Hz), at least 90% recognized fresh frames
+during active spans, and at least 70% aligned active arrow-key events. A
+quality-rejected recording stays on disk for diagnosis, is excluded from
+training, and consumes one attempt. The workflow retries within its attempt
+budget; unrelated infrastructure failures still stop immediately.
 
 It then trains the published CNN using the existing optional class-balanced
 loss, reloads the best validation-loss checkpoint, and autonomously evaluates
@@ -160,7 +166,9 @@ Re-run the integration tests independently:
 ```bash
 .venv-bc/bin/python -m unittest discover -s tests -p test_pixel_bc.py -v
 PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_browser.py
-PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_pipeline.py
+PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_pipeline.py --full-resolution
+PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_learning.py
+PYTHONPATH=. .venv-bc/bin/python tests/smoke_pixel_bc_workflow.py --reject-first
 .venv-bc/bin/python -m pixel_bc probe --headed --seconds 20 --output results/bc-mac-probe
 ```
 
@@ -168,26 +176,42 @@ The complete fixture test exercises the production Browser.open, compositor
 stream, recorder, dataset save, training, checkpoint reload, sampled policy
 inference, acknowledgement of received keys, persistent profile across two
 recordings, and automatic restart via terminal/continue/play markers. A low
-FPS fixture is also required to fail preflight. The fixture is an abstract
+FPS fixture is also required to fail preflight, and a later recording stall
+must be rejected even when it contains some valid action labels. The separate
+workflow fixture exercises the real subprocess CLI and quality retry; the
+learning fixture validates actual CNN learning on an unseen synthetic cue
+session, intentionally not a game or an expert benchmark. The fixture is an abstract
 color animation, not a recreation of Subway Surfers. It blocks every external
 network request, uses fabricated test inputs, and destroys its test checkpoints.
 
-During the workspace audit:
+During the repeat workspace audit (synthetic integration unless stated):
 
-- All 24 unit and workflow tests passed, including no timing drift, gap and conflict
+- All 27 unit and workflow tests passed, including timing, gap and conflict
   rejection, episode end/reset handling, malformed data checks, unique
-  key-delivery correlation, and train/save/reload.
-- A production-pipeline Chromium fixture run recorded two complete sessions
-  at the 15 Hz target, trained/reloaded a model and completed two evaluation
-  cycles with twelve verified action deliveries and automatic restarts. Median
-  fixture inference was 6.55 ms. A 2.4 FPS test stream correctly failed preflight.
-  The active-gameplay fixture passed at 56.98 fresh FPS with both synthetic
-  trusted key directions received; an animated menu-only fixture correctly
-  failed the stricter gameplay preflight.
-- The prior local 1428×822 Chromium iframe stream test delivered 30 frames at
-  43.22 ms median and 83.84 ms p95 age; all four arrow taps were observed.
-- The real archived gameplay clip was sampled every ten frames. All 32 sampled
-  frames matched the existing gameplay HUD. This tests calibration, not skill.
+  key-delivery correlation, input timeout, recording quality, bounded retries,
+  and train/save/reload.
+- The 1428×822 production-pipeline Chromium fixture passed at 58.96 distinct
+  active-gameplay FPS, recorded two sessions at approximately 15 usable FPS
+  with all eight taps aligned per session, trained and reloaded an actual
+  checkpoint, completed two evaluation cycles, and verified five action
+  deliveries. Median inference was 7.28 ms. The deliberately stalled
+  recording was rejected at 5.37 usable FPS with only two of eight taps
+  aligned; animated menu-only and low-FPS preflight tests failed as expected.
+- The workflow subprocess test rejected its first recording, retained two
+  healthy replacements, trained/reloaded a checkpoint, and completed two
+  synthetic evaluation episodes with eleven verified arrow deliveries.
+  The direct 1428×822 transport test received all four arrow keys; median
+  frame age was 26.87 ms (p95 50.88 ms), median dispatch time 13.83 ms.
+- A separate visual-cue experiment trained on five synthetic sessions and
+  evaluated an entirely unseen 600-frame session, achieving 100% accuracy
+  and recall of every action versus a 90% always-noop baseline. This checks
+  learning and checkpoint loading on a simple task, not gameplay ability.
+- A production-sized synthetic dataset with three 4,500-frame sessions
+  (13,500 total observations) completed its one-epoch CPU training test and
+  produced a valid checkpoint.
+- All 323 frames of a real archived gameplay clip were classified: 322
+  recognized gameplay frames and one game-over frame. This checks the prior
+  HUD calibration, not live capture or gameplay skill.
 - The official Chrome headless shell previously loaded the actual Poki game at
   1428×822. Synchronous screenshot capture delivered 38 menu frames in 15
   seconds, 370.59 ms median and 510.16 ms p95. No fresh frame passed the

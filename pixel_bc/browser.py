@@ -48,6 +48,9 @@ class Latest:
 
 
 class Browser:
+    input_timeout = 2.0
+    shutdown_timeout = 5.0
+
     def __init__(self, args, config):
         self.args, self.config = args, config
         self.latest = Latest()
@@ -118,9 +121,9 @@ class Browser:
         self.cdp = await self.context.new_cdp_session(self.page)
         self.seq = 0
         self.cdp.on("Page.screencastFrame", self.on_screencast)
-        await self.cdp.send("Page.startScreencast", {
+        await asyncio.wait_for(self.cdp.send("Page.startScreencast", {
             "format": "jpeg", "quality": 85, "maxWidth": width,
-            "maxHeight": height, "everyNthFrame": 1})
+            "maxHeight": height, "everyNthFrame": 1}),10)
 
     async def install_key_listener(self, on_key):
         def receive(source, key, wall_ms):
@@ -189,14 +192,20 @@ class Browser:
             self.latest.event.set()
 
     async def press(self, key):
-        await self.page.keyboard.press(key)
+        try:
+            await asyncio.wait_for(self.page.keyboard.press(key), self.input_timeout)
+        except asyncio.TimeoutError as exc:
+            raise RuntimeError("Keyboard dispatch timed out") from exc
 
     async def click(self, point):
         box = await self.canvas.bounding_box(timeout=5000)
         if box is None or not all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
             raise RuntimeError("Canvas moved; input blocked")
-        await self.page.mouse.click(box["x"] + point["x"] * box["width"],
-                                    box["y"] + point["y"] * box["height"])
+        try:
+            await asyncio.wait_for(self.page.mouse.click(box["x"] + point["x"] * box["width"],
+                box["y"] + point["y"] * box["height"]),self.input_timeout)
+        except asyncio.TimeoutError as exc:
+            raise RuntimeError("Mouse dispatch timed out") from exc
 
     async def close(self):
         if getattr(self, "cdp", None):
@@ -208,11 +217,11 @@ class Browser:
                 await asyncio.gather(*tuple(self.pending), return_exceptions=True)
         try:
             if self.context:
-                await self.context.close()
+                await asyncio.wait_for(self.context.close(),self.shutdown_timeout)
         finally:
             try:
                 if self.browser:
-                    await self.browser.close()
+                    await asyncio.wait_for(self.browser.close(),self.shutdown_timeout)
             finally:
                 if self.playwright:
-                    await self.playwright.stop()
+                    await asyncio.wait_for(self.playwright.stop(),self.shutdown_timeout)

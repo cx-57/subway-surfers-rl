@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from pixel_bc.model import Policy, preprocess, ACTIONS, load_policy, probabilities, device_for
 from pixel_bc.dataset import align_frames, split_sessions, mirror, save_session, read_sessions
-from pixel_bc.browser import Frame, Latest
+from pixel_bc.browser import Frame, Latest, Browser
 from pixel_bc.train import train
 from pixel_bc.lifecycle import EpisodeClock, FrameSampler, GameplayProbe, menu_command, verified_dispatches
 
@@ -127,6 +127,28 @@ class TestBC(unittest.TestCase):
             stalled.observe("gameplay_ui",str(i).encode(),i/20)
         result=stalled.finish(12.,[(1.,"ArrowLeft"),(2.,"ArrowUp")],5.9,12.)
         self.assertFalse(result["passed"],result)
+
+    def test_record_quality_rejects_slow_capture_and_missing_labels(self):
+        def probe():
+            p=GameplayProbe()
+            for i in range(90):
+                p.observe("gameplay_ui",str(i).encode(),i/15)
+            return p
+        events=[(1.,"ArrowLeft"),(2.,"ArrowUp"),(3.,"ArrowDown")]
+        self.assertTrue(probe().recording_quality(6.,events,{"usable":90,"mapped":3},15.)["passed"])
+        self.assertFalse(probe().recording_quality(12.,events,{"usable":90,"mapped":3},15.)["passed"])
+        self.assertFalse(probe().recording_quality(6.,events,{"usable":90,"mapped":1},15.)["passed"])
+
+    def test_keyboard_dispatch_has_deadline(self):
+        async def test():
+            async def hang(_):
+                await asyncio.Event().wait()
+            browser=Browser(None,{"region":{"left":0,"top":0,"width":10,"height":10}})
+            browser.input_timeout=.01
+            browser.page=SimpleNamespace(keyboard=SimpleNamespace(press=hang))
+            with self.assertRaisesRegex(RuntimeError,"Keyboard dispatch timed out"):
+                await browser.press("ArrowLeft")
+        asyncio.run(test())
 
     def test_verify_dispatched_key_only_once_at_matching_time(self):
         windows=[(10.,10.01,"ArrowLeft"),(10.1,10.11,"ArrowLeft"),(11.,11.02,"ArrowRight")]

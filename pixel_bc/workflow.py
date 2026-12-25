@@ -85,7 +85,7 @@ def command_runner(command):
 def workflow(a, runner=command_runner):
     a.output.mkdir(parents=True, exist_ok=False)
     report = {"status": "running", "stage": "probe", "output": str(a.output),
-              "recordings_added": [], "evaluation": None}
+              "recordings_added": [], "rejected_recordings": [], "evaluation": None}
     result_path = a.output / "workflow.json"
 
     def save():
@@ -128,7 +128,23 @@ def workflow(a, runner=command_runner):
             print(f"\nRecording {created}: play normally for {a.record_seconds:g} seconds. "
                   "Use left/right/jump/roll when appropriate; manually restart rounds. "
                   "Do not spam keys to increase class counts.", flush=True)
-            browser_command("record", record_path, a.record_seconds)
+            try:
+                browser_command("record", record_path, a.record_seconds)
+            except subprocess.CalledProcessError:
+                # A data-quality rejection is recoverable within the attempt
+                # budget. Do not retry crashes, browser setup, or input failures.
+                summary_path=record_path/"summary.json"
+                summary=read_json(summary_path) if summary_path.exists() else {}
+                reason=str(summary.get("error") or "")
+                if (summary.get("status")!="failed" or
+                        not (reason.startswith("Recording quality:") or
+                             reason.startswith("No aligned action labels") or
+                             reason.startswith("No recognized gameplay frames"))):
+                    raise
+                report["rejected_recordings"].append({"path":str(record_path),"error":reason})
+                print(f"Recording rejected (not used in training): {reason}",flush=True)
+                save()
+                continue
             report["recordings_added"].append(str(record_path))
             coverage = data_coverage(a.data, a.seed, a.minimum_per_class, a.min_sessions)
             report["coverage"] = coverage

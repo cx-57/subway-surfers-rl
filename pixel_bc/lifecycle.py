@@ -148,3 +148,25 @@ class GameplayProbe:
         return {"active_span_seconds":duration,"observed_gameplay_seconds":observed_seconds,
                 "distinct_fresh_fps":fps,"fresh_recognized_fraction":fraction,
                 "distinct_received_keys":keys,"passed":not errors,"errors":errors}
+
+    def recording_quality(self, now, events, demo, hz):
+        """Reject contaminated demonstrations even if earlier preflight passed."""
+        self._end(now)
+        duration = sum(max(0., end-start) for start,end in self.spans)
+        active_keys = sum(any(start-.05 <= stamp <= end+.05 for start,end in self.spans)
+                          for stamp,_ in events)
+        usable_fps = (demo or {}).get("usable",0)/max(duration,.001)
+        mapped = (demo or {}).get("mapped",0)
+        yield_fraction = min(1., mapped/max(active_keys,1))
+        fraction = self.fresh/max(self.total,1)
+        errors = []
+        if usable_fps < hz*2/3:
+            errors.append(f"usable recording rate {usable_fps:.1f} FPS (require {hz*2/3:.1f})")
+        if fraction < .9:
+            errors.append(f"only {fraction:.0%} of active-span frames were fresh recognized gameplay")
+        if not active_keys or yield_fraction < .7:
+            errors.append(f"only {mapped}/{active_keys} active key events aligned (require 70%)")
+        return {"active_span_seconds":duration,"usable_fps":usable_fps,
+                "aligned_fraction":yield_fraction,"active_keys":active_keys,
+                "mapped_keys":mapped,"fresh_recognized_fraction":fraction,
+                "passed":not errors,"errors":errors}
