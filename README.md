@@ -1,8 +1,22 @@
 # Subway Surfers RL
 
-## New paper-based pipeline (December 22)
+## YOLO controller (current path)
 
-The new development path is [pixel behavioural cloning](pixel_bc/README.md), based on the IEEE CoG 2020 end-to-end behavioural cloning architecture. It learns five actions directly from screenshots and human inputs, independently of YOLO, lane heuristics and the legacy DQN. See the guide for recording, training, live evaluation and verification limitations.
+Use the two existing trained obstacle/player YOLO checkpoints with a fresh
+visual avoidance controller and real-game no-input comparison:
+
+```bash
+git pull --ff-only
+bash runner/run.sh
+```
+
+See the [YOLO guide](runner/README.md) for the pipeline, tutorial setup,
+acceptance criteria, test evidence and limitations. This path requires no new
+training. The other experiments below remain available.
+
+## Preserved paper-based pipeline (December 22)
+
+The separate experiment is [pixel behavioural cloning](pixel_bc/README.md), based on the IEEE CoG 2020 end-to-end behavioural cloning architecture. It learns five actions directly from screenshots and human inputs, independently of YOLO, lane heuristics and the legacy DQN. See the guide for recording, training, live evaluation and verification limitations.
 
 The following sections document the preserved legacy RL experiments.
 

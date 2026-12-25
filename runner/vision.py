@@ -1,0 +1,76 @@
+"""Direct detector adapters, retaining the user's trained weights."""
+import os
+from math import isfinite
+from pathlib import Path
+
+from .policy import Box
+
+
+def boxes_from_result(result, names, shape, offset=0, minimum=.35):
+    h, w = shape[:2]
+    output = []
+    for coords, score, cls in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(),
+                                   result.boxes.cls.tolist()):
+        if not all(isfinite(v) for v in (*coords,score,cls)):
+            continue
+        kind = names[int(cls)]
+        if score < (.80 if kind == "pillar" else minimum):
+            continue
+        x1, y1, x2, y2 = coords
+        xyxy = (max(0., (x1 + offset) / w), max(0., y1 / h),
+                min(1., (x2 + offset) / w), min(1., y2 / h))
+        if xyxy[0] < xyxy[2] and xyxy[1] < xyxy[3]:
+            output.append(Box(kind, float(score), xyxy))
+    return output
+
+
+class Vision:
+    def __init__(self, root, device="auto", imgsz=640):
+        os.environ["YOLO_AUTOINSTALL"] = "false"
+        import torch
+        from ultralytics import YOLO
+        from ultralytics.utils import LOGGER
+        import logging
+
+        self.nms_failed = False
+        class Watch(logging.Filter):
+            def filter(inner, record):
+                if "NMS time limit" in record.getMessage():
+                    self.nms_failed = True
+                return True
+        self.log = LOGGER
+        self.watch = Watch()
+        self.log.addFilter(self.watch)
+        torch.set_num_threads(min(4, os.cpu_count() or 1))
+        self.device = ("mps" if torch.backends.mps.is_available() else
+                       "cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
+        self.imgsz = imgsz or (512 if self.device == "cpu" else 640)
+        root = Path(root)
+        obstacle_path, player_path = root / "models/class/best.pt", root / "models/player/best.pt"
+        if not obstacle_path.is_file() or not player_path.is_file():
+            raise FileNotFoundError("Both existing models/class/best.pt and models/player/best.pt are required")
+        self.obstacles = YOLO(str(obstacle_path))
+        self.player = YOLO(str(player_path))
+        allowed = {"train", "blocking_train", "ground_barrier", "overhead_barrier",
+                   "bush", "small_obstacle", "pillar", "ramp_train"}
+        if (not set(self.obstacles.names.values()) <= allowed
+                or not set(self.obstacles.names.values()) & {"train", "blocking_train"}
+                or set(self.player.names.values()) != {"player"}):
+            raise ValueError("Unexpected detector classes; refusing silent remapping")
+
+    def infer(self, image):
+        self.nms_failed = False
+        output = self.obstacles.predict(image, imgsz=self.imgsz, conf=.35, device=self.device,
+                                        verbose=False, max_det=30)[0]
+        obstacles = boxes_from_result(output, self.obstacles.names, image.shape)
+        w = image.shape[1]
+        left, right = int(w * .28), int(w * .72)
+        output = self.player.predict(image[:, left:right], imgsz=384, conf=.15, max_det=1,
+                                     device=self.device, verbose=False)[0]
+        players = boxes_from_result(output, self.player.names, image.shape, offset=left, minimum=.25)
+        if self.nms_failed:
+            raise RuntimeError("Detector NMS exceeded its time limit")
+        return (players[0] if players else None), obstacles
+
+    def close(self):
+        self.log.removeFilter(self.watch)

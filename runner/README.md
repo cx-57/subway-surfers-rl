@@ -1,0 +1,112 @@
+# YOLO gameplay controller
+
+This is the original object-detection route, using your already-trained
+`models/class/best.pt` and `models/player/best.pt`. No new training,
+pixel behavioral cloning, DQN checkpoint, game-state API or hidden simulator
+is necessary. The old RL and imitation-learning implementations remain intact.
+
+## Run it
+
+From the repository root on your Mac, using Python 3.10–3.12:
+
+```bash
+git pull --ff-only
+bash runner/run.sh
+```
+
+A dedicated `.venv-yolo` environment installs compatible dependencies, checks
+torchvision NMS, loads **both real local checkpoints**, installs Chromium,
+and runs unit and browser integration tests. The workflow then measures five
+real no-arrow-input rounds and ten real autonomous controller rounds.
+It uses the existing calibrated game canvas and isolated persistent browser
+profile (~/.subway-surfers-rl/pixel-bc-profile). It never accesses your personal
+Chrome profile. Leave the keyboard alone once autonomous trials begin.
+
+If the dedicated browser is new, finish the game tutorial before autonomous
+evaluation. You can do that explicitly with this manual observation command
+after setup (play normally; the controller does not send gameplay keys):
+
+```bash
+bash runner/setup.sh
+.venv-yolo/bin/python -m runner --headed --policy observe --seconds 120 --output results/yolo-manual
+bash runner/run.sh
+```
+
+If Python selection or the accelerator is a problem:
+
+```bash
+PYTHON_BIN=python3.12 YOLO_VENV=.venv-yolo312 bash runner/run.sh --device cpu
+```
+
+For an independent shorter direct autonomous trial, without the comparison:
+
+```bash
+.venv-yolo/bin/python -m runner --headed --policy reactive --episodes 5 --seconds 120 --output results/yolo-direct
+```
+
+Use a different output directory for each run. `--imgsz 640` restores the
+training-resolution detector if your computer is fast enough; the default
+is 640 on MPS/CUDA and 512 on CPU. Both sizes use the same checkpoint.
+A smaller size is a speed/accuracy trade-off, not proven better accuracy.
+
+## What's actually happening
+
+1. **Capture:** Chromium's compositor pushes real canvas screenshots with
+   timestamp metadata into an overwrite-only latest-frame slot.
+2. **Perception:** the trained obstacle YOLO identifies the seven obstacle
+   categories; the separate player YOLO localizes the runner in the center
+   crop. Neither model is retrained. Inference is warmed before starting.
+3. **Track:** associate obstacle boxes across fresh frames; estimate apparent
+   approach velocity; normalize geometry and preserve ambiguous lane sets.
+   A recently missed object remains a blocking hypothesis for up to 220 ms.
+4. **Decide:** avoid an approaching obstacle in the current lane using an
+   adjacent clear lane first. Jump over the compatible low barriers or roll
+   under an overhead barrier only when lateral alternatives are occupied.
+   Trains/ramp trains are treated as blocking conservatively. No unsupported
+   collision physics, reward hacks or unconditional key spam.
+5. **Verify input:** reject stale observations and changed HUDs; wait to see
+   lateral displacement before issuing another lane change. Check that every
+   issued gameplay arrow actually reaches the game iframe, and that no
+   unexpected manual arrows contaminate autonomous trials.
+6. **Evaluate:** count only recognized terminal rounds. The comparison passes
+   if the learned perception + deterministic controller beats no-input
+   median and reaches at least 10 observed seconds median on the ten requested
+   controller rounds. A partial round is reported separately rather than
+   counted as a death. This target is not a promised outcome.
+
+Noop and controller use the identical detector/capture pipeline. Any trial
+with insufficient fresh data is invalid: at least 8 usable decisions/sec,
+90% fresh recognized HUD observations, 90% decisions delivered within 200 ms,
+and p95 input completion age at most 250 ms, with all key events accounted for.
+The workflow exits 0 only if the gameplay target is met, 1 for infrastructure/
+quality failure, and 2 for incomplete or below-target controller behavior.
+
+Results live in a short `results/yolo-*/` directory: `workflow.json`,
+per-run `summary.json`, per-frame decisions/boxes/timings, and end screenshots.
+Inspect the exact error in the summary if a trial fails. The old model and
+calibrated templates stay unchanged. Game updates/skins, camera displacement,
+roof travel, detector occlusion and false positives can still affect physical
+lane estimates. The controller cannot guarantee perfect survival.
+
+## Reproducible verification
+
+```bash
+.venv-yolo/bin/python -m runner.check
+PYTHONPATH=. .venv-yolo/bin/python -m unittest discover -s tests -p test_yolo_runner.py -v
+PYTHONPATH=. .venv-yolo/bin/python tests/smoke_yolo_runner.py
+.venv-yolo/bin/python -m runner.replay /path/to/your-recording.mp4 --device cpu --imgsz 512 --output results/yolo-replay
+```
+
+The unit tests include the six existing reviewed lane-development cases,
+one-to-one tracking, brief missed detections, action/cooldown decisions, stale
+capture, key integrity, and acceptance rules. The Chromium smoke test uses
+abstract colors and a stub detector, verifies all four real trusted key
+directions, auto-start/restart, a no-input comparison and rejection of slow
+capture. It does **not** measure game performance.
+
+The actual weighted models were loaded and replayed on 108 frames from a
+saved real-game recording; the player was detected on 106 frames, with
+104 provisional lane observations. This is a detection-coverage measurement,
+not accuracy. CPU two-model median/p95 inference was approximately 49/95 ms
+at 512 pixels in the test environment. No real autonomous game score on the
+user's Mac was measured.

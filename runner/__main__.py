@@ -1,0 +1,264 @@
+"""Live YOLO perception -> reactive obstacle avoidance on the authorized game."""
+import argparse
+import asyncio
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+import json
+import math
+from pathlib import Path
+from statistics import median
+from time import monotonic
+
+import cv2
+import numpy as np
+
+from pixel_bc.browser import Browser
+from pixel_bc.lifecycle import EpisodeClock, FrameSampler, GameplayProbe, menu_command, verified_dispatches
+from pixel_bc.ui import UI
+from .policy import Controller, KEYS
+
+ROOT = Path(__file__).resolve().parents[1]
+MAX_AGE = .20
+
+
+def arguments(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--game-url", default="https://poki.com/en/g/subway-surfers")
+    p.add_argument("--canvas-url", default=".gdn.poki.com/")
+    p.add_argument("--config", type=Path, default=ROOT/"config/rl.headless.json")
+    p.add_argument("--viewport", type=int, nargs=2, default=(1428,886))
+    p.add_argument("--fullscreen-button", default="Fullscreen")
+    p.add_argument("--headed", action="store_true")
+    p.add_argument("--executable")
+    p.add_argument("--proxy")
+    session = p.add_mutually_exclusive_group()
+    session.add_argument("--storage-state")
+    session.add_argument("--profile", type=Path)
+    session.add_argument("--ephemeral", action="store_true")
+    p.add_argument("--device", choices=["auto","cpu","mps","cuda"], default="auto")
+    p.add_argument("--imgsz", type=int, default=0, help="0: 640 accelerator, 512 CPU")
+    p.add_argument("--policy", choices=["reactive","noop","observe"], default="reactive")
+    p.add_argument("--episodes", type=int, default=10)
+    p.add_argument("--seconds", type=float, default=300)
+    p.add_argument("--hz", type=float, default=15)
+    p.add_argument("--min-hz", type=float, default=8)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--manual-start", action="store_true")
+    a = p.parse_args(argv)
+    if a.policy=="observe":
+        a.manual_start = a.headed = True
+    if a.manual_start and not a.headed:
+        p.error("--manual-start requires --headed")
+    if not a.profile and not a.storage_state and not a.ephemeral:
+        a.profile = Path.home()/".subway-surfers-rl"/"pixel-bc-profile"
+    if not (a.episodes>=1 and math.isfinite(a.seconds) and a.seconds>0
+            and 1<=a.min_hz<=a.hz<=25 and (a.imgsz==0 or a.imgsz>=320 and a.imgsz%32==0)):
+        p.error("Invalid run budget or resolution (imgsz must be a multiple of 32)")
+    if not a.game_url.startswith("https://"):
+        p.error("An authorized HTTPS game URL is required")
+    return a
+
+
+def stats(values):
+    return {"n":len(values),"median":median(values) if values else None,
+            "p95":sorted(values)[round((len(values)-1)*.95)] if values else None}
+
+
+def quality(probe, now, ages, inference, verified, issued, events, minimum, action_ages=()):
+    probe._end(now)
+    duration = sum(max(0.,end-start) for start,end in probe.spans)
+    hz = len(ages)/max(duration,.001)
+    fresh_fraction = probe.fresh/max(probe.total,1)
+    accurate = verified==issued and len(events)==issued
+    fresh_decision_fraction=len(ages)/max(len(inference),1) if inference else 1.
+    action_p95=stats(action_ages)["p95"]
+    errors = []
+    if hz<minimum:
+        errors.append(f"usable decision rate {hz:.1f} Hz < {minimum:g} Hz")
+    if fresh_fraction<.9:
+        errors.append(f"fresh HUD fraction {fresh_fraction:.0%} < 90%")
+    if fresh_decision_fraction<.9:
+        errors.append(f"only {fresh_decision_fraction:.0%} decisions completed within 200 ms")
+    if action_p95 is not None and action_p95>250:
+        errors.append(f"p95 action completion age {action_p95:.0f} ms > 250 ms")
+    if not accurate:
+        errors.append(f"iframe received {len(events)} arrow events; matched {verified}/{issued}")
+    return {"active_span_seconds":duration,"decision_hz":hz,"capture_fps":probe.distinct/max(duration,.001),
+            "fresh_hud_fraction":fresh_fraction,"fresh_decision_fraction":fresh_decision_fraction,
+            "p95_action_completion_age_ms":action_p95,"verified_actions":verified,"issued_actions":issued,
+            "input_integrity":accurate,"passed":not errors,"errors":errors}
+
+
+async def run(a, browser_factory=Browser, vision_factory=None):
+    if vision_factory is None:
+        from .vision import Vision
+        vision_factory=Vision
+    a.output.mkdir(parents=True,exist_ok=False)
+    browser=vision=None
+    worker=ThreadPoolExecutor(max_workers=1)
+    loop=asyncio.get_running_loop()
+    controller=Controller()
+    counts=Counter()
+    ages, inference, capture, dispatch, action_ages=[],[],[],[],[]
+    events, sent=[],[]
+    clock=EpisodeClock()
+    probe=GameplayProbe()
+    sampler=FrameSampler(a.hz)
+    status,error="running",None
+    start=None
+    seq=0
+    last_menu=-100.
+    last_menu_state=None
+    was_active=False
+    with (a.output/"frames.jsonl").open("w",buffering=1) as log:
+        try:
+            ui=UI(a.config)
+            browser=browser_factory(a,ui.config)
+            vision=await loop.run_in_executor(worker,vision_factory,ROOT,a.device,a.imgsz)
+            region=ui.config["region"]
+            blank=np.zeros((region["height"],region["width"],3),np.uint8)
+            await loop.run_in_executor(worker,vision.infer,blank)
+            print(f"Both YOLO models warmed on {vision.device} at {vision.imgsz}px.",flush=True)
+            await browser.open(lambda t,key:events.append((t,key)))
+            start=monotonic()
+            deadline=start+a.seconds
+            print("Canvas ready. "+("Play manually; suggestions only." if a.policy=="observe" else
+                  "Autonomous: do not press arrow keys. Complete tutorial manually before using this mode."),flush=True)
+            while monotonic()<deadline and len(clock.completed)<a.episodes:
+                try:
+                    f=await browser.latest.get(seq,timeout=min(3,max(.01,deadline-monotonic())))
+                except asyncio.TimeoutError:
+                    if monotonic()>=deadline:
+                        break
+                    counts["capture_timeout"]+=1
+                    probe.observe("stale_capture",None,monotonic())
+                    clock.gap()
+                    sampler.reset()
+                    controller.reset()
+                    was_active=False
+                    continue
+                seq=f.seq
+                if f.stamp<start:
+                    continue
+                now=monotonic()
+                capture.append((f.captured-f.stamp)*1000)
+                if now-f.stamp>MAX_AGE:
+                    counts["stale_capture"]+=1
+                    probe.observe("stale_capture",f.digest,now)
+                    clock.gap()
+                    controller.reset()
+                    sampler.reset()
+                    was_active=False
+                    continue
+                state,scores=ui.classify(f.image)
+                counts[state]+=1
+                probe.observe(state,f.digest,now)
+                ended=clock.update(state,f.stamp)
+                row={"seq":seq,"timestamp":f.stamp,"state":state,"scores":scores,"capture_ms":capture[-1]}
+                if state!="gameplay_ui":
+                    if was_active:
+                        controller.reset()
+                        sampler.reset()
+                        was_active=False
+                    if ended:
+                        number=len(clock.completed)
+                        cv2.imwrite(str(a.output/f"end-{number:02}.jpg"),f.image)
+                        print(f"Round {number}: {clock.completed[-1]:.2f}s observed",flush=True)
+                    if not a.manual_start and len(clock.completed)<a.episodes and (state!=last_menu_state or now-last_menu>1):
+                        cmd=menu_command(state,ui.config)
+                        latest=browser.latest.frame
+                        if cmd and latest and monotonic()-latest.stamp<=MAX_AGE and ui.classify(latest.image)[0]==state:
+                            if cmd["type"]=="click":
+                                await browser.click(cmd)
+                            else:
+                                await browser.press(cmd["key"])
+                            last_menu,last_menu_state=monotonic(),state
+                            row["menu"]=cmd
+                    log.write(json.dumps(row)+"\n")
+                    continue
+                last_menu_state=None
+                was_active=True
+                if not sampler.accept(f.stamp,f.digest):
+                    continue
+                tick=monotonic()
+                player,boxes=await loop.run_in_executor(worker,vision.infer,f.image)
+                ready=monotonic()
+                inference.append((ready-tick)*1000)
+                decision=controller.decide(f.stamp,ready,player,boxes)
+                age=ready-f.stamp
+                if age<=MAX_AGE:
+                    ages.append(age*1000)
+                else:
+                    counts["stale_decision"]+=1
+                counts["player_detected"]+=player is not None
+                counts["lane_known"]+=decision.lane is not None
+                counts["decisions"]+=1
+                action=decision.action if a.policy=="reactive" else "noop"
+                if action!="noop":
+                    latest=browser.latest.frame
+                    # A newer menu/crash frame always vetoes a decision. A stale
+                    # detector result cannot be rescued by a fresher unrelated frame.
+                    if (monotonic()-f.stamp>MAX_AGE or not latest
+                            or monotonic()-latest.stamp>MAX_AGE
+                            or ui.classify(latest.image)[0]!="gameplay_ui"):
+                        action="noop"
+                        counts["vetoed_action"]+=1
+                    else:
+                        key=KEYS[action]
+                        issued=monotonic()
+                        await browser.press(key)
+                        done=monotonic()
+                        sent.append((issued,done,key))
+                        dispatch.append((done-issued)*1000)
+                        action_ages.append((done-f.stamp)*1000)
+                        controller.issued(decision,done)
+                counts[action]+=1
+                row.update(action=action,decision=asdict(decision),
+                           player=asdict(player) if player else None,obstacles=[asdict(b) for b in boxes],
+                           inference_ms=inference[-1],decision_age_ms=age*1000)
+                log.write(json.dumps(row)+"\n")
+            status="finished"
+        except (Exception,asyncio.CancelledError) as exc:
+            status,error="failed",f"{type(exc).__name__}: {exc}"
+            if browser and browser.page:
+                try:
+                    await browser.page.screenshot(path=str(a.output/"failure.png"),timeout=2500)
+                except Exception:
+                    pass
+        finally:
+            stopped=monotonic()
+            if browser:
+                try:
+                    await browser.close()
+                except Exception as exc:
+                    status,error="failed",error or f"Browser shutdown: {exc}"
+            if vision:
+                try:
+                    await loop.run_in_executor(worker,vision.close)
+                except Exception as exc:
+                    status,error="failed",error or f"Detector shutdown: {exc}"
+            worker.shutdown(wait=True)
+            verified=verified_dispatches(sent,events)
+            check=quality(probe,stopped,ages,inference,verified,len(sent),events if a.policy!="observe" else [],a.min_hz,action_ages)
+            if status=="finished" and not check["passed"]:
+                status,error="failed","Quality gate: "+"; ".join(check["errors"])
+            if status=="finished" and a.policy=="reactive" and not verified:
+                status,error="target_not_met","No verified non-noop gameplay input"
+            if status=="finished" and a.policy!="observe" and len(clock.completed)<a.episodes:
+                status,error="incomplete","Round/time budget ended; partial rounds are not deaths"
+            summary={"status":status,"error":error,"policy":a.policy,"device":getattr(vision,"device",None),
+                     "imgsz":getattr(vision,"imgsz",None),"counts":dict(counts),
+                     "completed_episode_observed_seconds":clock.completed,
+                     "median_completed_seconds":median(clock.completed) if clock.completed else None,
+                     "partial_observed_seconds":clock.observed,"interrupted_seconds":clock.interrupted,
+                     "episode_target":a.episodes,"quality":check,"capture_ms":stats(capture),
+                     "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
+                     "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0}
+            (a.output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
+            print(json.dumps(summary,indent=2),flush=True)
+    return 0 if status=="finished" else 2 if status in ("incomplete","target_not_met") else 1
+
+
+if __name__=="__main__":
+    raise SystemExit(asyncio.run(run(arguments())))

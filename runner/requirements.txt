@@ -1,0 +1,7 @@
+# Isolated from legacy RL; PyTorch and torchvision must use matching builds.
+numpy>=1.26,<2
+opencv-python>=4.8,<4.12
+torch>=2.2,<3
+torchvision>=0.17,<1
+ultralytics==8.4.216
+playwright>=1.51,<2

@@ -47,3 +47,7 @@ config/rl.local*.png
 data/bc/
 results/bc-*/
 .venv-bc/
+
+# Isolated YOLO runtime and local evaluation output
+.venv-yolo*/
+results/yolo-*/
