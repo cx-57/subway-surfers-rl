@@ -110,3 +110,24 @@ saved real-game recording; the player was detected on 106 frames, with
 not accuracy. CPU two-model median/p95 inference was approximately 49/95 ms
 at 512 pixels in the test environment. No real autonomous game score on the
 user's Mac was measured.
+
+### Live transport diagnosis (December 25)
+
+A real game launch initially failed on a persistent 800×600 compositor
+surface despite fullscreen CSS dimensions of 1428×886. The headless
+browser now explicitly matches its native window to the configured
+viewport. Incorrect-size frames invalidate the last observation and are
+discarded; persistent mismatch still fails, rather than processing
+miscalibrated coordinates. The browser also disables service workers
+for reproducible capture and route handling. Each run records
+`geometry_drops` and a last calibrated screenshot for failure diagnosis.
+
+With the fix, the actual North Pole map opened and received gameplay
+input. A diagnostic run on a separately calibrated 960×554 canvas
+(960×618 viewport, local test config) verified all seven of seven
+issued gameplay arrows. The CPU/software-rendered environment achieved
+5.5 usable decisions/sec and 327 ms p95 action completion age; it did
+**not** pass the existing 8 Hz / 250 ms acceptance gates, and no completed
+successful autonomous survival trial was established. The experimental
+smaller viewport and UI threshold were not made production defaults.
+No detector weights were changed.

@@ -230,6 +230,14 @@ async def run(a, browser_factory=Browser, vision_factory=None):
             stopped=monotonic()
             if browser:
                 try:
+                    # Preserve the latest calibrated observation even for a
+                    # quality-gate failure or an unrecognized restart screen.
+                    if browser.latest.frame is not None:
+                        if not cv2.imwrite(str(a.output/"last.jpg"),browser.latest.frame.image):
+                            counts["snapshot_error"]+=1
+                except Exception:
+                    counts["snapshot_error"]+=1
+                try:
                     await browser.close()
                 except Exception as exc:
                     status,error="failed",error or f"Browser shutdown: {exc}"
@@ -254,7 +262,8 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                      "partial_observed_seconds":clock.observed,"interrupted_seconds":clock.interrupted,
                      "episode_target":a.episodes,"quality":check,"capture_ms":stats(capture),
                      "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
-                     "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0}
+                     "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0,
+                     "geometry_drops":getattr(browser,"geometry_drops",0)}
             (a.output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
             print(json.dumps(summary,indent=2),flush=True)
     return 0 if status=="finished" else 2 if status in ("incomplete","target_not_met") else 1

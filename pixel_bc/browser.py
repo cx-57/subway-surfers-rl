@@ -56,6 +56,9 @@ class Browser:
         self.latest = Latest()
         self.playwright = self.browser = self.context = self.page = None
         self.pending = set()
+        self.last_seen_stamp = None
+        self.invalid_geometry_since = None
+        self.geometry_drops = 0
         region = config["region"]
         self.clip = {"x": region["left"], "y": region["top"],
                      "width": region["width"], "height": region["height"], "scale": 1}
@@ -63,15 +66,18 @@ class Browser:
     async def open(self, on_key=None):
         from playwright.async_api import async_playwright, TimeoutError as PlaywrightTimeout
         self.playwright = await async_playwright().start()
+        width, height = self.args.viewport
         options = dict(headless=not self.args.headed, args=["--disable-dev-shm-usage", "--disable-background-networking", "--disable-sync"])
+        if not self.args.headed:
+            # Align native headless surface with the emulated viewport.
+            options["args"].append(f"--window-size={width},{height}")
         if self.args.executable:
             options["executable_path"] = self.args.executable
         else:
             options["channel"] = "chromium"
         if self.args.proxy:
             options["proxy"] = {"server": self.args.proxy}
-        width, height = self.args.viewport
-        context_args = dict(viewport={"width": width, "height": height}, device_scale_factor=1)
+        context_args = dict(viewport={"width": width, "height": height}, device_scale_factor=1, service_workers="block")
         profile = getattr(self.args, "profile", None)
         if profile:
             # Dedicated project profile: never attach to the user's personal Chrome.
@@ -159,8 +165,9 @@ class Browser:
             # The timestamp is the browser's actual compositor time, not our receive time.
             if not np.isfinite(stamp) or stamp > received + .05:
                 raise RuntimeError("Invalid compositor timestamp")
-            if self.latest.frame is not None and stamp <= self.latest.frame.stamp:
+            if self.last_seen_stamp is not None and stamp <= self.last_seen_stamp:
                 return
+            self.last_seen_stamp = stamp
             width, height = self.args.viewport
             if (abs(metadata["deviceWidth"]-width) > .5 or
                     abs(metadata["deviceHeight"]-height) > .5 or
@@ -168,20 +175,23 @@ class Browser:
                     abs(metadata.get("offsetTop", 0)) > .5 or
                     abs(metadata.get("scrollOffsetX", 0)) > .5 or
                     abs(metadata.get("scrollOffsetY", 0)) > .5):
-                raise RuntimeError(f"Screencast geometry changed: {metadata}")
+                self.reject_geometry(received, f"Screencast geometry changed: {metadata}")
+                return
             raw = base64.b64decode(payload["data"])
             image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
             if image is None:
                 raise RuntimeError("Invalid screencast image")
             h, w = image.shape[:2]
             if abs(w/width-h/height) > .005:
-                raise RuntimeError(f"Screencast aspect ratio changed: {w}x{h} vs {width}x{height}")
+                self.reject_geometry(received, f"Screencast aspect ratio changed: {w}x{h} vs {width}x{height}")
+                return
             x1, y1 = round(self.clip["x"]*w/width), round(self.clip["y"]*h/height)
             x2 = round((self.clip["x"]+self.clip["width"])*w/width)
             y2 = round((self.clip["y"]+self.clip["height"])*h/height)
             image = np.ascontiguousarray(image[y1:y2,x1:x2])
             if not image.size or x2>w or y2>h:
                 raise RuntimeError("Invalid screencast crop")
+            self.invalid_geometry_since = None
             self.seq += 1
             digest = blake2b(memoryview(image), digest_size=12).digest()
             self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest))
@@ -190,6 +200,18 @@ class Browser:
         except Exception as exc:
             self.latest.error = exc
             self.latest.event.set()
+
+    def reject_geometry(self, received, reason):
+        # Chromium can deliver a transient default-sized surface during a
+        # fullscreen/compositor change. Never consume it or keep an old frame
+        # available for input. Resume only on a newer calibrated observation.
+        self.latest.frame = None
+        self.latest.event.set()
+        self.geometry_drops += 1
+        if self.invalid_geometry_since is None:
+            self.invalid_geometry_since = received
+        elif received-self.invalid_geometry_since > 2.0:
+            raise RuntimeError(reason)
 
     async def press(self, key):
         try:

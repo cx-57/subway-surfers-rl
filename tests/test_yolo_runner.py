@@ -129,6 +129,41 @@ class TestLatest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.TimeoutError):
             await q.get(after=2, timeout=.01)
 
+    async def test_transient_compositor_resize_recovers_without_using_bad_frame(self):
+        import base64
+        from time import time, monotonic
+        from types import SimpleNamespace
+        import cv2
+        import numpy as np
+        from pixel_bc.browser import Browser
+        class CDP:
+            async def send(self,*args):
+                return {}
+        b=Browser(SimpleNamespace(viewport=(320,240)),{"region":{"left":0,"top":0,"width":320,"height":240}})
+        b.cdp=CDP()
+        b.seq=0
+        image=cv2.imencode(".jpg",np.zeros((240,320,3),np.uint8))[1].tobytes()
+        def payload(width,height,stamp):
+            return {"sessionId":1,"data":base64.b64encode(image).decode(),
+                    "metadata":{"deviceWidth":width,"deviceHeight":height,"timestamp":stamp,
+                                "pageScaleFactor":1,"offsetTop":0,"scrollOffsetX":0,"scrollOffsetY":0}}
+        t=time()-.1
+        await b.accept_screencast(payload(320,240,t))
+        self.assertIsNotNone(b.latest.frame)
+        await b.accept_screencast(payload(800,600,t+.01))
+        self.assertIsNone(b.latest.frame, "wrong geometry must invalidate the old frame")
+        self.assertIsNone(b.latest.error, "transient geometry must not crash")
+        # An out-of-order old frame cannot resurrect outdated geometry.
+        await b.accept_screencast(payload(320,240,t+.005))
+        self.assertIsNone(b.latest.frame)
+        await b.accept_screencast(payload(320,240,t+.02))
+        self.assertEqual(b.latest.frame.seq,2)
+        self.assertIsNone(b.latest.error)
+        await b.accept_screencast(payload(800,600,t+.03))
+        b.invalid_geometry_since=monotonic()-3
+        await b.accept_screencast(payload(800,600,t+.04))
+        self.assertIsNotNone(b.latest.error, "persistent invalid geometry must still fail")
+
     async def test_capture_error(self):
         q = Latest()
         q.error = ValueError("capture failed")
