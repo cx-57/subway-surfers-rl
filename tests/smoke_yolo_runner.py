@@ -51,11 +51,12 @@ def fixture(slow):
     }});
     function tick(){{
       const age=performance.now()-t;
-      if(state==='gameplay_ui'&&age>(answered?1500:720))setState('game_over');
+      if(state==='gameplay_ui'&&age>(answered?1500:720))setState('fade');
+      else if(state==='fade'&&age>420)setState('game_over');
       else if(state==='game_over'&&age>230){{round++;setState('restart_ui')}}
       ctx.fillStyle='#101010';ctx.fillRect(0,0,c.width,c.height);
       ctx.fillStyle='hsl('+(i++%360)+',100%,50%)';ctx.fillRect(0,540,c.width,250);
-      const x=markers[state];
+      const x=markers[state]??-100;
       for(let a=0;a<6;a++){{ctx.fillStyle=a%2?'#e0e0e0':'#202020';ctx.fillRect(x+a*8,20,8,32)}}
       if(state==='gameplay_ui'){{
         ctx.fillStyle=['#fa1414','#14fa14','#1414fa','#fafa14'][round%4];
@@ -113,9 +114,9 @@ async def smoke(executable, dqn=False):
             code=await run(args,browser_factory=FixtureBrowser,vision_factory=FixtureVision)
             return code,json.loads((args.output/"summary.json").read_text())
         code,b=await trial("noop")
-        assert code==0,b
+        assert code==0 and b["confirmed_fades"]==4,b
         code,r=await trial("reactive")
-        assert code==0,r
+        assert code==0 and r["confirmed_fades"]==4,r
         assert r["median_completed_seconds"]>b["median_completed_seconds"]+.3,(r,b)
         assert all(r["counts"].get(a,0)>=1 for a in ("left","right","jump","roll")),r
         assert r["quality"]["verified_actions"]==r["quality"]["issued_actions"],r
@@ -125,6 +126,16 @@ async def smoke(executable, dqn=False):
             # disposable checkpoint. Never mix fixture data with real runs.
             code,t=await trial("train-dqn",episodes=12,seconds=40,model=None,replay=None,seed=7)
             assert code==0 and t["dqn"]["updates"]>0 and t["dqn"]["terminal_transitions"]>0,t
+            # Replay the learned policy unmodified, even if it learned only
+            # noop. In that case the runner must report a missed target.
+            code,learned=await trial("dqn",episodes=1,model=Path(t["model"]),replay=None,seed=0)
+            assert learned["quality"]["passed"] and learned["dqn"]["updates"]==0,learned
+            assert learned["dqn"]["steps"]==t["dqn"]["steps"],learned
+            assert len(learned["completed_episode_observed_seconds"])==1,learned
+            if learned["quality"]["verified_actions"]:
+                assert code==0 and learned["status"]=="finished",learned
+            else:
+                assert code==2 and learned["status"]=="target_not_met",learned
             from runner.dqn import DQNController
             import torch
             policy=DQNController(False,Path(t["model"]))

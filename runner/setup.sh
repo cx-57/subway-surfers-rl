@@ -23,8 +23,17 @@ else
 fi
 "$PY" -m pip check
 "$PY" -c 'import torch,torchvision; print(torchvision.ops.nms(torch.tensor([[0.,0.,1.,1.]]),torch.ones(1),.5))'
-"$PY" -m playwright install chromium
+if [[ -n "${YOLO_BROWSER:-}" ]]; then
+  if [[ ! -f "$YOLO_BROWSER" || ! -x "$YOLO_BROWSER" ]]; then
+    echo "Cannot execute browser: $YOLO_BROWSER" >&2
+    exit 1
+  fi
+  set -- "$@" --executable "$YOLO_BROWSER"
+else
+  "$PY" -m playwright install chromium
+fi
+"$PY" -m unittest discover -s tests -p 'test_yolo_rounds.py' -v
 "$PY" -m unittest discover -s tests -p 'test_yolo_runner.py' -v
 # Real local weights, not downloading or retraining.
-"$PY" -m runner.check --device cpu
+"$PY" -m runner.check --device "${YOLO_CHECK_DEVICE:-auto}" --imgsz "${YOLO_CHECK_SIZE:-0}"
 PYTHONPATH=. "$PY" tests/smoke_yolo_runner.py "$@"

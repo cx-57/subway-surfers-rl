@@ -68,11 +68,13 @@ def main(argv=None):
         tmp.write_text(json.dumps(report,indent=2)+"\n")
         tmp.replace(path)
     save()
-    def trial(policy,count,model=None):
+    def trial(policy,count,model=None,prepare=False):
         seconds=a.train_seconds if policy=="train-dqn" else a.seconds
         dest=output/policy
         cmd=[sys.executable,"-m","runner","--policy",policy,"--episodes",str(count),
              "--seconds",str(seconds),"--device",a.device,"--imgsz",str(a.imgsz),"--output",str(dest)]
+        if prepare:
+            cmd.append("--prepare-tutorial")
         if model:
             cmd.extend(["--model",str(model)])
         if policy=="train-dqn":
@@ -95,10 +97,17 @@ def main(argv=None):
             raise RuntimeError(f"{policy} exited {result.returncode} despite finished summary")
         return summary
     try:
-        report["baseline"]=trial("noop",a.baseline_episodes)
+        baseline=trial("noop",a.baseline_episodes,prepare=True)
+        if baseline["status"]=="tutorial_completed":
+            report["tutorial"]=baseline
+            (output/"noop").rename(output/"tutorial")
+            save()
+            print("Tutorial complete. Starting a clean no-input baseline.",flush=True)
+            baseline=trial("noop",a.baseline_episodes)
+        report["baseline"]=baseline
         save()
         if report["baseline"]["status"]!="finished" or not report["baseline"]["quality"]["passed"]:
-            raise RuntimeError("No-input baseline failed; inspect noop/summary.json and the dedicated game profile.")
+            raise RuntimeError(baseline.get("error") or "No-input baseline failed; inspect noop/summary.json")
         model=a.model
         if a.policy=="dqn" and model is None:
             report["stage"]="train-dqn"

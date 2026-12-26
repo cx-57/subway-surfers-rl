@@ -60,6 +60,22 @@ class TestDQN(unittest.TestCase):
         with TemporaryDirectory() as tmp, self.assertRaises(ValueError):
             agent.publish(tmp)
 
+    def test_delayed_confirmation_never_rewards_the_animation(self):
+        from runner.rounds import RoundProbe
+        agent = DQNController(True)
+        probe = RoundProbe(15.)
+        probe.frame("gameplay_ui", b"frame", 1., 1.)
+        step(agent, 1.)
+        for i in range(120):
+            stamp = 1.1 + i/10
+            probe.frame("unknown", b"fade", stamp, stamp)
+            agent.uncertain = True
+        end = probe.frame("terminal_0", b"end", 13.1, 13.1)
+        agent.end_round(end, True)
+        self.assertEqual(agent.transitions, 1)
+        self.assertEqual(agent.deaths, 1)
+        self.assertAlmostEqual(float(agent.model.replay_buffer.rewards[0, 0]), -.9, places=5)
+
     def test_train_save_reload_resume_and_greedy_evaluation(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -98,6 +114,29 @@ class TestDQN(unittest.TestCase):
             with self.assertRaises(ValueError):
                 DQNController(False, model=path)
 
+    def test_setup_is_discarded_before_baseline(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "results"
+            calls = []
+            def trial(cmd, check):
+                policy = cmd[cmd.index("--policy")+1]
+                prepare = "--prepare-tutorial" in cmd
+                calls.append((policy, prepare))
+                dest = Path(cmd[cmd.index("--output")+1])
+                dest.mkdir()
+                if prepare:
+                    report = dict(status="tutorial_completed", policy="tutorial", verified_keys=["ArrowUp"])
+                else:
+                    report = dict(status="finished",quality=dict(passed=True,verified_actions=int(policy!="noop")),
+                                  median_completed_seconds=12 if policy=="reactive" else 3)
+                (dest / "summary.json").write_text(json.dumps(report))
+                return SimpleNamespace(returncode=0)
+            with patch("runner.workflow.subprocess.run", side_effect=trial), patch("builtins.print"):
+                self.assertEqual(main(["--output",str(root)]), 0)
+            self.assertEqual(calls, [("noop", True), ("noop", False), ("reactive", False)])
+            self.assertTrue((root / "tutorial/summary.json").exists())
+            self.assertEqual(json.loads((root / "workflow.json").read_text())["baseline"]["quality"]["verified_actions"], 0)
+
     def test_workflow_keeps_evaluation_separate(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "results"
@@ -115,7 +154,7 @@ class TestDQN(unittest.TestCase):
                     self.assertEqual(cmd[cmd.index("--model")+1], str(root / "train-dqn/dqn.zip"))
                 (dest / "summary.json").write_text(json.dumps(report))
                 return SimpleNamespace(returncode=0)
-            with patch("runner.workflow.subprocess.run", side_effect=trial):
+            with patch("runner.workflow.subprocess.run", side_effect=trial), patch("builtins.print"):
                 self.assertEqual(main(["--policy","dqn","--output",str(root)]), 0)
             self.assertEqual(calls, ["noop", "train-dqn", "dqn"])
 

@@ -22,15 +22,30 @@ It uses the existing calibrated game canvas and isolated persistent browser
 profile (~/.subway-surfers-rl/pixel-bc-profile). It never accesses your personal
 Chrome profile. Leave the keyboard alone once autonomous trials begin.
 
-If the dedicated browser is new, finish the game tutorial before autonomous
-evaluation. You can do that explicitly with this manual observation command
-after setup (play normally; the controller does not send gameplay keys):
+On a new profile, the workflow watches for the calibrated tutorial prompts.
+It follows only recognized prompts, checks the arrows reached the game, and
+waits for results before moving that session to `tutorial/`. A fresh process
+measures the no-input baseline. If the game does not save tutorial progress or the prompts change,
+complete it manually in the same dedicated profile. Use this fallback and
+play normally until you see the results screen:
 
 ```bash
 bash runner/setup.sh
 .venv-yolo/bin/python -m runner --headed --policy observe --seconds 120 --output results/yolo-manual
-bash runner/run.sh
+bash runner/run.sh --policy dqn
 ```
+
+To check the installation, both models, checkpoint reload and the offline
+Chromium control fixture without opening the game:
+
+```bash
+bash runner/run.sh --policy dqn --check-only
+```
+
+To use an existing compatible Chrome installation instead of downloading
+Chromium, append `--executable "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
+The checks use the requested device, image size and browser binary.
+Use the same executable for manual setup and gameplay.
 
 If Python selection or the accelerator is a problem:
 
@@ -51,7 +66,7 @@ A smaller size is a speed/accuracy trade-off, not proven better accuracy.
 
 ## Train and evaluate the DQN
 
-After clearing the tutorial in the dedicated profile, run:
+From the repository root, run:
 
 ```bash
 bash runner/run.sh --policy dqn --output results/yolo-first
@@ -84,7 +99,12 @@ The DQN selects noop, left, right, jump or roll. It uses the existing CPU
 from 1.0 to 0.05 over 10,000 transitions. Each reward is elapsed observed
 seconds minus 1 on terminal. An action needs a later observation within
 250 ms of the source frame. Vetoes, stale frames and missing HUDs interrupt
-the sequence. The learner processes eligible transitions between rounds,
+the sequence. If a continuous fade leads to a confirmed end screen within
+the configured grace period, the first missing HUD frame marks the end
+of gameplay. The 250 ms transition limit still applies at that boundary.
+The fade earns no survival reward. A recovery, stale capture, gap over
+250 ms or missing confirmation cannot qualify as a confirmed fade.
+The learner processes eligible transitions between rounds,
 after matching input events and observing a timely terminal. Updates start
 at 64 transitions and run every fourth step. Target weights sync every 500.
 The detector weights remain fixed. This runner uses one browser.
@@ -151,7 +171,7 @@ abstract colors and a stub detector, verifies all four real trusted key
 directions, auto-start/restart, a no-input comparison and rejection of slow
 capture. It does **not** measure game performance.
 
-The actual weighted models were loaded and replayed on 108 frames from a
+Both original models were loaded and replayed on 108 frames from a
 saved real-game recording; the player was detected on 106 frames, with
 104 provisional lane observations. This is a detection-coverage measurement,
 not accuracy. CPU two-model median/p95 inference was approximately 49/95 ms
@@ -178,3 +198,20 @@ issued gameplay arrows. The CPU/software-rendered environment achieved
 successful autonomous survival trial was established. The experimental
 smaller viewport and UI threshold were not made production defaults.
 No detector weights were changed.
+
+### Live checks on December 26
+
+On a fresh profile, closing Chromium at the tutorial completion banner
+caused the tutorial to repeat. Waiting for the results screen fixed that
+in a live restart test. All ten tutorial arrows in that test were verified.
+The next launch reached a normal no-input round, and the runner confirmed
+the end screen after the HUD disappeared. The pulsing continue prompt
+also needed a second comparison on verified high-score screens. The
+banner alone never authorizes a key.
+
+On this software-rendered Linux browser, the first no-input round at
+384 pixels produced 4.9 usable decisions per second. That fails the 8 Hz
+requirement. A successful installation test does not establish that the
+machine can run the live game at the required speed. Check `capture_fps`,
+`decision_hz`, and `inference_ms` in the trial summary. When capture itself
+falls below 8 FPS, reducing detector resolution alone may not be enough.

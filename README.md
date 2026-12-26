@@ -10,8 +10,8 @@ bash runner/run.sh --policy dqn
 
 This checks both original detectors, measures a no-input baseline, trains
 the existing prioritized Double DQN learner on live observations, then
-reloads and evaluates the policy without exploration. Complete the tutorial
-in the dedicated browser profile first. See the [YOLO guide](runner/README.md)
+reloads and evaluates the policy without exploration. On a fresh profile the runner
+tries to finish the tutorial before collecting any rounds. See the [YOLO guide](runner/README.md)
 for checkpoint reuse, timing requirements and limitations.
 
 ## Reactive YOLO controller

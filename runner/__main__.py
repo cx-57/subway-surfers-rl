@@ -14,9 +14,9 @@ import cv2
 import numpy as np
 
 from pixel_bc.browser import Browser
-from pixel_bc.lifecycle import EpisodeClock, FrameSampler, GameplayProbe, menu_command, verified_dispatches
-from pixel_bc.ui import UI
+from pixel_bc.lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
 from .policy import Controller, KEYS
+from .rounds import RoundProbe, RunnerUI, Tutorial
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_AGE = .20
@@ -47,8 +47,12 @@ def arguments(argv=None):
     p.add_argument("--hz", type=float, default=15)
     p.add_argument("--min-hz", type=float, default=8)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--prepare-tutorial", action="store_true",
+                   help="In baseline setup only, follow tutorial prompts then exit for a clean restart")
     p.add_argument("--manual-start", action="store_true")
     a = p.parse_args(argv)
+    if a.prepare_tutorial and (a.policy!="noop" or a.manual_start or a.ephemeral or a.storage_state):
+        p.error("Tutorial setup requires an automatic noop trial with a persistent profile")
     if a.policy=="dqn" and not a.model:
         p.error("--policy dqn requires --model")
     if a.model and a.policy not in ("dqn","train-dqn"):
@@ -115,7 +119,8 @@ async def run(a, browser_factory=Browser, vision_factory=None):
     ages, inference, capture, dispatch, action_ages=[],[],[],[],[]
     events, sent=[],[]
     clock=EpisodeClock()
-    probe=GameplayProbe()
+    probe=RoundProbe(0.)
+    tutorial_keys=[]
     sampler=FrameSampler(a.hz)
     status,error="running",None
     start=None
@@ -129,7 +134,9 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 from .dqn import DQNController
                 dqn=DQNController(a.policy=="train-dqn",a.model,a.replay,a.seed)
                 controller=dqn
-            ui=UI(a.config)
+            ui=RunnerUI(a.config)
+            probe.grace=ui.config.get("terminal_grace_seconds", 8.)
+            tutorial=Tutorial(ui.config,a.config) if a.policy!="observe" else None
             browser=browser_factory(a,ui.config)
             vision=await loop.run_in_executor(worker,vision_factory,ROOT,a.device,a.imgsz)
             region=ui.config["region"]
@@ -140,7 +147,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
             start=monotonic()
             deadline=start+a.seconds
             print("Canvas ready. "+("Play manually; suggestions only." if a.policy=="observe" else
-                  "Autonomous: do not press arrow keys. Complete tutorial manually before using this mode."),flush=True)
+                  "Autonomous: leave the keyboard alone."),flush=True)
             while monotonic()<deadline and len(clock.completed)<a.episodes:
                 try:
                     f=await browser.latest.get(seq,timeout=min(3,max(.01,deadline-monotonic())))
@@ -148,7 +155,8 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     if monotonic()>=deadline:
                         break
                     counts["capture_timeout"]+=1
-                    probe.observe("stale_capture",None,monotonic())
+                    now=monotonic()
+                    probe.frame("stale_capture",None,now,now)
                     clock.gap()
                     sampler.reset()
                     controller.reset()
@@ -161,7 +169,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 capture.append((f.captured-f.stamp)*1000)
                 if now-f.stamp>MAX_AGE:
                     counts["stale_capture"]+=1
-                    probe.observe("stale_capture",f.digest,now)
+                    probe.frame("stale_capture",f.digest,f.stamp,now)
                     clock.gap()
                     controller.reset()
                     sampler.reset()
@@ -169,13 +177,20 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     continue
                 state,scores=ui.classify(f.image)
                 counts[state]+=1
-                probe.observe(state,f.digest,now)
+                if (state=="gameplay_ui" and tutorial and not clock.completed
+                        and tutorial.match(f.image) in KEYS):
+                    if not getattr(a,"prepare_tutorial",False) or events:
+                        raise RuntimeError("Tutorial detected. Finish it in --policy observe before collecting data.")
+                    print("First-run tutorial detected. Excluding this session from evaluation.",flush=True)
+                    tutorial_keys=await tutorial.complete(browser,ui,f,events)
+                    break
+                terminal_stamp=probe.frame(state,f.digest,f.stamp,now)
                 ended=clock.update(state,f.stamp)
                 row={"seq":seq,"timestamp":f.stamp,"state":state,"scores":scores,"capture_ms":capture[-1]}
                 if state!="gameplay_ui":
                     if dqn and ended:
                         matched=verified_dispatches(sent,events)
-                        await loop.run_in_executor(worker,dqn.end_round,f.stamp,
+                        await loop.run_in_executor(worker,dqn.end_round,terminal_stamp,
                                                    matched==len(sent)==len(events))
                         if dqn.training:
                             print("DQN",dqn.report(),flush=True)
@@ -191,6 +206,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         sampler.reset()
                         was_active=False
                     if ended:
+                        row["terminal_stamp"]=terminal_stamp
                         number=len(clock.completed)
                         cv2.imwrite(str(a.output/f"end-{number:02}.jpg"),f.image)
                         print(f"Round {number}: {clock.completed[-1]:.2f}s observed",flush=True)
@@ -217,6 +233,15 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 player,boxes=await loop.run_in_executor(worker,vision.infer,f.image)
                 ready=monotonic()
                 inference.append((ready-tick)*1000)
+                latest=browser.latest.frame
+                if (dqn and latest and latest.seq>seq and ready-f.stamp<=MAX_AGE
+                        and ui.classify(latest.image)[0]!="gameplay_ui"):
+                    # A crash during inference must not turn the previous
+                    # pending action into a rewarded non-terminal transition.
+                    counts["hud_changed_during_inference"]+=1
+                    row.update(veto="HUD changed", inference_ms=inference[-1])
+                    log.write(json.dumps(row)+"\n")
+                    continue
                 decision=controller.decide(f.stamp,ready,player,boxes)
                 age=monotonic()-f.stamp
                 if age<=MAX_AGE:
@@ -259,7 +284,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                            player=asdict(player) if player else None,obstacles=[asdict(b) for b in boxes],
                            inference_ms=inference[-1],decision_age_ms=age*1000)
                 log.write(json.dumps(row)+"\n")
-            status="finished"
+            status="tutorial_completed" if tutorial_keys else "finished"
         except (Exception,asyncio.CancelledError) as exc:
             status,error="failed",f"{type(exc).__name__}: {exc}"
             if browser and browser.page:
@@ -305,6 +330,9 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                      "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
                      "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0,
                      "geometry_drops":getattr(browser,"geometry_drops",0)}
+            summary["confirmed_fades"]=probe.confirmed_fades
+            if tutorial_keys:
+                summary={"status":status,"error":error,"policy":"tutorial","verified_keys":tutorial_keys}
             if dqn:
                 summary["dqn"]=dqn.report()
                 if dqn.training and status=="finished":
@@ -316,7 +344,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         summary["error"]=f"DQN checkpoint: {exc}"
             (a.output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
             print(json.dumps(summary,indent=2),flush=True)
-    return 0 if status=="finished" else 2 if status in ("incomplete","target_not_met") else 1
+    return 0 if status in ("finished","tutorial_completed") else 2 if status in ("incomplete","target_not_met") else 1
 
 
 if __name__=="__main__":
