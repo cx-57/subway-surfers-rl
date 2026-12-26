@@ -1,9 +1,9 @@
 # YOLO gameplay controller
 
 This is the original object-detection route, using your already-trained
-`models/class/best.pt` and `models/player/best.pt`. No new training,
-pixel behavioral cloning, DQN checkpoint, game-state API or hidden simulator
-is necessary. The old RL and imitation-learning implementations remain intact.
+`models/class/best.pt` and `models/player/best.pt`. The default reactive controller needs no training. The optional DQN
+learns actions from live YOLO observations using the existing Ape-X learner.
+Both paths use the same browser, detections, HUD checks and input verification.
 
 ## Run it
 
@@ -49,7 +49,54 @@ training-resolution detector if your computer is fast enough; the default
 is 640 on MPS/CUDA and 512 on CPU. Both sizes use the same checkpoint.
 A smaller size is a speed/accuracy trade-off, not proven better accuracy.
 
-## What's actually happening
+## Train and evaluate the DQN
+
+After clearing the tutorial in the dedicated profile, run:
+
+```bash
+bash runner/run.sh --policy dqn --output results/yolo-first
+```
+
+The script installs the extra dependencies, checks a real optimizer update
+and checkpoint round trip, and runs the local Chromium fixture. It then
+measures five no-input rounds, trains for 30 live rounds (900-second budget),
+and evaluates the saved model for ten new rounds with exploration disabled.
+Use a fresh output directory. Training from scratch is experimental.
+Thirty rounds are a starting budget, not evidence of convergence.
+
+```bash
+# Evaluate only, with the same no-input baseline.
+bash runner/run.sh --policy dqn --model results/yolo-first/train-dqn/dqn.zip
+
+# Continue from the saved weights, optimizer, step count and prioritized replay.
+bash runner/run.sh --policy dqn --resume results/yolo-first/train-dqn/dqn.zip --train-episodes 100 --train-seconds 3600
+```
+
+Only load trusted SB3 checkpoints and replay files. Keep the matching
+`.schema.json` next to the model and the `.replay.pkl` for resume.
+An archive of results is not itself a policy. The adapter retains the
+existing RL feature order, uses provisional lane estimates, and leaves
+unmeasured movement fields unknown. Older policies may see different
+feature distributions. Resuming starts a new browser run and RNG stream.
+
+The DQN selects noop, left, right, jump or roll. It uses the existing CPU
+64×64 MLP, prioritized replay and Double DQN target. Exploration falls
+from 1.0 to 0.05 over 10,000 transitions. Each reward is elapsed observed
+seconds minus 1 on terminal. An action needs a later observation within
+250 ms of the source frame. Vetoes, stale frames and missing HUDs interrupt
+the sequence. The learner processes eligible transitions between rounds,
+after matching input events and observing a timely terminal. Updates start
+at 64 transitions and run every fourth step. Target weights sync every 500.
+The detector weights remain fixed. This runner uses one browser.
+
+Inspect `workflow.json` and `train-dqn/summary.json` for the exact stage,
+transition count, terminal count and optimizer updates. Failed quality checks,
+incomplete training or zero updates prevent checkpoint publication.
+A frozen policy must meet the same evaluation gates as the reactive one.
+The fixture checks mechanics only. Real DQN survival on this runner has
+not been measured.
+
+## How the reactive controller works
 
 1. **Capture:** Chromium's compositor pushes real canvas screenshots with
    timestamp metadata into an overwrite-only latest-frame slot.

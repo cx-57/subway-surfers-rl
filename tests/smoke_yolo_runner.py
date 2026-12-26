@@ -101,7 +101,7 @@ class FixtureVision:
         return player,[]
 
 
-async def smoke(executable):
+async def smoke(executable, dqn=False):
     with TemporaryDirectory() as tmp:
         root=Path(tmp)
         cfg=config(root)
@@ -120,6 +120,28 @@ async def smoke(executable):
         assert all(r["counts"].get(a,0)>=1 for a in ("left","right","jump","roll")),r
         assert r["quality"]["verified_actions"]==r["quality"]["issued_actions"],r
         assert len(r["completed_episode_observed_seconds"])==4,r
+        if dqn:
+            # Exercise the live adapter with actual gradient updates and a
+            # disposable checkpoint. Never mix fixture data with real runs.
+            code,t=await trial("train-dqn",episodes=12,seconds=40,model=None,replay=None,seed=7)
+            assert code==0 and t["dqn"]["updates"]>0 and t["dqn"]["terminal_transitions"]>0,t
+            from runner.dqn import DQNController
+            import torch
+            policy=DQNController(False,Path(t["model"]))
+            # Force a known key through the evaluation transport independently
+            # of which action the brief fixture training happened to favor.
+            with torch.no_grad():
+                head=policy.model.q_net.q_net[-1]
+                head.weight.zero_()
+                head.bias.zero_()
+                head.bias[2]=1.
+            fixed=root/"forced"
+            fixed.mkdir()
+            from agent.rl.learning import save_model
+            save_model(policy.model,fixed/"dqn",include_replay=False)
+            code,e=await trial("dqn",episodes=1,model=fixed/"dqn.zip",replay=None,seed=0)
+            assert code==0 and e["counts"]["right"]>0 and e["quality"]["verified_actions"]>0,e
+            assert e["dqn"]["updates"]==0,e
         code,s=await trial("reactive",slow=True,episodes=1,seconds=3.5)
         assert code==1 and not s["quality"]["passed"],s
         print("YOLO_CONTROL_SMOKE_PASS",json.dumps({"noop_median":b["median_completed_seconds"],
@@ -130,4 +152,6 @@ async def smoke(executable):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--executable")
-    asyncio.run(smoke(p.parse_args().executable))
+    p.add_argument("--dqn",action="store_true")
+    args=p.parse_args()
+    asyncio.run(smoke(args.executable,args.dqn))

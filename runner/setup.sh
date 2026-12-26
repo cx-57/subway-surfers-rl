@@ -13,11 +13,18 @@ PY="$VENV/bin/python"
 if [[ "$(uname -s)" == Linux ]]; then
   "$PY" -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.2,<3' 'torchvision>=0.17,<1'
 fi
-"$PY" -m pip install -r runner/requirements.txt
+if [[ "${YOLO_DQN:-0}" == 1 ]]; then
+  set -- --dqn
+  "$PY" -m pip install -r runner/requirements.txt 'stable-baselines3>=2.4,<3' 'psutil>=5.9'
+  "$PY" -m unittest discover -s tests -p 'test_yolo_dqn.py' -v
+else
+  set --
+  "$PY" -m pip install -r runner/requirements.txt
+fi
 "$PY" -m pip check
 "$PY" -c 'import torch,torchvision; print(torchvision.ops.nms(torch.tensor([[0.,0.,1.,1.]]),torch.ones(1),.5))'
 "$PY" -m playwright install chromium
 "$PY" -m unittest discover -s tests -p 'test_yolo_runner.py' -v
 # Real local weights, not downloading or retraining.
 "$PY" -m runner.check --device cpu
-PYTHONPATH=. "$PY" tests/smoke_yolo_runner.py
+PYTHONPATH=. "$PY" tests/smoke_yolo_runner.py "$@"

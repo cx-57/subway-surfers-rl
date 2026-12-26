@@ -1,6 +1,20 @@
 # Subway Surfers RL
 
-## YOLO controller (current path)
+## Original YOLO with Double DQN
+
+From the repository root on Python 3.10–3.12, run:
+
+```bash
+bash runner/run.sh --policy dqn
+```
+
+This checks both original detectors, measures a no-input baseline, trains
+the existing prioritized Double DQN learner on live observations, then
+reloads and evaluates the policy without exploration. Complete the tutorial
+in the dedicated browser profile first. See the [YOLO guide](runner/README.md)
+for checkpoint reuse, timing requirements and limitations.
+
+## Reactive YOLO controller
 
 Use the two existing trained obstacle/player YOLO checkpoints with a fresh
 visual avoidance controller and real-game no-input comparison:

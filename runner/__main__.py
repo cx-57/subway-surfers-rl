@@ -1,4 +1,4 @@
-"""Live YOLO perception -> reactive obstacle avoidance on the authorized game."""
+"""Live YOLO perception -> reactive or Double DQN control on the authorized game."""
 import argparse
 import asyncio
 from collections import Counter
@@ -38,7 +38,10 @@ def arguments(argv=None):
     session.add_argument("--ephemeral", action="store_true")
     p.add_argument("--device", choices=["auto","cpu","mps","cuda"], default="auto")
     p.add_argument("--imgsz", type=int, default=0, help="0: 640 accelerator, 512 CPU")
-    p.add_argument("--policy", choices=["reactive","noop","observe"], default="reactive")
+    p.add_argument("--policy", choices=["reactive","noop","observe","train-dqn","dqn"], default="reactive")
+    p.add_argument("--model", type=Path, help="Trusted DQN zip with matching schema sidecar")
+    p.add_argument("--replay", type=Path, help="Trusted prioritized replay for train-dqn")
+    p.add_argument("--seed", type=int, default=0)
     p.add_argument("--episodes", type=int, default=10)
     p.add_argument("--seconds", type=float, default=300)
     p.add_argument("--hz", type=float, default=15)
@@ -46,6 +49,14 @@ def arguments(argv=None):
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--manual-start", action="store_true")
     a = p.parse_args(argv)
+    if a.policy=="dqn" and not a.model:
+        p.error("--policy dqn requires --model")
+    if a.model and a.policy not in ("dqn","train-dqn"):
+        p.error("--model requires a DQN policy")
+    if a.replay and (not a.model or a.policy!="train-dqn"):
+        p.error("--replay requires --policy train-dqn and --model")
+    if a.seed < 0:
+        p.error("--seed must be nonnegative")
     if a.policy=="observe":
         a.manual_start = a.headed = True
     if a.manual_start and not a.headed:
@@ -99,6 +110,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
     worker=ThreadPoolExecutor(max_workers=1)
     loop=asyncio.get_running_loop()
     controller=Controller()
+    dqn=None
     counts=Counter()
     ages, inference, capture, dispatch, action_ages=[],[],[],[],[]
     events, sent=[],[]
@@ -113,6 +125,10 @@ async def run(a, browser_factory=Browser, vision_factory=None):
     was_active=False
     with (a.output/"frames.jsonl").open("w",buffering=1) as log:
         try:
+            if a.policy in ("dqn","train-dqn"):
+                from .dqn import DQNController
+                dqn=DQNController(a.policy=="train-dqn",a.model,a.replay,a.seed)
+                controller=dqn
             ui=UI(a.config)
             browser=browser_factory(a,ui.config)
             vision=await loop.run_in_executor(worker,vision_factory,ROOT,a.device,a.imgsz)
@@ -157,8 +173,21 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 ended=clock.update(state,f.stamp)
                 row={"seq":seq,"timestamp":f.stamp,"state":state,"scores":scores,"capture_ms":capture[-1]}
                 if state!="gameplay_ui":
-                    if was_active:
+                    if dqn and ended:
+                        matched=verified_dispatches(sent,events)
+                        await loop.run_in_executor(worker,dqn.end_round,f.stamp,
+                                                   matched==len(sent)==len(events))
+                        if dqn.training:
+                            print("DQN",dqn.report(),flush=True)
+                    elif dqn and state=="start_ui":
+                        dqn.interrupt()
+                    elif dqn and state=="unknown":
+                        # A fade may precede the terminal. Never connect two
+                        # gameplay observations across an unknown screen.
+                        dqn.uncertain=True
+                    elif was_active:
                         controller.reset()
+                    if was_active:
                         sampler.reset()
                         was_active=False
                     if ended:
@@ -179,6 +208,9 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     continue
                 last_menu_state=None
                 was_active=True
+                if dqn and dqn.waiting(f.stamp):
+                    counts["pre_action_frame"]+=1
+                    continue
                 if not sampler.accept(f.stamp,f.digest):
                     continue
                 tick=monotonic()
@@ -186,7 +218,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 ready=monotonic()
                 inference.append((ready-tick)*1000)
                 decision=controller.decide(f.stamp,ready,player,boxes)
-                age=ready-f.stamp
+                age=monotonic()-f.stamp
                 if age<=MAX_AGE:
                     ages.append(age*1000)
                 else:
@@ -194,14 +226,16 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 counts["player_detected"]+=player is not None
                 counts["lane_known"]+=decision.lane is not None
                 counts["decisions"]+=1
-                action=decision.action if a.policy=="reactive" else "noop"
+                action=decision.action if dqn or a.policy=="reactive" else "noop"
+                completed=f.stamp
                 if action!="noop":
                     latest=browser.latest.frame
                     # A newer menu/crash frame always vetoes a decision. A stale
                     # detector result cannot be rescued by a fresher unrelated frame.
                     if (monotonic()-f.stamp>MAX_AGE or not latest
                             or monotonic()-latest.stamp>MAX_AGE
-                            or ui.classify(latest.image)[0]!="gameplay_ui"):
+                            or ui.classify(latest.image)[0]!="gameplay_ui"
+                            or monotonic()-f.stamp>MAX_AGE):
                         action="noop"
                         counts["vetoed_action"]+=1
                     else:
@@ -212,7 +246,14 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         sent.append((issued,done,key))
                         dispatch.append((done-issued)*1000)
                         action_ages.append((done-f.stamp)*1000)
-                        controller.issued(decision,done)
+                        completed=done
+                        if not dqn:
+                            controller.issued(decision,done)
+                if dqn:
+                    if age>MAX_AGE:
+                        dqn.reset()
+                    else:
+                        dqn.applied(action,completed)
                 counts[action]+=1
                 row.update(action=action,decision=asdict(decision),
                            player=asdict(player) if player else None,obstacles=[asdict(b) for b in boxes],
@@ -251,7 +292,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
             check=quality(probe,stopped,ages,inference,verified,len(sent),events if a.policy!="observe" else [],a.min_hz,action_ages)
             if status=="finished" and not check["passed"]:
                 status,error="failed","Quality gate: "+"; ".join(check["errors"])
-            if status=="finished" and a.policy=="reactive" and not verified:
+            if status=="finished" and a.policy in ("reactive","dqn","train-dqn") and not verified:
                 status,error="target_not_met","No verified non-noop gameplay input"
             if status=="finished" and a.policy!="observe" and len(clock.completed)<a.episodes:
                 status,error="incomplete","Round/time budget ended; partial rounds are not deaths"
@@ -264,6 +305,15 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                      "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
                      "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0,
                      "geometry_drops":getattr(browser,"geometry_drops",0)}
+            if dqn:
+                summary["dqn"]=dqn.report()
+                if dqn.training and status=="finished":
+                    try:
+                        dqn.publish(a.output)
+                        summary["model"]=str(a.output/"dqn.zip")
+                    except Exception as exc:
+                        status=summary["status"]="failed"
+                        summary["error"]=f"DQN checkpoint: {exc}"
             (a.output/"summary.json").write_text(json.dumps(summary,indent=2)+"\n")
             print(json.dumps(summary,indent=2),flush=True)
     return 0 if status=="finished" else 2 if status in ("incomplete","target_not_met") else 1

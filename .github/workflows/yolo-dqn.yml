@@ -1,0 +1,37 @@
+name: YOLO DQN checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'runner/**'
+      - 'agent/rl/**'
+      - 'tests/*yolo*.py'
+      - '.github/workflows/yolo-dqn.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU test dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.2,<3' 'torchvision>=0.17,<1'
+          python -m pip install 'numpy>=1.26,<2' 'opencv-python>=4.8,<4.12' 'stable-baselines3>=2.4,<3' 'psutil>=5.9' 'playwright>=1.51,<2'
+      - name: Check live adapter, optimizer, replay and checkpoint contracts
+        run: python -m unittest discover -s tests -p 'test_yolo*.py' -v
+      - name: Check trusted keyboard events in the offline Chromium fixture
+        run: |
+          python -m playwright install --with-deps chromium
+          PYTHONPATH=. python tests/smoke_yolo_runner.py --dqn
+      - name: Load both original detectors on CPU
+        run: |
+          python -m pip install -r runner/requirements.txt
+          python -m runner.check --device cpu
