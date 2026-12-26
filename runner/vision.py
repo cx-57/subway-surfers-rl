@@ -2,15 +2,30 @@
 import os
 from math import isfinite
 from pathlib import Path
+from time import monotonic
 
 from .policy import Box
 
 
-def boxes_from_result(result, names, shape, offset=0, minimum=.35):
+def detection_rows(obstacles, players):
+    """Read packed [xyxy, optional track id, confidence, class] rows once per device."""
+    if obstacles.device.type == "cpu":
+        # No transfer or concatenation needed for host tensors.
+        return obstacles.tolist(), players.tolist()
+    if not len(players):
+        return obstacles.tolist(), []
+    if not len(obstacles):
+        return [], players.tolist()
+    import torch
+    rows = torch.cat((obstacles, players), dim=0).tolist()
+    return rows[:len(obstacles)], rows[len(obstacles):]
+
+
+def decode_boxes(rows, names, shape, offset=0, minimum=.35):
     h, w = shape[:2]
     output = []
-    for coords, score, cls in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(),
-                                   result.boxes.cls.tolist()):
+    for row in rows:
+        coords, score, cls = row[:4], row[-2], row[-1]
         if not all(isfinite(v) for v in (*coords,score,cls)):
             continue
         kind = names[int(cls)]
@@ -22,6 +37,10 @@ def boxes_from_result(result, names, shape, offset=0, minimum=.35):
         if xyxy[0] < xyxy[2] and xyxy[1] < xyxy[3]:
             output.append(Box(kind, float(score), xyxy))
     return output
+
+
+def boxes_from_result(result, names, shape, offset=0, minimum=.35):
+    return decode_boxes(result.boxes.data.tolist(), names, shape, offset, minimum)
 
 
 class Vision:
@@ -60,17 +79,22 @@ class Vision:
 
     def infer(self, image):
         self.nms_failed = False
-        output = self.obstacles.predict(image, imgsz=self.imgsz, conf=.35, device=self.device,
+        obstacles = self.obstacles.predict(image, imgsz=self.imgsz, conf=.35, device=self.device,
                                         verbose=False, max_det=30)[0]
-        obstacles = boxes_from_result(output, self.obstacles.names, image.shape)
         w = image.shape[1]
         left, right = int(w * .28), int(w * .72)
-        output = self.player.predict(image[:, left:right], imgsz=384, conf=.15, max_det=1,
+        player = self.player.predict(image[:, left:right], imgsz=384, conf=.15, max_det=1,
                                      device=self.device, verbose=False)[0]
-        players = boxes_from_result(output, self.player.names, image.shape, offset=left, minimum=.25)
         if self.nms_failed:
             raise RuntimeError("Detector NMS exceeded its time limit")
-        return (players[0] if players else None), obstacles
+        # Both results belong to this frame. Submit both detector calls before
+        # reading any box coordinates into Python, including on Apple Silicon.
+        self.box_start = monotonic()
+        objects, people = detection_rows(obstacles.boxes.data, player.boxes.data)
+        boxes = decode_boxes(objects, obstacles.names, image.shape)
+        players = decode_boxes(people, player.names, image.shape, offset=left, minimum=.25)
+        self.box_unpack_ms = (monotonic() - self.box_start) * 1000
+        return (players[0] if players else None), boxes
 
     def close(self):
         self.log.removeFilter(self.watch)

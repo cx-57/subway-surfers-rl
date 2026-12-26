@@ -8,6 +8,7 @@ import argparse
 import asyncio
 from pathlib import Path
 import json
+from time import monotonic
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
@@ -89,6 +90,8 @@ class FixtureVision:
     def __init__(self,*_): pass
     def close(self): pass
     def infer(self,image):
+        self.box_start=monotonic()
+        self.box_unpack_ms=0.
         b,g,r=image[340,450].astype(int)
         player=Box("player",.95,(.483,.65,.523,.82))
         if r>180 and g<100 and b<100:
@@ -126,6 +129,8 @@ async def smoke(executable, dqn=False):
             # disposable checkpoint. Never mix fixture data with real runs.
             code,t=await trial("train-dqn",episodes=12,seconds=40,model=None,replay=None,seed=7)
             assert code==0 and t["dqn"]["updates"]>0 and t["dqn"]["terminal_transitions"]>0,t
+            assert t["box_to_dqn_ms"]["n"]==t["dqn_policy_ms"]["n"]>0,t
+            assert t["box_to_dqn_ms"]["p95"]>=0,t
             # Replay the learned policy unmodified, even if it learned only
             # noop. In that case the runner must report a missed target.
             code,learned=await trial("dqn",episodes=1,model=Path(t["model"]),replay=None,seed=0)

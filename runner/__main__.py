@@ -117,6 +117,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
     dqn=None
     counts=Counter()
     ages, inference, capture, dispatch, action_ages=[],[],[],[],[]
+    unpack, handoff, policy=[],[],[]
     events, sent=[],[]
     clock=EpisodeClock()
     probe=RoundProbe(0.)
@@ -233,6 +234,9 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 player,boxes=await loop.run_in_executor(worker,vision.infer,f.image)
                 ready=monotonic()
                 inference.append((ready-tick)*1000)
+                if hasattr(vision, "box_unpack_ms"):
+                    unpack.append(vision.box_unpack_ms)
+                    row["box_unpack_ms"]=unpack[-1]
                 latest=browser.latest.frame
                 if (dqn and latest and latest.seq>seq and ready-f.stamp<=MAX_AGE
                         and ui.classify(latest.image)[0]!="gameplay_ui"):
@@ -242,8 +246,15 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     row.update(veto="HUD changed", inference_ms=inference[-1])
                     log.write(json.dumps(row)+"\n")
                     continue
-                decision=controller.decide(f.stamp,ready,player,boxes)
-                age=monotonic()-f.stamp
+                decision=controller.decide(f.stamp,monotonic(),player,boxes)
+                decided=monotonic()
+                age=decided-f.stamp
+                if dqn and dqn.input_ready is not None:
+                    if hasattr(vision, "box_start"):
+                        handoff.append((dqn.input_ready-vision.box_start)*1000)
+                        row["box_to_dqn_ms"]=handoff[-1]
+                    policy.append((decided-dqn.input_ready)*1000)
+                    row["dqn_policy_ms"]=policy[-1]
                 if age<=MAX_AGE:
                     ages.append(age*1000)
                 else:
@@ -330,6 +341,10 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                      "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
                      "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0,
                      "geometry_drops":getattr(browser,"geometry_drops",0)}
+            summary["box_unpack_ms"]=stats(unpack)
+            if dqn:
+                summary["box_to_dqn_ms"]=stats(handoff)
+                summary["dqn_policy_ms"]=stats(policy)
             summary["confirmed_fades"]=probe.confirmed_fades
             if tutorial_keys:
                 summary={"status":status,"error":error,"policy":"tutorial","verified_keys":tutorial_keys}

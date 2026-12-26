@@ -215,3 +215,29 @@ requirement. A successful installation test does not establish that the
 machine can run the live game at the required speed. Check `capture_fps`,
 `decision_hz`, and `inference_ms` in the trial summary. When capture itself
 falls below 8 FPS, reducing detector resolution alone may not be enough.
+
+### Measure the YOLO to DQN handoff
+
+With the DQN dependencies installed, run this from the repository root.
+Use a fresh output directory each time.
+
+```bash
+.venv-yolo/bin/python -m runner.replay results/clip-01.mp4 --benchmark-dqn --limit 108 --output results/speed
+```
+
+Both detectors process the same frame. On an accelerator, the runner reads
+the two sets of coordinates, labels and confidence scores together. On CPU
+it reads the packed rows directly. The policy uses in-memory features, with
+no file access between detection and action selection.
+
+In a live DQN summary, `box_unpack_ms` measures reading and normalizing the
+detections. `box_to_dqn_ms` includes that work, the return from the detector
+thread, any final HUD check, tracking and feature encoding. `dqn_policy_ms`
+measures the remaining policy work until action selection. These overlap
+with existing timing fields. Use `action_completion_age_ms` for elapsed
+time from the browser frame to a completed arrow press.
+
+The replay benchmark runs synchronously with a fresh DQN and reports
+`detectors_through_policy_ms` on accepted frames. Check `stale_skipped` too.
+It never trains the model or sends keys. Browser and keyboard latency
+require the live test.

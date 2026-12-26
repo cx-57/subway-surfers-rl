@@ -22,6 +22,8 @@ def main():
     p.add_argument("--imgsz", type=int, default=0)
     p.add_argument("--stride", type=int, default=3)
     p.add_argument("--limit", type=int, default=60)
+    p.add_argument("--benchmark-dqn", action="store_true",
+                   help="Time the YOLO to DQN path with a fresh network and no learning or inputs")
     args = p.parse_args()
     if args.stride < 1 or args.limit < 1:
         p.error("stride and limit must be positive")
@@ -32,6 +34,11 @@ def main():
         raise RuntimeError("Cannot open source video or determine frame rate")
     args.output.mkdir(parents=True, exist_ok=False)
     controller = Controller()
+    dqn = None
+    if args.benchmark_dqn:
+        from .dqn import DQNController
+        dqn = DQNController(training=True, seed=0)
+    handoff, policy, total = [], [], []
     v = Vision(root, args.device, args.imgsz)
     timings, counts = [], Counter()
     index = -1
@@ -48,7 +55,18 @@ def main():
                 source_time = index / fps
                 start = monotonic()
                 player, boxes = v.infer(image)
-                ms = (monotonic()-start)*1000
+                ready = monotonic()
+                ms = (ready-start)*1000
+                if dqn is not None:
+                    # Keep the video timeline for tracking and the measured
+                    # inference age for the same freshness check as live play.
+                    # Never call applied/end_round or use a replayed action.
+                    dqn.decide(source_time, source_time+(ready-start), player, boxes)
+                    decided = monotonic()
+                    if dqn.input_ready is not None:
+                        handoff.append((dqn.input_ready-v.box_start)*1000)
+                        policy.append((decided-dqn.input_ready)*1000)
+                        total.append((decided-start)*1000)
                 timings.append(ms)
                 decision = controller.decide(source_time, source_time, player, boxes)
                 counts[decision.action] += 1
@@ -63,6 +81,14 @@ def main():
                   "median_inference_ms": median(timings) if timings else None,
                   "p95_inference_ms": sorted(timings)[round((len(timings)-1)*.95)] if timings else None,
                   "counts": dict(counts), "note": "Offline, no game inputs or survival measurement."}
+        if dqn is not None:
+            from .__main__ import stats
+            result["benchmark"] = {
+                "box_to_dqn_ms": stats(handoff), "dqn_policy_ms": stats(policy),
+                "detectors_through_policy_ms": stats(total),
+                "stale_skipped": len(timings)-len(total),
+                "note": "Fresh network, synchronous replay. No browser, training or keyboard time.",
+            }
         (args.output / "summary.json").write_text(json.dumps(result, indent=2)+"\n")
         print(json.dumps(result, indent=2))
     finally:

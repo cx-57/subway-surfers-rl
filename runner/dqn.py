@@ -1,5 +1,6 @@
 """Live YOLO adapter for the existing prioritized Double DQN learner."""
 from pathlib import Path
+from time import monotonic
 
 import numpy as np
 import torch
@@ -68,6 +69,7 @@ class DQNController:
         self.tracker.reset()
         self.encoder.reset()
         self.pending = self.candidate = None
+        self.input_ready = None
         self.uncertain = False
         self.previous = 0
 
@@ -96,6 +98,7 @@ class DQNController:
         return self.pending is not None and stamp <= self.pending[3]
 
     def decide(self, stamp, now, player, boxes):
+        self.input_ready = None
         if self.uncertain:
             self.reset()
         self.candidate = None
@@ -108,6 +111,7 @@ class DQNController:
             self.reset()
         state = observation(stamp, now - stamp, player, self.tracker.update(boxes, stamp))
         vector = self.encoder.encode(state, self.previous)
+        self.input_ready = monotonic()
         self._finish(stamp, vector, False)
         index = self.greedy(vector)
         reason = "dqn"
