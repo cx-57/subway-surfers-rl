@@ -61,6 +61,7 @@ class DQNController:
         self.batch = []
         self.encoder = ObservationEncoder()
         self.tracker = Tracker()
+        self.training_ms = {"replay_insert": [], "optimizer": [], "target_sync": []}
         self.reset()
         # Warm the small CPU policy outside gameplay.
         self.greedy(np.zeros(self.model.observation_space.shape, dtype=np.float32))
@@ -109,11 +110,17 @@ class DQNController:
             return Decision("noop", "frame predates action completion", None)
         if self.tracker.last is not None and not 0 < stamp - self.tracker.last <= MAX_GAP:
             self.reset()
-        state = observation(stamp, now - stamp, player, self.tracker.update(boxes, stamp))
+        tracks = self.tracker.update(boxes, stamp)
+        self.tracked = monotonic()
+        state = observation(stamp, now - stamp, player, tracks)
+        self.state_ready = monotonic()
         vector = self.encoder.encode(state, self.previous)
         self.input_ready = monotonic()
+        self.input_bytes = vector.nbytes
         self._finish(stamp, vector, False)
+        self.q_start = monotonic()
         index = self.greedy(vector)
+        self.q_end = monotonic()
         reason = "dqn"
         if self.training:
             step = self.model.num_timesteps + len(self.batch)
@@ -150,14 +157,20 @@ class DQNController:
             return
         model = self.model
         for before, after, action, reward, done in self.batch:
+            start = monotonic()
             model.replay_buffer.add(before, after, np.array([action]), np.array([reward]),
                                     np.array([done]), [{}])
+            self.training_ms["replay_insert"].append((monotonic()-start)*1000)
             model.num_timesteps += 1
             self.transitions += 1
             if model.replay_buffer.size() >= WARMUP and model.num_timesteps % 4 == 0:
+                start = monotonic()
                 optimize(model, self.rng)
+                self.training_ms["optimizer"].append((monotonic()-start)*1000)
             if model.num_timesteps % 500 == 0:
+                start = monotonic()
                 model.q_net_target.load_state_dict(model.q_net.state_dict())
+                self.training_ms["target_sync"].append((monotonic()-start)*1000)
         self.deaths += 1
         self.batch.clear()
 

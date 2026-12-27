@@ -1,0 +1,428 @@
+{
+  "status": "failed",
+  "error": "Quality gate: usable decision rate 1.5 Hz < 8 Hz; fresh HUD fraction 82% < 90%; only 42% decisions completed within 200 ms; p95 action completion age 383 ms > 250 ms",
+  "policy": "train-dqn",
+  "device": "cpu",
+  "imgsz": 384,
+  "counts": {
+    "start_ui": 3,
+    "unknown": 161,
+    "gameplay_ui": 69,
+    "player_detected": 66,
+    "lane_known": 23,
+    "decisions": 69,
+    "right": 7,
+    "stale_decision": 40,
+    "noop": 44,
+    "left": 5,
+    "roll": 6,
+    "jump": 7,
+    "game_over": 12,
+    "terminal_0": 70,
+    "restart_continue_ui": 3,
+    "stale_capture": 4,
+    "restart_ui": 15
+  },
+  "completed_episode_observed_seconds": [
+    1.6666011810302734,
+    1.199953556060791,
+    1.4499421119689941,
+    0.3666520118713379,
+    1.5166077613830566,
+    1.3499457836151123
+  ],
+  "median_completed_seconds": 1.3999439477920532,
+  "partial_observed_seconds": 0.0,
+  "interrupted_seconds": [],
+  "episode_target": 6,
+  "quality": {
+    "active_span_seconds": 19.754530864000003,
+    "decision_hz": 1.4680176512239342,
+    "capture_fps": 3.492869583946602,
+    "fresh_hud_fraction": 0.8214285714285714,
+    "fresh_decision_fraction": 0.42028985507246375,
+    "p95_action_completion_age_ms": 382.67788188539953,
+    "verified_actions": 25,
+    "issued_actions": 25,
+    "input_integrity": true,
+    "passed": false,
+    "errors": [
+      "usable decision rate 1.5 Hz < 8 Hz",
+      "fresh HUD fraction 82% < 90%",
+      "only 42% decisions completed within 200 ms",
+      "p95 action completion age 383 ms > 250 ms"
+    ]
+  },
+  "capture_ms": {
+    "n": 337,
+    "median": 36.91570792040011,
+    "p95": 64.15434978293888
+  },
+  "inference_ms": {
+    "n": 69,
+    "median": 99.67485599997872,
+    "p95": 226.1889379999502
+  },
+  "decision_age_ms": {
+    "n": 29,
+    "median": 139.22815630104424,
+    "p95": 187.92107763647437
+  },
+  "dispatch_ms": {
+    "n": 25,
+    "median": 189.5974610000053,
+    "p95": 235.3137340000444
+  },
+  "action_completion_age_ms": {
+    "n": 25,
+    "median": 330.82440902563803,
+    "p95": 382.67788188539953
+  },
+  "overwrites": 71,
+  "geometry_drops": 0,
+  "latency": {
+    "attempts": 69,
+    "matched": 25,
+    "unmatched": 0,
+    "extra_events": 0,
+    "bytes": {
+      "viewport_jpeg": {
+        "n": 69,
+        "median": 160699,
+        "p95": 176036,
+        "p99": 178145,
+        "maximum": 179352
+      },
+      "canvas_bgr": {
+        "n": 69,
+        "median": 3521448,
+        "p95": 3521448,
+        "p99": 3521448,
+        "maximum": 3521448
+      },
+      "box_tensors": {
+        "n": 69,
+        "median": 72,
+        "p95": 96,
+        "p99": 96,
+        "maximum": 96
+      },
+      "dqn_input": {
+        "n": 29,
+        "median": 976,
+        "p95": 976,
+        "p99": 976,
+        "maximum": 976
+      }
+    },
+    "ms": {
+      "compositor_to_python": {
+        "n": 69,
+        "median": 31.49108412600299,
+        "p95": 51.89397373180782,
+        "p99": 61.84637288538397,
+        "maximum": 78.65812041393383
+      },
+      "ack_and_geometry": {
+        "n": 69,
+        "median": 1.1054629999875942,
+        "p95": 7.502656999974988,
+        "p99": 9.592224000016358,
+        "maximum": 10.870167000007314
+      },
+      "base64": {
+        "n": 69,
+        "median": 0.164305999987846,
+        "p95": 0.2988969999933033,
+        "p99": 0.3031740000096761,
+        "maximum": 1.2553589999697579
+      },
+      "jpeg": {
+        "n": 69,
+        "median": 3.520809000008285,
+        "p95": 11.805417000005036,
+        "p99": 13.141461000031995,
+        "maximum": 14.64428899998893
+      },
+      "crop": {
+        "n": 69,
+        "median": 0.0159339999754593,
+        "p95": 0.02056099998526406,
+        "p99": 0.021441999990656768,
+        "maximum": 0.021742000001268025
+      },
+      "digest": {
+        "n": 69,
+        "median": 7.708455999988928,
+        "p95": 17.432238000026246,
+        "p99": 21.012742000038998,
+        "maximum": 26.323299000011957
+      },
+      "queue": {
+        "n": 69,
+        "median": 69.8681199999669,
+        "p95": 103.30825599999116,
+        "p99": 104.97798900001953,
+        "maximum": 114.96366299996907
+      },
+      "hud": {
+        "n": 69,
+        "median": 0.961067999980969,
+        "p95": 4.881515000022318,
+        "p99": 4.913594000015564,
+        "maximum": 5.260904000010669
+      },
+      "sampling": {
+        "n": 69,
+        "median": 0.021351999976104707,
+        "p95": 1.0401259999639478,
+        "p99": 1.3424780000264036,
+        "maximum": 5.4091389999939565
+      },
+      "worker_wait": {
+        "n": 69,
+        "median": 0.1444659999947362,
+        "p95": 2.5748269999894546,
+        "p99": 5.154177999997955,
+        "maximum": 10.014487000034933
+      },
+      "obstacles": {
+        "n": 69,
+        "median": 51.957486999981484,
+        "p95": 140.46036700000286,
+        "p99": 186.41040500000372,
+        "maximum": 1161.712199999954
+      },
+      "player": {
+        "n": 69,
+        "median": 37.56570699999884,
+        "p95": 102.78255599996555,
+        "p99": 1005.7165740000187,
+        "maximum": 1411.3354049999884
+      },
+      "box_unpack": {
+        "n": 69,
+        "median": 0.030025000000932778,
+        "p95": 0.0629140000114603,
+        "p99": 0.4946000000245476,
+        "maximum": 3.5722449999866512
+      },
+      "worker_return": {
+        "n": 69,
+        "median": 0.4216319999841289,
+        "p95": 4.7009099999968385,
+        "p99": 5.540542000005644,
+        "maximum": 8.050628999967557
+      },
+      "detector_round_trip": {
+        "n": 69,
+        "median": 99.67485599997872,
+        "p95": 226.1889379999502,
+        "p99": 1207.123456999966,
+        "maximum": 1447.1939210000073
+      },
+      "hud_recheck": {
+        "n": 69,
+        "median": 0.032648999990669836,
+        "p95": 0.051046000010046555,
+        "p99": 0.5372739999529585,
+        "maximum": 1.4612469999519817
+      },
+      "policy_total": {
+        "n": 69,
+        "median": 0.012477999973725673,
+        "p95": 0.7733779999625767,
+        "p99": 0.893327000028421,
+        "maximum": 1.7111099999738144
+      },
+      "tracking": {
+        "n": 29,
+        "median": 0.018057000033877557,
+        "p95": 0.03426100005299304,
+        "p99": 0.04195299999310009,
+        "maximum": 0.04195299999310009
+      },
+      "state": {
+        "n": 29,
+        "median": 0.045118000002730696,
+        "p95": 0.05671499997106366,
+        "p99": 1.069139999970048,
+        "maximum": 1.069139999970048
+      },
+      "encoding": {
+        "n": 29,
+        "median": 0.12012000001959677,
+        "p95": 0.21291899997777364,
+        "p99": 0.5084009999904993,
+        "maximum": 0.5084009999904993
+      },
+      "transition": {
+        "n": 29,
+        "median": 0.0013520000265998533,
+        "p95": 0.002714000004289119,
+        "p99": 0.0036459999819271616,
+        "maximum": 0.0036459999819271616
+      },
+      "q_network": {
+        "n": 29,
+        "median": 0.26803099996186575,
+        "p95": 0.47368900004585157,
+        "p99": 0.6159519999755503,
+        "maximum": 0.6159519999755503
+      },
+      "selection": {
+        "n": 29,
+        "median": 0.04379500001050474,
+        "p95": 0.08350500002052286,
+        "p99": 0.08407600000737148,
+        "maximum": 0.08407600000737148
+      },
+      "frame_to_decision": {
+        "n": 69,
+        "median": 214.3603698969514,
+        "p95": 387.2778189167434,
+        "p99": 1289.9226219188336,
+        "maximum": 1614.9014886324267
+      },
+      "action_check": {
+        "n": 25,
+        "median": 0.9431020000079116,
+        "p95": 1.2443020000318938,
+        "p99": 1.2747769999919,
+        "maximum": 1.2747769999919
+      },
+      "press_round_trip": {
+        "n": 25,
+        "median": 189.5974610000053,
+        "p95": 235.3137340000444,
+        "p99": 255.2224469999942,
+        "maximum": 255.2224469999942
+      },
+      "frame_to_press_return": {
+        "n": 25,
+        "median": 330.82440902563803,
+        "p95": 382.67788188539953,
+        "p99": 388.9515450762815,
+        "maximum": 388.9515450762815
+      },
+      "log_write": {
+        "n": 69,
+        "median": 0.10323500004005837,
+        "p95": 0.130676000026142,
+        "p99": 0.13374999997495252,
+        "maximum": 0.20671900000479582
+      },
+      "frame_to_keydown": {
+        "n": 25,
+        "median": 193.5422684085779,
+        "p95": 252.37137053176184,
+        "p99": 262.75597225867386,
+        "maximum": 262.75597225867386
+      },
+      "press_to_keydown": {
+        "n": 25,
+        "median": 60.544413764716865,
+        "p95": 86.74866108833612,
+        "p99": 95.84826901988208,
+        "maximum": 95.84826901988208
+      },
+      "keydown_to_press_return": {
+        "n": 25,
+        "median": 128.05152771738904,
+        "p95": 161.02888401121618,
+        "p99": 162.56642134914046,
+        "maximum": 162.56642134914046
+      },
+      "keydown_to_callback": {
+        "n": 25,
+        "median": 1.1428332267087171,
+        "p95": 4.311792980104201,
+        "p99": 5.210238348979601,
+        "maximum": 5.210238348979601
+      },
+      "keydown_to_next_frame": {
+        "n": 25,
+        "median": 6.708239703129948,
+        "p95": 15.091684656965754,
+        "p99": 15.594235207402107,
+        "maximum": 15.594235207402107
+      },
+      "keydown_to_next_consumed": {
+        "n": 25,
+        "median": 128.22236371738427,
+        "p95": 161.21042501123384,
+        "p99": 162.7324293490915,
+        "maximum": 162.7324293490915
+      },
+      "frame_to_next_consumed": {
+        "n": 25,
+        "median": 330.994233025649,
+        "p95": 382.84582288537194,
+        "p99": 389.1387450763091,
+        "maximum": 389.1387450763091
+      },
+      "end_round": {
+        "n": 6,
+        "median": 3.601949999989529,
+        "p95": 5.308678999995209,
+        "p99": 5.308678999995209,
+        "maximum": 5.308678999995209
+      },
+      "replay_insert": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "p99": null,
+        "maximum": null
+      },
+      "optimizer": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "p99": null,
+        "maximum": null
+      },
+      "target_sync": {
+        "n": 0,
+        "median": null,
+        "p95": null,
+        "p99": null,
+        "maximum": null
+      }
+    }
+  },
+  "box_unpack_ms": {
+    "n": 69,
+    "median": 0.030025000000932778,
+    "p95": 0.0629140000114603
+  },
+  "box_to_dqn_ms": {
+    "n": 29,
+    "median": 1.4945810000313031,
+    "p95": 5.721142000027157
+  },
+  "dqn_policy_ms": {
+    "n": 29,
+    "median": 0.3397090000021308,
+    "p95": 0.53467999998702
+  },
+  "confirmed_fades": 4,
+  "dqn": {
+    "transitions": 0,
+    "terminal_transitions": 0,
+    "discarded": 4,
+    "updates": 0,
+    "total_updates": 0,
+    "steps": 0
+  },
+  "measurement": {
+    "environment": "Linux CPU, one headless Chromium shell, 1428x822 canvas, original weights, first-party game requests only",
+    "trial": "Six requested live training rounds, seed 0, fresh learner after a separate tutorial. No concurrent benchmark.",
+    "notes": [
+      "latency.ms is wall time. Totals overlap their components. Timing includes only observed stages.",
+      "Browser keydown is receipt by the game iframe. Visual reaction was not directly measured.",
+      "The existing timing and checkpoint gates were left enabled.",
+      "latency.csv contains the 69 attempts in order. Empty fields indicate skipped stages. An arrow is eligible for replay only when press completion is timely, independent of keydown time."
+    ]
+  }
+}

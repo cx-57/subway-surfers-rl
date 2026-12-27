@@ -241,3 +241,47 @@ The replay benchmark runs synchronously with a fresh DQN and reports
 `detectors_through_policy_ms` on accepted frames. Check `stale_skipped` too.
 It never trains the model or sends keys. Browser and keyboard latency
 require the live test.
+
+### Trace a live decision
+
+Run `bash runner/run.sh --policy dqn` as usual. Each trial records a
+`latency` section in its `summary.json`, including failures. Inspect the
+baseline first if training never started. For an independent diagnostic
+after DQN setup, use a fresh output directory and leave the keyboard alone.
+
+```bash
+.venv-yolo/bin/python -m runner --policy train-dqn --headed --episodes 6 --seconds 140 --output results/timing
+```
+
+The independent trial starts a new learner. It requires a tutorial-cleared
+profile and uses the normal quality checks. A short trial may collect too
+few transitions to produce a checkpoint.
+
+* `latency.ms` reports count, median, p95, p99 and maximum per stage.
+  `timing.jsonl` holds one record per inference attempt. Join on `seq` with
+  `frames.jsonl` for the boxes, proposed action and actual action. Summaries
+  and the timing file are written after capture stops.
+* Capture covers the compositor timestamp through receipt, acknowledgment,
+  JPEG unpacking, decoding, cropping, hashing and waiting for the consumer.
+  The compositor timestamp excludes any time before the frame was produced.
+* Detector time includes worker scheduling, each prediction call, box reads
+  and return to the event loop. These are host timings. Accelerator work
+  can finish during later calls. The trace adds no GPU synchronization.
+* Policy time covers tracking, state construction, encoding, transition
+  handling, Q-network inference and selection. Stale or vetoed attempts
+  can lack later measurements. Check sample counts and the trial counters.
+* `frame_to_keydown` ends at the trusted key listener in the game iframe.
+  `frame_to_press_return` ends when Playwright returns. The latter remains
+  the quality check. Browser clocks are translated to host time, so small
+  signed offsets are possible. Only matched inputs contribute keydown times.
+* `keydown_to_next_frame` ends at the first newer compositor timestamp
+  consumed by the loop. `keydown_to_next_consumed` includes delivery and
+  waiting. These cannot establish when the game displayed the movement.
+* `end_round` includes replay inserts, optimizer steps and any target sync.
+  An empty training stage means no samples. Totals and components overlap.
+  Use measured end-to-end percentiles instead of adding stage percentiles.
+* `latency.bytes` gives logical sizes for the compressed viewport, cropped
+  BGR image, detector tensors and DQN vector. These exclude protocol
+  overhead and do not imply a device copy. Timing samples cover frames
+  submitted to the detector. Overwritten frames and other skips are
+  accounted for separately in the summary.

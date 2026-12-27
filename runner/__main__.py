@@ -16,6 +16,7 @@ import numpy as np
 from pixel_bc.browser import Browser
 from pixel_bc.lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
 from .policy import Controller, KEYS
+from .latency import Latency
 from .rounds import RoundProbe, RunnerUI, Tutorial
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,6 +120,10 @@ async def run(a, browser_factory=Browser, vision_factory=None):
     ages, inference, capture, dispatch, action_ages=[],[],[],[],[]
     unpack, handoff, policy=[],[],[]
     events, sent=[],[]
+    latency=Latency()
+    def on_key(t,key):
+        latency.callbacks.append(monotonic())
+        events.append((t,key))
     clock=EpisodeClock()
     probe=RoundProbe(0.)
     tutorial_keys=[]
@@ -144,7 +149,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
             blank=np.zeros((region["height"],region["width"],3),np.uint8)
             await loop.run_in_executor(worker,vision.infer,blank)
             print(f"Both YOLO models warmed on {vision.device} at {vision.imgsz}px.",flush=True)
-            await browser.open(lambda t,key:events.append((t,key)))
+            await browser.open(on_key)
             start=monotonic()
             deadline=start+a.seconds
             print("Canvas ready. "+("Play manually; suggestions only." if a.policy=="observe" else
@@ -167,6 +172,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 if f.stamp<start:
                     continue
                 now=monotonic()
+                latency.observe(f,now)
                 capture.append((f.captured-f.stamp)*1000)
                 if now-f.stamp>MAX_AGE:
                     counts["stale_capture"]+=1
@@ -177,6 +183,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     was_active=False
                     continue
                 state,scores=ui.classify(f.image)
+                classified=monotonic()
                 counts[state]+=1
                 if (state=="gameplay_ui" and tutorial and not clock.completed
                         and tutorial.match(f.image) in KEYS):
@@ -191,8 +198,10 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                 if state!="gameplay_ui":
                     if dqn and ended:
                         matched=verified_dispatches(sent,events)
+                        train_start=monotonic()
                         await loop.run_in_executor(worker,dqn.end_round,terminal_stamp,
                                                    matched==len(sent)==len(events))
+                        latency.training.append((monotonic()-train_start)*1000)
                         if dqn.training:
                             print("DQN",dqn.report(),flush=True)
                     elif dqn and state=="start_ui":
@@ -229,10 +238,13 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     counts["pre_action_frame"]+=1
                     continue
                 if not sampler.accept(f.stamp,f.digest):
+                    counts["sampler_skipped"]+=1
                     continue
                 tick=monotonic()
                 player,boxes=await loop.run_in_executor(worker,vision.infer,f.image)
                 ready=monotonic()
+                times=latency.sample(f,now,classified,tick)
+                latency.detected(times,tick,vision,ready)
                 inference.append((ready-tick)*1000)
                 if hasattr(vision, "box_unpack_ms"):
                     unpack.append(vision.box_unpack_ms)
@@ -246,8 +258,10 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     row.update(veto="HUD changed", inference_ms=inference[-1])
                     log.write(json.dumps(row)+"\n")
                     continue
-                decision=controller.decide(f.stamp,monotonic(),player,boxes)
+                begin=monotonic()
+                decision=controller.decide(f.stamp,begin,player,boxes)
                 decided=monotonic()
+                latency.decision(times,ready,begin,dqn,decided)
                 age=decided-f.stamp
                 if dqn and dqn.input_ready is not None:
                     if hasattr(vision, "box_start"):
@@ -279,6 +293,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         issued=monotonic()
                         await browser.press(key)
                         done=monotonic()
+                        latency.pressed(times,decided,issued,done)
                         sent.append((issued,done,key))
                         dispatch.append((done-issued)*1000)
                         action_ages.append((done-f.stamp)*1000)
@@ -291,10 +306,12 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                     else:
                         dqn.applied(action,completed)
                 counts[action]+=1
+                log_start=monotonic()
                 row.update(action=action,decision=asdict(decision),
                            player=asdict(player) if player else None,obstacles=[asdict(b) for b in boxes],
                            inference_ms=inference[-1],decision_age_ms=age*1000)
                 log.write(json.dumps(row)+"\n")
+                times["log_write"]=(monotonic()-log_start)*1000
             status="tutorial_completed" if tutorial_keys else "finished"
         except (Exception,asyncio.CancelledError) as exc:
             status,error="failed",f"{type(exc).__name__}: {exc}"
@@ -341,6 +358,7 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                      "inference_ms":stats(inference),"decision_age_ms":stats(ages),"dispatch_ms":stats(dispatch),
                      "action_completion_age_ms":stats(action_ages),"overwrites":browser.latest.dropped if browser else 0,
                      "geometry_drops":getattr(browser,"geometry_drops",0)}
+            summary["latency"]=latency.finish(a.output,sent,events,dqn.training_ms if dqn else {})
             summary["box_unpack_ms"]=stats(unpack)
             if dqn:
                 summary["box_to_dqn_ms"]=stats(handoff)

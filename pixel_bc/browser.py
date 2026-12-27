@@ -17,6 +17,8 @@ class Frame:
     captured: float
     image: np.ndarray
     digest: bytes
+    capture_marks: tuple = ()
+    jpeg_bytes: int = 0
 
 
 class Latest:
@@ -177,8 +179,11 @@ class Browser:
                     abs(metadata.get("scrollOffsetY", 0)) > .5):
                 self.reject_geometry(received, f"Screencast geometry changed: {metadata}")
                 return
+            acked = monotonic()
             raw = base64.b64decode(payload["data"])
+            unpacked = monotonic()
             image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+            decoded = monotonic()
             if image is None:
                 raise RuntimeError("Invalid screencast image")
             h, w = image.shape[:2]
@@ -193,8 +198,10 @@ class Browser:
                 raise RuntimeError("Invalid screencast crop")
             self.invalid_geometry_since = None
             self.seq += 1
+            cropped = monotonic()
             digest = blake2b(memoryview(image), digest_size=12).digest()
-            self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest))
+            self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest,
+                                      (received, acked, unpacked, decoded, cropped), len(raw)))
         except asyncio.CancelledError:
             raise
         except Exception as exc:

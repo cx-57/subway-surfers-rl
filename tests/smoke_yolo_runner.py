@@ -131,6 +131,11 @@ async def smoke(executable, dqn=False):
             assert code==0 and t["dqn"]["updates"]>0 and t["dqn"]["terminal_transitions"]>0,t
             assert t["box_to_dqn_ms"]["n"]==t["dqn_policy_ms"]["n"]>0,t
             assert t["box_to_dqn_ms"]["p95"]>=0,t
+            timing=t["latency"]
+            assert timing["matched"]==t["quality"]["verified_actions"]>0,timing
+            assert timing["ms"]["optimizer"]["n"]==t["dqn"]["updates"],timing
+            for name in ("jpeg","frame_to_keydown","press_round_trip","tracking","encoding","q_network"):
+                assert timing["ms"][name]["n"]>0,timing
             # Replay the learned policy unmodified, even if it learned only
             # noop. In that case the runner must report a missed target.
             code,learned=await trial("dqn",episodes=1,model=Path(t["model"]),replay=None,seed=0)

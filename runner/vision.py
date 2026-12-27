@@ -79,8 +79,10 @@ class Vision:
 
     def infer(self, image):
         self.nms_failed = False
+        self.infer_start = monotonic()
         obstacles = self.obstacles.predict(image, imgsz=self.imgsz, conf=.35, device=self.device,
                                         verbose=False, max_det=30)[0]
+        self.player_start = monotonic()
         w = image.shape[1]
         left, right = int(w * .28), int(w * .72)
         player = self.player.predict(image[:, left:right], imgsz=384, conf=.15, max_det=1,
@@ -90,10 +92,13 @@ class Vision:
         # Both results belong to this frame. Submit both detector calls before
         # reading any box coordinates into Python, including on Apple Silicon.
         self.box_start = monotonic()
-        objects, people = detection_rows(obstacles.boxes.data, player.boxes.data)
+        obj, person = obstacles.boxes.data, player.boxes.data
+        self.box_bytes = obj.nbytes + person.nbytes
+        objects, people = detection_rows(obj, person)
         boxes = decode_boxes(objects, obstacles.names, image.shape)
         players = decode_boxes(people, player.names, image.shape, offset=left, minimum=.25)
-        self.box_unpack_ms = (monotonic() - self.box_start) * 1000
+        self.box_end = monotonic()
+        self.box_unpack_ms = (self.box_end - self.box_start) * 1000
         return (players[0] if players else None), boxes
 
     def close(self):

@@ -33,6 +33,7 @@ else
   "$PY" -m playwright install chromium
 fi
 "$PY" -m unittest discover -s tests -p 'test_yolo_handoff.py' -v
+"$PY" -m unittest discover -s tests -p 'test_yolo_latency.py' -v
 "$PY" -m unittest discover -s tests -p 'test_yolo_rounds.py' -v
 "$PY" -m unittest discover -s tests -p 'test_yolo_runner.py' -v
 # Real local weights, not downloading or retraining.

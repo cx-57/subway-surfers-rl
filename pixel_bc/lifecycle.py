@@ -83,17 +83,19 @@ class FrameSampler:
         return True
 
 
-def verified_dispatches(windows, events, tolerance=.05):
+def dispatch_matches(windows, events, tolerance=.05):
     """Match a game-iframe key event to only one actual policy dispatch window."""
-    pending = list(events)
-    matched = 0
-    for start, end, key in windows:
-        for i, (stamp, observed) in enumerate(pending):
+    pending = list(enumerate(events))
+    for index, (start, end, key) in enumerate(windows):
+        for i, (event, (stamp, observed)) in enumerate(pending):
             if observed == key and start-tolerance <= stamp <= end+tolerance:
-                matched += 1
                 pending.pop(i)
+                yield index, event
                 break
-    return matched
+
+
+def verified_dispatches(windows, events, tolerance=.05):
+    return sum(1 for _ in dispatch_matches(windows, events, tolerance))
 
 
 @dataclass
