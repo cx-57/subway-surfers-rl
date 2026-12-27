@@ -3,7 +3,7 @@ import asyncio
 import base64
 from contextlib import suppress
 from dataclasses import dataclass
-from hashlib import blake2b
+from hashlib import sha256
 from time import monotonic, time
 
 import cv2
@@ -97,7 +97,7 @@ class Browser:
         response = await self.page.goto(self.args.game_url, wait_until="domcontentloaded", timeout=60000)
         if response is None or not response.ok:
             raise RuntimeError(f"Game navigation failed: {response.status if response else 'no response'}")
-        deadline = monotonic() + 90
+        deadline = monotonic() + 180
         fullscreen = False
         while monotonic() < deadline:
             frames = [f for f in self.page.frames if self.args.canvas_url in f.url]
@@ -105,12 +105,12 @@ class Browser:
                 canvas = frames[0].locator("canvas")
                 try:
                     if await canvas.count() == 1:
-                        box = await canvas.bounding_box(timeout=5000)
+                        box = await canvas.bounding_box(timeout=30000)
                         if box and all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
                             self.canvas = canvas
                             break
                         if box and self.args.fullscreen_button and not fullscreen:
-                            await self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(timeout=10000)
+                            await self.page.get_by_role("button", name=self.args.fullscreen_button, exact=True).click(timeout=30000)
                             fullscreen = True
                 except PlaywrightTimeout:
                     # The WebGL renderer and nested iframe can be busy during startup.
@@ -199,7 +199,7 @@ class Browser:
             self.invalid_geometry_since = None
             self.seq += 1
             cropped = monotonic()
-            digest = blake2b(memoryview(image), digest_size=12).digest()
+            digest = sha256(memoryview(image)).digest()[:12]
             self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest,
                                       (received, acked, unpacked, decoded, cropped), len(raw)))
         except asyncio.CancelledError:

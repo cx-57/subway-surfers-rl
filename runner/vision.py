@@ -60,7 +60,7 @@ class Vision:
         self.log = LOGGER
         self.watch = Watch()
         self.log.addFilter(self.watch)
-        torch.set_num_threads(min(4, os.cpu_count() or 1))
+        torch.set_num_threads(min(2, os.cpu_count() or 1))
         self.device = ("mps" if torch.backends.mps.is_available() else
                        "cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
         self.imgsz = imgsz or (512 if self.device == "cpu" else 640)

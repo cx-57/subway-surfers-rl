@@ -17,7 +17,7 @@ import numpy as np
 
 from runner.__main__ import run
 from runner.policy import Box
-from pixel_bc.browser import Browser
+from runner.browser import Browser
 
 W,H=1428,822
 URL="https://yolo-fixture.invalid/"
@@ -47,6 +47,10 @@ def fixture(slow):
     let state='start_ui', round=0, t=performance.now(), answered=false, i=0;
     function setState(s){{state=s;t=performance.now()}}
     c.onclick=()=>{{if(state==='start_ui'||state==='restart_ui'){{answered=false;setState('gameplay_ui')}}}};
+    window.keys=[];
+    for(const kind of ['keydown','keyup'])window.addEventListener(kind,e=>{{
+      if(e.key.startsWith('Arrow'))window.keys.push([kind,e.key,e.isTrusted,e.repeat,e.keyCode]);
+    }});
     window.addEventListener('keydown',e=>{{
       if(state==='gameplay_ui'&&e.key===wanted[round%4])answered=true;
     }});
@@ -69,6 +73,15 @@ def fixture(slow):
 
 
 class FixtureBrowser(Browser):
+    async def close(self):
+        try:
+            if self.page:
+                for frame in self.page.frames:
+                    if frame.url == URL+"fixture":
+                        self.args.keys=await frame.evaluate("window.keys")
+        finally:
+            await super().close()
+
     async def configure_context(self):
         async def route(r):
             if r.request.url==URL:
@@ -115,7 +128,15 @@ async def smoke(executable, dqn=False):
         async def trial(policy,**kw):
             args=SimpleNamespace(**{**base,"policy":policy,"output":root/(policy+str(len(list(root.iterdir())))),**kw})
             code=await run(args,browser_factory=FixtureBrowser,vision_factory=FixtureVision)
-            return code,json.loads((args.output/"summary.json").read_text())
+            report=json.loads((args.output/"summary.json").read_text())
+            if report["quality"]["issued_actions"]:
+                from runner.browser import CODES
+                keys=args.keys
+                assert len(keys)==2*report["quality"]["issued_actions"],keys
+                for down,up in zip(keys[::2],keys[1::2]):
+                    assert down==["keydown",down[1],True,False,CODES[down[1]]],down
+                    assert up==["keyup",*down[1:]],up
+            return code,report
         code,b=await trial("noop")
         assert code==0 and b["confirmed_fades"]==4,b
         code,r=await trial("reactive")

@@ -1,0 +1,42 @@
+{
+  "test": "Offline two-cue obstacle simulation, no live images or inputs",
+  "command": "PYTHONPATH=. .venv-yolo/bin/python tests/sim_yolo_dqn.py",
+  "ticks_per_seed": 6000,
+  "held_out_examples_per_seed": 200,
+  "accuracy": "before and after are fractions correct on jump versus roll",
+  "trials": [
+    {
+      "seed": 0,
+      "before": 0.5,
+      "after": 1.0,
+      "transitions": 6000,
+      "terminal_transitions": 3488,
+      "discarded": 0,
+      "updates": 1485,
+      "total_updates": 1485,
+      "steps": 6000
+    },
+    {
+      "seed": 1,
+      "before": 0.5,
+      "after": 1.0,
+      "transitions": 5995,
+      "terminal_transitions": 3537,
+      "discarded": 4,
+      "updates": 1483,
+      "total_updates": 1483,
+      "steps": 5995
+    },
+    {
+      "seed": 2,
+      "before": 0.0,
+      "after": 1.0,
+      "transitions": 5999,
+      "terminal_transitions": 3598,
+      "discarded": 0,
+      "updates": 1484,
+      "total_updates": 1484,
+      "steps": 5999
+    }
+  ]
+}

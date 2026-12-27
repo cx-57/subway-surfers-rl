@@ -285,3 +285,38 @@ few transitions to produce a checkpoint.
   overhead and do not imply a device copy. Timing samples cover frames
   submitted to the detector. Overwritten frames and other skips are
   accounted for separately in the summary.
+
+### Arrow delivery and simulation checks
+
+During autonomous gameplay the runner sends keydown and keyup in order on
+the same Chromium session without waiting for a separate round trip before
+issuing the release. It waits for both acknowledgements and never retries
+keydown. Menu and tutorial controls still use the original transport.
+
+A unique matching trusted keydown inside the dispatch window establishes
+when an arrow reached the game. Only a full press acknowledged within
+250 ms of the source frame can use that timestamp. Otherwise the runner
+keeps the conservative return time. An ambiguous or missing event still
+fails the input checks. Read `effect_timestamp` in the frame log alongside
+`frame_to_keydown` and `frame_to_press_return` in the timing file. A key
+event alone cannot prove the player completed a move.
+
+Use the following commands from the repository root.
+
+```bash
+bash runner/run.sh --policy dqn --check-only
+PYTHONPATH=. .venv-yolo/bin/python tests/sim_yolo_dqn.py
+```
+
+The first command checks the original detector weights, unit tests and an
+offline Chromium fixture. The fixture verifies trusted down/up pairs for
+every gameplay arrow, round resets, rejection of stalled capture and a
+temporary training and evaluation cycle.
+
+The second command simulates three seeded runs of 6,000 ticks each with
+two barrier classes, jump and roll. Correct actions extend the episode.
+The test uses the original state encoder, network, rewards, prioritized
+replay and target synchronization. It tests a saved network on 200
+held-out examples per seed, then checks replay restoration. Output is
+fraction correct on this two-cue exercise. No synthetic data goes to
+the live checkpoint, and these scores do not measure game survival.

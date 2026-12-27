@@ -13,7 +13,7 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from pixel_bc.browser import Browser
+from .browser import Browser, effect_time
 from pixel_bc.lifecycle import EpisodeClock, FrameSampler, menu_command, verified_dispatches
 from .policy import Controller, KEYS
 from .latency import Latency
@@ -290,14 +290,16 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         counts["vetoed_action"]+=1
                     else:
                         key=KEYS[action]
+                        before=len(events)
                         issued=monotonic()
-                        await browser.press(key)
+                        await browser.tap(key)
                         done=monotonic()
                         latency.pressed(times,decided,issued,done)
                         sent.append((issued,done,key))
                         dispatch.append((done-issued)*1000)
                         action_ages.append((done-f.stamp)*1000)
-                        completed=done
+                        completed=effect_time(key,f.stamp,issued,done,events,before)
+                        row["effect_timestamp"]=completed
                         if not dqn:
                             controller.issued(decision,done)
                 if dqn:
