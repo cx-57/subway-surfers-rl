@@ -45,3 +45,13 @@ class TestLatency(unittest.TestCase):
         self.assertFalse(trace.actions[1][1])
         self.assertIsNone(report["ms"]["optimizer"]["median"])
         self.assertEqual(stats([9,2,1])["maximum"], 9)
+
+    def test_stale_observation_counted_without_policy_attempt(self):
+        trace = Latency()
+        trace.observe(SimpleNamespace(stamp=1., captured=1.45,
+                      capture_marks=(1.4,1.41,1.42,1.43,1.44)), 1.47)
+        with TemporaryDirectory() as tmp:
+            report = trace.finish(Path(tmp), [], [], {})
+        self.assertEqual(report["attempts"], 0)
+        self.assertAlmostEqual(report["all_capture_ms"]["compositor_to_python"]["median"], 400)
+        self.assertAlmostEqual(report["all_capture_ms"]["queue"]["median"], 20)

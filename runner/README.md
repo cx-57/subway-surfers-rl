@@ -261,8 +261,11 @@ few transitions to produce a checkpoint.
   `timing.jsonl` holds one record per inference attempt. Join on `seq` with
   `frames.jsonl` for the boxes, proposed action and actual action. Summaries
   and the timing file are written after capture stops.
-* Capture covers the compositor timestamp through receipt, acknowledgment,
-  JPEG unpacking, decoding, cropping, hashing and waiting for the consumer.
+* `latency.all_capture_ms` includes every consumed observation, even those
+  rejected for age before inference. It covers compositor delivery, scheduling
+  the frame acknowledgment and checking geometry, JPEG unpacking, decoding,
+  cropping, hashing and waiting for the consumer. The browser acknowledgment
+  runs in the background. A failed or timed-out reply stops the stream.
   The compositor timestamp excludes any time before the frame was produced.
 * Detector time includes worker scheduling, each prediction call, box reads
   and return to the event loop. These are host timings. Accelerator work

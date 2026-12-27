@@ -58,3 +58,34 @@ class TestMenu(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "Canvas moved"):
             await Browser.click(browser, pt, lambda:True)
         self.assertEqual(click.await_count, 1)
+
+
+class TestCapture(unittest.IsolatedAsyncioTestCase):
+    async def test_publish_before_ack_reply_and_propagate_failure(self):
+        import base64
+        import time
+        import cv2
+        import numpy as np
+
+        release = asyncio.Event()
+        calls = []
+
+        async def send(method, params):
+            calls.append((method, params))
+            await release.wait()
+            raise RuntimeError("ack failed")
+
+        browser = Browser(SimpleNamespace(viewport=(16, 16)),
+                          {"region": dict(left=0, top=0, width=16, height=16)})
+        browser.cdp = SimpleNamespace(send=send)
+        browser.seq = 0
+        _, jpeg = cv2.imencode(".jpg", np.zeros((16,16,3), np.uint8))
+        browser.on_screencast(dict(sessionId=7, data=base64.b64encode(jpeg),
+                                   metadata=dict(timestamp=time.time(), deviceWidth=16, deviceHeight=16)))
+        frame = await browser.latest.get(timeout=1)
+        self.assertEqual(frame.seq, 1)
+        release.set()
+        await asyncio.gather(*tuple(browser.pending))
+        self.assertEqual(calls, [("Page.screencastFrameAck", {"sessionId":7})])
+        with self.assertRaisesRegex(RuntimeError, "ack failed"):
+            await browser.latest.get(after=1)

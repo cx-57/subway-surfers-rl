@@ -21,9 +21,18 @@ def split(row, names, *marks):
         row[name] = (b-a)*1000
 
 
+def capture_times(frame):
+    row = {}
+    if getattr(frame, "capture_marks", ()):
+        split(row, "compositor_to_python ack_schedule_and_geometry base64 jpeg crop digest",
+              frame.stamp, *frame.capture_marks, frame.captured)
+    return row
+
+
 class Latency:
     def __init__(self):
         self.frames = []
+        self.capture = defaultdict(list)
         self.rows = []
         self.actions = []
         self.callbacks = []
@@ -32,15 +41,18 @@ class Latency:
 
     def observe(self, frame, now):
         self.frames.append((frame.stamp, now))
+        # Include observations rejected before HUD classification or inference.
+        for key, value in capture_times(frame).items():
+            self.capture[key].append(value)
+        if hasattr(frame, "captured"):
+            self.capture["queue"].append((now-frame.captured)*1000)
 
     def sample(self, frame, now, classified, tick):
         row = {}
         if getattr(frame, "jpeg_bytes", 0):
             self.sizes["viewport_jpeg"].append(frame.jpeg_bytes)
             self.sizes["canvas_bgr"].append(frame.image.nbytes)
-        if frame.capture_marks:
-            split(row, "compositor_to_python ack_and_geometry base64 jpeg crop digest",
-                  frame.stamp, *frame.capture_marks, frame.captured)
+        row.update(capture_times(frame))
         split(row, "queue hud sampling", frame.captured, now, classified, tick)
         self.rows.append((frame.seq, frame.stamp, row))
         return row
@@ -98,5 +110,6 @@ class Latency:
         samples.update(training_ms)
         return dict(attempts=len(self.rows), matched=matched, unmatched=len(sent)-matched,
                     extra_events=len(events)-matched,
+                    all_capture_ms={k:stats(v) for k,v in self.capture.items()},
                     bytes={k:stats(v) for k,v in self.sizes.items()},
                     ms={k:stats(v) for k,v in samples.items()})

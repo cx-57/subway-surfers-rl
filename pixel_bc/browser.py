@@ -157,11 +157,22 @@ class Browser:
         self.pending.add(task)
         task.add_done_callback(self.pending.discard)
 
+    async def acknowledge(self, session):
+        try:
+            await asyncio.wait_for(self.cdp.send("Page.screencastFrameAck", {"sessionId": session}), 2)
+        except Exception as exc:
+            self.latest.error = exc
+            self.latest.event.set()
+
     async def accept_screencast(self, payload):
         received, wall = monotonic(), time()
         try:
-            # Acknowledge each frame immediately; do not wait for inference.
-            await asyncio.wait_for(self.cdp.send("Page.screencastFrameAck", {"sessionId": payload["sessionId"]}), 2)
+            # ACK releases Chromium's flow control. Its reply is independent
+            # of the already delivered JPEG and must not block publication.
+            task = asyncio.create_task(self.acknowledge(payload["sessionId"]))
+            self.pending.add(task)
+            task.add_done_callback(self.pending.discard)
+            await asyncio.sleep(0)
             metadata = payload["metadata"]
             stamp = received + float(metadata["timestamp"]) - wall
             # The timestamp is the browser's actual compositor time, not our receive time.
@@ -179,7 +190,7 @@ class Browser:
                     abs(metadata.get("scrollOffsetY", 0)) > .5):
                 self.reject_geometry(received, f"Screencast geometry changed: {metadata}")
                 return
-            acked = monotonic()
+            validated = monotonic()
             raw = base64.b64decode(payload["data"])
             unpacked = monotonic()
             image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
@@ -201,7 +212,7 @@ class Browser:
             cropped = monotonic()
             digest = sha256(memoryview(image)).digest()[:12]
             self.latest.publish(Frame(self.seq, stamp, monotonic(), image, digest,
-                                      (received, acked, unpacked, decoded, cropped), len(raw)))
+                                      (received, validated, unpacked, decoded, cropped), len(raw)))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
