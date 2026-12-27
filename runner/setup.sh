@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export OMP_WAIT_POLICY="${OMP_WAIT_POLICY:-PASSIVE}"
 cd "$(dirname "$0")/.."
 VENV="${YOLO_VENV:-.venv-yolo}"
 if [[ ! -x "$VENV/bin/python" ]]; then

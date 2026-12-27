@@ -39,3 +39,22 @@ class TestInput(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(effect([event],1.26),1.26)
         for events in ([],[event,event],[(1.12,"ArrowRight")],[(1.05,"ArrowLeft")]):
             self.assertEqual(effect(events),1.2)
+
+
+class TestMenu(unittest.IsolatedAsyncioTestCase):
+    async def test_recheck_after_geometry_wait(self):
+        from unittest.mock import AsyncMock
+        box = dict(x=0,y=0,width=1428,height=822)
+        click = AsyncMock()
+        canvas = SimpleNamespace(bounding_box=AsyncMock(return_value=box))
+        browser = SimpleNamespace(canvas=canvas, clip=box, input_timeout=1.,
+                                  page=SimpleNamespace(mouse=SimpleNamespace(click=click)))
+        pt = dict(x=.5, y=.5)
+        self.assertFalse(await Browser.click(browser, pt, lambda:False))
+        click.assert_not_awaited()
+        await Browser.click(browser, pt, lambda:True)
+        click.assert_awaited_once_with(714.,411.)
+        canvas.bounding_box.return_value = dict(box, width=1024)
+        with self.assertRaisesRegex(RuntimeError, "Canvas moved"):
+            await Browser.click(browser, pt, lambda:True)
+        self.assertEqual(click.await_count, 1)

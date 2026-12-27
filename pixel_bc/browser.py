@@ -226,10 +226,12 @@ class Browser:
         except asyncio.TimeoutError as exc:
             raise RuntimeError("Keyboard dispatch timed out") from exc
 
-    async def click(self, point):
-        box = await self.canvas.bounding_box(timeout=5000)
+    async def click(self, point, still_valid=None):
+        box = await self.canvas.bounding_box(timeout=30000)
         if box is None or not all(abs(box[k] - self.clip[k]) < .5 for k in ("x", "y", "width", "height")):
             raise RuntimeError("Canvas moved; input blocked")
+        if still_valid is not None and not still_valid():
+            return False
         try:
             await asyncio.wait_for(self.page.mouse.click(box["x"] + point["x"] * box["width"],
                 box["y"] + point["y"] * box["height"]),self.input_timeout)

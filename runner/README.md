@@ -320,3 +320,17 @@ replay and target synchronization. It tests a saved network on 200
 held-out examples per seed, then checks replay restoration. Output is
 fraction correct on this two-cue exercise. No synthetic data goes to
 the live checkpoint, and these scores do not measure game survival.
+
+### CPU load and slow menus
+
+The launch scripts default OpenMP workers to passive waiting. The detector
+uses one PyTorch CPU thread by default and reapplies the limit when each
+predictor starts. This leaves CPU time available to Chromium. The installation
+check reports the effective count after warm-up. Compare on your machine with
+`YOLO_CPU_THREADS=2 bash runner/run.sh --policy dqn --check-only`.
+That setting controls CPU work, including CPU operations when using MPS.
+
+Canvas discovery has a three-minute budget. When a menu geometry lookup
+takes time, the runner checks the newest frame again before clicking.
+A changed or stale menu blocks the click and increments
+`menu_changed_during_lookup`. Gameplay deadlines remain unchanged.

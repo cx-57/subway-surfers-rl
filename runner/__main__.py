@@ -225,7 +225,14 @@ async def run(a, browser_factory=Browser, vision_factory=None):
                         latest=browser.latest.frame
                         if cmd and latest and monotonic()-latest.stamp<=MAX_AGE and ui.classify(latest.image)[0]==state:
                             if cmd["type"]=="click":
-                                await browser.click(cmd)
+                                def same_menu():
+                                    current=browser.latest.frame
+                                    return (current is not None and ui.classify(current.image)[0]==state
+                                            and monotonic()-current.stamp<=MAX_AGE)
+                                if await browser.click(cmd,same_menu) is False:
+                                    counts["menu_changed_during_lookup"]+=1
+                                    log.write(json.dumps(row)+"\n")
+                                    continue
                             else:
                                 await browser.press(cmd["key"])
                             last_menu,last_menu_state=monotonic(),state

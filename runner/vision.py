@@ -60,7 +60,15 @@ class Vision:
         self.log = LOGGER
         self.watch = Watch()
         self.log.addFilter(self.watch)
-        torch.set_num_threads(min(2, os.cpu_count() or 1))
+        # The predictor resets intra-op threads when it selects a device.
+        # Apply the budget again in its worker before each forward pass.
+        self.threads = int(os.getenv("YOLO_CPU_THREADS", "1"))
+        if self.threads < 1:
+            raise ValueError("YOLO_CPU_THREADS must be a positive integer")
+        def limit_threads(_):
+            if torch.get_num_threads() != self.threads:
+                torch.set_num_threads(self.threads)
+        limit_threads(None)
         self.device = ("mps" if torch.backends.mps.is_available() else
                        "cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
         self.imgsz = imgsz or (512 if self.device == "cpu" else 640)
@@ -70,6 +78,8 @@ class Vision:
             raise FileNotFoundError("Both existing models/class/best.pt and models/player/best.pt are required")
         self.obstacles = YOLO(str(obstacle_path))
         self.player = YOLO(str(player_path))
+        for model in (self.obstacles, self.player):
+            model.add_callback("on_predict_start", limit_threads)
         allowed = {"train", "blocking_train", "ground_barrier", "overhead_barrier",
                    "bush", "small_obstacle", "pillar", "ramp_train"}
         if (not set(self.obstacles.names.values()) <= allowed
